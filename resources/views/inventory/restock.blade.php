@@ -18,10 +18,14 @@
 
         $categoryLabels = ['condiment' => 'Condiments', 'raw' => 'Raw', 'disposable' => 'Disposables'];
 
-        $ingredientsForJs = $ingredients->mapWithKeys(fn ($i) => [$i->id => [
+        // Keyed like the select's values: "ingredient:12" / "product:3"
+        $itemsForJs = $ingredients->mapWithKeys(fn ($i) => ['ingredient:'.$i->id => [
             'unit' => $i->unit,
             'category' => $i->category,
-        ]]);
+        ]])->union($products->mapWithKeys(fn ($p) => ['product:'.$p->id => [
+            'unit' => 'cans',
+            'category' => 'canned_drink',
+        ]]));
     @endphp
 
     @if (session('status'))
@@ -44,15 +48,23 @@
 
             <div>
                 <label class="{{ $label }}">Ingredient</label>
-                <select name="ingredient_id" x-model="ingredientId" required class="{{ $select }}">
-                    <option value="" class="{{ $option }}">Select ingredient&hellip;</option>
+                <select name="stock_item" x-model="stockItem" required class="{{ $select }}">
+                    <option value="" class="{{ $option }}">Select item&hellip;</option>
                     @foreach ($ingredients->groupBy('category') as $cat => $group)
                         <optgroup label="{{ $categoryLabels[$cat] }}" class="{{ $option }}">
                             @foreach ($group as $i)
-                                <option value="{{ $i->id }}" class="{{ $option }}">{{ $i->name }} &mdash; {{ $fmt($i->quantity_on_hand) }} {{ $i->unit }} on hand</option>
+                                <option value="ingredient:{{ $i->id }}" class="{{ $option }}">{{ $i->name }} &mdash; {{ $fmt($i->quantity_on_hand) }} {{ $i->unit }} on hand</option>
                             @endforeach
                         </optgroup>
                     @endforeach
+
+                    @if ($products->isNotEmpty())
+                        <optgroup label="Canned Drinks" class="{{ $option }}">
+                            @foreach ($products as $p)
+                                <option value="product:{{ $p->id }}" class="{{ $option }}">{{ $p->name }} &mdash; {{ number_format($p->quantity_on_hand) }} cans on hand</option>
+                            @endforeach
+                        </optgroup>
+                    @endif
                 </select>
             </div>
 
@@ -60,7 +72,7 @@
                 <label class="{{ $label }}">
                     Quantity added <span x-show="selected" x-text="selected ? '(' + selected.unit + ')' : ''"></span>
                 </label>
-                <input type="number" step="0.01" min="0.01" name="quantity_added" value="{{ old('quantity_added') }}" required class="{{ $input }}">
+                <input type="number" :step="selected && selected.category === 'canned_drink' ? 1 : 0.01" min="0.01" name="quantity_added" value="{{ old('quantity_added') }}" required class="{{ $input }}">
             </div>
 
             <div>
@@ -112,12 +124,12 @@
                     <tbody>
                         @forelse ($recent as $r)
                             <tr class="border-b border-black/5 dark:border-white/5 last:border-0">
-                                <td class="py-2 pr-4 text-woku-muted">{{ $r->entry_date->format('M j') }}</td>
-                                <td class="py-2 pr-4">{{ $r->ingredient->name }}</td>
-                                <td class="py-2 pr-4 text-right">+{{ $fmt($r->quantity_added) }} {{ $r->ingredient->unit }}</td>
+                                <td class="py-2 pr-4 text-woku-muted">{{ $r->date->format('M j') }}</td>
+                                <td class="py-2 pr-4">{{ $r->name }}</td>
+                                <td class="py-2 pr-4 text-right">+{{ $fmt($r->added) }} {{ $r->unit }}</td>
                                 <td class="py-2 pr-4 text-right text-woku-muted">₱{{ number_format($r->cost, 2) }}</td>
                                 @unless (auth()->user()->isCashier())
-                                    <td class="py-2 text-woku-muted">{{ $r->staff->name }}</td>
+                                    <td class="py-2 text-woku-muted">{{ $r->by }}</td>
                                 @endunless
                             </tr>
                         @empty
@@ -134,11 +146,11 @@
     <script>
         document.addEventListener('alpine:init', () => {
             Alpine.data('restockApp', () => ({
-                ingredients: @json($ingredientsForJs),
-                ingredientId: @json(old('ingredient_id', '')),
+                items: @json($itemsForJs),
+                stockItem: @json(old('stock_item', '')),
 
                 get selected() {
-                    return this.ingredients[this.ingredientId] ?? null;
+                    return this.items[this.stockItem] ?? null;
                 },
             }));
         });

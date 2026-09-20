@@ -8,6 +8,7 @@ use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Topping;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class OrderService
 {
@@ -18,7 +19,7 @@ class OrderService
      * condiments, tracked in `ingredients` for restocking purposes only, and
      * never auto-decremented against an order.
      */
-    private const DISPOSABLES_PER_CUP = ['Spork', 'Packaging'];
+    public const DISPOSABLES_PER_CUP = ['Spork', 'Packaging'];
 
     /**
      * @param  array{
@@ -50,18 +51,26 @@ class OrderService
             $lineItems = [];
             $subtotal = 0.0;
             $ingredientUsage = []; // ingredient_id => quantity to decrement
+            $countedUsage = []; // counted product (menu_item_id) => units to decrement
+            $madeToOrderCups = 0; // cups that get a Spork and Packaging
 
             foreach ($data['items'] as $line) {
                 $menuItem = $menuItems->get($line['menu_item_id']);
-                abort_unless($menuItem, 422, "Menu item #{$line['menu_item_id']} is unavailable.");
+                if (! $menuItem) {
+                    throw ValidationException::withMessages(['items' => "Menu item #{$line['menu_item_id']} is unavailable."]);
+                }
 
                 $quantity = (int) $line['quantity'];
 
                 $topping = null;
                 if (! empty($line['topping_id'])) {
-                    abort_unless($menuItem->has_toppings, 422, "{$menuItem->name} does not take toppings.");
+                    if (! $menuItem->has_toppings) {
+                        throw ValidationException::withMessages(['items' => "{$menuItem->name} does not take toppings."]);
+                    }
                     $topping = $toppings->get($line['topping_id']);
-                    abort_unless($topping, 422, 'Selected topping is unavailable.');
+                    if (! $topping) {
+                        throw ValidationException::withMessages(['items' => 'Selected topping is unavailable.']);
+                    }
                 }
 
                 // Any topping bumps price to the flat "w/ toppings" tier —
@@ -83,6 +92,15 @@ class OrderService
                     'line_total' => $lineTotal,
                 ];
 
+                if ($menuItem->isCounted()) {
+                    // Bought ready-made (canned drinks): just count the units down.
+                    // No recipe, no Spork, no Packaging.
+                    $countedUsage[$menuItem->id] = ($countedUsage[$menuItem->id] ?? 0) + $quantity;
+                    continue;
+                }
+
+                $madeToOrderCups += $quantity;
+
                 foreach ($menuItem->menuItemIngredients as $recipeLine) {
                     $ingredientUsage[$recipeLine->ingredient_id] =
                         ($ingredientUsage[$recipeLine->ingredient_id] ?? 0)
@@ -98,8 +116,7 @@ class OrderService
                 }
             }
 
-            $totalCups = (int) collect($lineItems)->sum('quantity');
-            $this->addDisposables($ingredientUsage, $totalCups);
+            $this->addDisposables($ingredientUsage, $madeToOrderCups);
 
             [$discountAmount, $total] = $this->applyDiscount($subtotal, $data['discount_type']);
 
@@ -108,13 +125,18 @@ class OrderService
 
             if ($data['payment_method'] === 'cash') {
                 $amountTendered = (float) ($data['amount_tendered'] ?? 0);
-                abort_if($amountTendered < $total, 422, 'Amount tendered is less than the total due.');
+                if ($amountTendered < $total) {
+                    throw ValidationException::withMessages([
+                        'amount_tendered' => 'Amount tendered (₱'.number_format($amountTendered, 2).') is less than the total due (₱'.number_format($total, 2).').',
+                    ]);
+                }
                 $changeAmount = round($amountTendered - $total, 2);
             }
 
             // Throws InsufficientStockException before anything is written
             // if any ingredient would go negative.
             $this->decrementIngredients($ingredientUsage);
+            $this->decrementProducts($countedUsage);
 
             $order = Order::create([
                 'order_number' => Order::nextOrderNumber(),
@@ -169,6 +191,35 @@ class OrderService
             if ($ingredient = $disposables->get($name)) {
                 $usage[$ingredient->id] = ($usage[$ingredient->id] ?? 0) + $totalCups;
             }
+        }
+    }
+
+    /**
+     * @param  array<int, int>  $usage  counted menu_item_id => units to decrement
+     */
+    private function decrementProducts(array $usage): void
+    {
+        if (empty($usage)) {
+            return;
+        }
+
+        $products = MenuItem::whereIn('id', array_keys($usage))
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        foreach ($usage as $menuItemId => $units) {
+            $product = $products->get($menuItemId);
+
+            if ($product && $product->quantity_on_hand < $units) {
+                throw new InsufficientStockException(
+                    "Not enough {$product->name} in stock to complete this order."
+                );
+            }
+        }
+
+        foreach ($usage as $menuItemId => $units) {
+            MenuItem::where('id', $menuItemId)->decrement('quantity_on_hand', $units);
         }
     }
 

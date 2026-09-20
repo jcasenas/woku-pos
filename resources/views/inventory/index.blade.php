@@ -54,6 +54,8 @@
         $updateUrl = route('inventory.update', ['ingredient' => '__ID__']);
     @endphp
 
+    @include('inventory._tabs')
+
     @if (session('status'))
         <div class="mb-4 text-sm text-emerald-700 bg-emerald-50 rounded-lg px-4 py-2.5">
             {{ session('status') }}

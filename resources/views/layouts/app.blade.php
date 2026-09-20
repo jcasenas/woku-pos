@@ -29,9 +29,11 @@
                 $navItems = [
                     ['route' => 'dashboard', 'label' => 'Home', 'roles' => ['admin', 'super_admin']],
                     ['route' => 'pos.index', 'label' => 'POS', 'roles' => ['cashier', 'admin', 'super_admin']],
+                    ['route' => 'receipts.index', 'label' => 'Receipts', 'roles' => ['cashier', 'admin', 'super_admin']],
                     ['route' => 'inventory.index', 'label' => 'Inventory', 'roles' => ['admin', 'super_admin']],
                     ['route' => 'inventory.restock', 'label' => 'Restock', 'roles' => ['cashier', 'admin', 'super_admin']],
-                    // Reports / Users are wired up once those screens exist
+                    ['route' => 'reports.index', 'label' => 'Reports', 'roles' => ['cashier', 'admin', 'super_admin']],
+                    // Users are wired up once that screen exists
                 ];
             @endphp
 
@@ -45,6 +47,10 @@
                         @if ($item['route'] === 'dashboard')
                             <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
                             <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                        @elseif ($item['route'] === 'receipts.index')
+                            <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/>
+                        @elseif ($item['route'] === 'reports.index')
+                            <path d="M5 21V11M12 21V4M19 21v-7"/>
                         @else
                             <path d="M6 3h12l1 5H5l1-5z"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12a2 2 0 0 0 4 0"/>
                         @endif
