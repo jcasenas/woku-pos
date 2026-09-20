@@ -64,30 +64,60 @@
 
     <div x-data="inventoryApp()">
 
-        {{-- Filters + actions --}}
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div class="flex gap-2 overflow-x-auto pb-1">
+        {{-- Toolbar: filters on the left, actions on the right --}}
+        <style>
+            .inv-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.5rem; }
+            .inv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+            .inv-actions { display: flex; align-items: center; gap: 0.75rem; }
+            .inv-divider { width: 1px; height: 1.5rem; margin: 0 0.75rem; background: currentColor; opacity: 0.15; }
+            .inv-label { margin-right: 0.25rem; }
+            /* Toggle chips: a checkbox + label, so they read as "switch this filter on/off" and not as stray text */
+            .inv-chip { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.875rem; border-radius: 9999px;
+                        font-size: 0.875rem; font-weight: 500; white-space: nowrap; transition: background-color .15s, color .15s; }
+            .inv-check { width: 1rem; height: 1rem; border-radius: 0.25rem; border: 1.5px solid currentColor; opacity: 0.55;
+                         display: inline-flex; align-items: center; justify-content: center; }
+            .inv-chip.is-on { color: #E1382D; border-color: rgba(225, 56, 45, 0.45); background: rgba(225, 56, 45, 0.08); }
+            .inv-chip.is-on .inv-check { background: #E1382D; border-color: #E1382D; color: #fff; opacity: 1; }
+        </style>
+
+        <div class="inv-toolbar">
+            <div class="inv-filters">
                 @foreach ($tabs as $key => $tabLabel)
-                    <a href="{{ route('inventory.index', array_filter(['category' => $key, 'archived' => $showArchived ? 1 : null])) }}"
+                    <a href="{{ route('inventory.index', array_filter(['category' => $key, 'archived' => $showArchived ? 1 : null, 'stock' => $lowOnly ? 'low' : null])) }}"
                        class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition {{ ($category ?? '') === $key ? $pillOn : $pillOff }}">
                         {{ $tabLabel }}
                     </a>
                 @endforeach
+
+                <span class="inv-divider" aria-hidden="true"></span>
+
+                <span class="inv-label text-xs font-medium text-woku-muted uppercase tracking-wide">Show</span>
+
+                <a href="{{ route('inventory.index', array_filter(['category' => $category, 'archived' => $showArchived ? 1 : null, 'stock' => $lowOnly ? null : 'low'])) }}"
+                   aria-pressed="{{ $lowOnly ? 'true' : 'false' }}"
+                   class="inv-chip border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red {{ $lowOnly ? 'is-on' : '' }}">
+                    <span class="inv-check">@if ($lowOnly)<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>@endif</span>
+                    Low Stock Only
+                </a>
+
+                <a href="{{ route('inventory.index', array_filter(['category' => $category, 'archived' => $showArchived ? null : 1, 'stock' => $lowOnly ? 'low' : null])) }}"
+                   aria-pressed="{{ $showArchived ? 'true' : 'false' }}"
+                   class="inv-chip border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red {{ $showArchived ? 'is-on' : '' }}">
+                    <span class="inv-check">@if ($showArchived)<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>@endif</span>
+                    Archived
+                </a>
             </div>
 
-            <div class="flex items-center gap-3">
-                <a href="{{ route('inventory.index', array_filter(['category' => $category, 'archived' => $showArchived ? null : 1])) }}"
-                   class="text-sm text-woku-muted hover:text-woku-red">
-                    {{ $showArchived ? 'Back to Active' : 'Show Archived' }}
-                </a>
-                <a href="{{ route('inventory.restock') }}"
-                   class="px-4 py-1.5 rounded-lg text-sm font-medium border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red">
-                    Record Restock
-                </a>
+            {{-- Record Restock is the main action here; Add Ingredient is the secondary one --}}
+            <div class="inv-actions">
                 <button type="button" @click="openAdd()"
-                        class="px-4 py-1.5 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">
+                        class="px-4 py-2 rounded-lg text-sm font-medium border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red">
                     + Add Ingredient
                 </button>
+                <a href="{{ route('inventory.restock') }}"
+                   class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">
+                    Record Restock
+                </a>
             </div>
         </div>
 
@@ -164,6 +194,26 @@
                 </tbody>
             </table>
         </div>
+
+        {{-- Canned drinks running low (low-stock view only) --}}
+        @if ($lowOnly && $lowProducts->isNotEmpty())
+            <div class="{{ $card }} p-5 mt-5">
+                <div class="flex items-center justify-between mb-3">
+                    <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Drinks Running Low</p>
+                    <a href="{{ route('products.index', ['category' => 'canned_drink']) }}" class="text-xs text-woku-muted hover:text-woku-red">Open Products</a>
+                </div>
+                <div class="space-y-2 text-sm">
+                    @foreach ($lowProducts as $drink)
+                        <div class="flex justify-between gap-3">
+                            <span class="font-medium">{{ $drink->name }}</span>
+                            <span class="{{ $drink->quantity_on_hand === 0 ? 'text-woku-red' : 'text-amber-600' }}">
+                                {{ number_format($drink->quantity_on_hand) }} {{ $drink->quantity_on_hand === 1 ? 'can' : 'cans' }}
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
 
         {{-- Recent movements --}}
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-5">

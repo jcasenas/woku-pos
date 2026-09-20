@@ -15,8 +15,7 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name', 100);
-            $table->string('email', 150)->unique();
-            $table->timestamp('email_verified_at')->nullable();
+            $table->string('username', 150)->unique();
             $table->string('password');
             // super_admin = hidden developer account, admin = the 3 co-owners, cashier = counter staff
             $table->enum('role', ['super_admin', 'admin', 'cashier'])->default('cashier');
@@ -25,12 +24,6 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
             $table->rememberToken();
             $table->timestamps();
-        });
-
-        Schema::create('password_reset_tokens', function (Blueprint $table) {
-            $table->string('email')->primary();
-            $table->string('token');
-            $table->timestamp('created_at')->nullable();
         });
 
         Schema::create('sessions', function (Blueprint $table) {

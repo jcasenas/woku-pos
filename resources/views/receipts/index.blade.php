@@ -26,6 +26,8 @@
             <input type="text" name="q" value="{{ $search }}" placeholder="Search any date" class="{{ $input }}">
         </div>
         <button type="submit" class="{{ $primary }}">Find Receipts</button>
+        <a href="{{ route('receipts.print', array_filter(['date' => $date, 'q' => $search])) }}"
+           class="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red">Print Receipts</a>
     </form>
 
     <div class="{{ $card }} overflow-x-auto">

@@ -57,6 +57,7 @@ class ReceiptService
                 'lines' => array_values(array_filter([config('receipt.address'), config('receipt.contact')])),
             ],
             'order' => [
+                'id' => $order->id,
                 'number' => $order->order_number,
                 'date' => $order->created_at->format('M j, Y'),
                 'time' => $order->created_at->format('g:i A'),

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\InsufficientStockException;
+use App\Models\AuditLog;
 use App\Models\Ingredient;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -154,6 +155,8 @@ class OrderService
             foreach ($lineItems as $item) {
                 $order->orderItems()->create($item);
             }
+
+            AuditLog::record($cashierId, 'order.created', "Order #{$order->order_number}, ₱".number_format($total, 2).' ('.$data['payment_method'].')');
 
             return $order->load('orderItems.menuItem', 'orderItems.topping');
         });

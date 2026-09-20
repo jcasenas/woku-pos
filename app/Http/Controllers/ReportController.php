@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ReportRequest;
+use App\Models\AuditLog;
 use App\Models\Report;
 use App\Models\User;
 use App\Services\ReportService;
@@ -74,6 +75,8 @@ class ReportController extends Controller
             'file_path' => $path,
             'generated_at' => $generatedAt,
         ]);
+
+        AuditLog::record($user->id, 'report.exported', strtoupper($format).' export: '.$report['title'].' ('.$report['subtitle'].')');
 
         return Storage::disk('local')->download($path, $filename);
     }

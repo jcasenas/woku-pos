@@ -26,20 +26,23 @@
             </div>
 
             @php
+                // Each role sees only what it needs: the counter (cashier) gets POS, Receipts and its
+                // end-of-shift Reports; owners (admin) get Home, Audit, Inventory, Reports and Users.
+                // Restock lives inside Inventory. The super admin (hidden developer account) sees everything.
                 $navItems = [
                     ['route' => 'dashboard', 'label' => 'Home', 'roles' => ['admin', 'super_admin']],
-                    ['route' => 'pos.index', 'label' => 'POS', 'roles' => ['cashier', 'admin', 'super_admin']],
-                    ['route' => 'receipts.index', 'label' => 'Receipts', 'roles' => ['cashier', 'admin', 'super_admin']],
-                    ['route' => 'inventory.index', 'label' => 'Inventory', 'roles' => ['admin', 'super_admin']],
-                    ['route' => 'inventory.restock', 'label' => 'Restock', 'roles' => ['cashier', 'admin', 'super_admin']],
+                    ['route' => 'pos.index', 'label' => 'POS', 'roles' => ['cashier', 'super_admin']],
+                    ['route' => 'receipts.index', 'label' => 'Receipts', 'roles' => ['cashier', 'super_admin']],
+                    ['route' => 'audit.index', 'label' => 'Audit', 'roles' => ['admin', 'super_admin']],
+                    ['route' => 'inventory.index', 'label' => 'Inventory', 'roles' => ['admin', 'super_admin'], 'match' => ['inventory.*', 'products.*']],
                     ['route' => 'reports.index', 'label' => 'Reports', 'roles' => ['cashier', 'admin', 'super_admin']],
-                    // Users are wired up once that screen exists
+                    ['route' => 'users.index', 'label' => 'Users', 'roles' => ['admin', 'super_admin']],
                 ];
             @endphp
 
             @foreach ($navItems as $item)
                 @continue(! in_array(auth()->user()->role, $item['roles'], true))
-                @php $active = request()->routeIs($item['route']); @endphp
+                @php $active = request()->routeIs(...($item['match'] ?? [$item['route']])); @endphp
                 <a href="{{ route($item['route']) }}"
                    class="w-14 py-2.5 rounded-xl flex flex-col items-center gap-1 text-[11px] transition
                           {{ $active ? 'bg-woku-red text-woku-cream' : 'text-woku-ink/60 hover:text-woku-ink hover:bg-black/5 dark:text-woku-cream/60 dark:hover:text-woku-cream dark:hover:bg-white/5' }}">
@@ -47,8 +50,12 @@
                         @if ($item['route'] === 'dashboard')
                             <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
                             <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                        @elseif ($item['route'] === 'audit.index')
+                            <path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="M9 12h6M9 16h4"/>
                         @elseif ($item['route'] === 'receipts.index')
                             <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/>
+                        @elseif ($item['route'] === 'users.index')
+                            <circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .5 3.5 2 4 5"/>
                         @elseif ($item['route'] === 'reports.index')
                             <path d="M5 21V11M12 21V4M19 21v-7"/>
                         @else

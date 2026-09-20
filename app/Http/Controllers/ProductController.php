@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ProductRequest;
+use App\Models\AuditLog;
 use App\Models\Ingredient;
 use App\Models\MenuItem;
 use App\Models\Topping;
+use App\Services\ProductService;
 use App\Services\StockAvailability;
 use App\Services\StockService;
 use Illuminate\Http\RedirectResponse;
@@ -53,13 +56,47 @@ class ProductController extends Controller
                 fn ($topping) => [$topping->id => $availability->maxCups($toppingRecipes[$topping->id], $stock)]
             )->all(),
             'ingredientNames' => Ingredient::pluck('name', 'id')->all(),
+            // Recipe lines can use any active ingredient except the disposables, which are added per cup automatically
+            'recipeIngredients' => Ingredient::where('is_active', true)
+                ->where('category', '!=', 'disposable')
+                ->orderBy('name')
+                ->get(['id', 'name', 'unit']),
         ]);
+    }
+
+    public function store(ProductRequest $request, ProductService $products): RedirectResponse
+    {
+        $item = $products->create($request->validated(), $request->user()->id);
+
+        return redirect()->route('products.index', ['category' => $item->category])
+            ->with('status', "{$item->name} was added.");
+    }
+
+    public function updatePrice(Request $request, MenuItem $menuItem, ProductService $products): RedirectResponse
+    {
+        $data = $request->validate([
+            'base_price' => ['required', 'numeric', 'min:0', 'max:99999.99'],
+            'price_with_toppings' => [Rule::requiredIf($menuItem->has_toppings), 'nullable', 'numeric', 'min:0', 'max:99999.99'],
+        ], [
+            'price_with_toppings.required' => 'Enter the price with toppings.',
+        ]);
+
+        $products->updatePrices(
+            $menuItem,
+            (float) $data['base_price'],
+            isset($data['price_with_toppings']) ? (float) $data['price_with_toppings'] : null,
+            $request->user()->id,
+        );
+
+        return back()->with('status', "{$menuItem->name} price updated.");
     }
 
     public function toggleMenuItem(MenuItem $menuItem): RedirectResponse
     {
         $menuItem->is_active = ! $menuItem->is_active;
         $menuItem->save();
+
+        AuditLog::record(auth()->id(), $menuItem->is_active ? 'product.enabled' : 'product.disabled', ($menuItem->is_active ? 'Enabled ' : 'Disabled ')."{$menuItem->name} on the POS");
 
         return back()->with('status', $menuItem->name.($menuItem->is_active ? ' is back on the POS.' : ' was removed from the POS.'));
     }
@@ -68,6 +105,8 @@ class ProductController extends Controller
     {
         $topping->is_active = ! $topping->is_active;
         $topping->save();
+
+        AuditLog::record(auth()->id(), $topping->is_active ? 'topping.enabled' : 'topping.disabled', ($topping->is_active ? 'Enabled ' : 'Disabled ')."the {$topping->name} topping on the POS");
 
         return back()->with('status', $topping->name.($topping->is_active ? ' topping is back on the POS.' : ' topping was removed from the POS.'));
     }

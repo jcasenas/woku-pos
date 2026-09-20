@@ -8,13 +8,14 @@ use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Topping;
 use App\Services\OrderService;
+use App\Services\ReceiptService;
 use App\Services\StockAvailability;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class PosController extends Controller
 {
-    public function index(StockAvailability $availability): View
+    public function index(StockAvailability $availability, ReceiptService $receipts): View
     {
         $menuItems = MenuItem::with('menuItemIngredients')
             ->where('is_active', true)
@@ -29,6 +30,8 @@ class PosController extends Controller
             'toppings' => $toppings,
             'cartRestore' => $this->buildCartRestore($menuItems, $toppings),
             'nextOrderNumber' => Order::nextOrderNumber(),
+            // The order that was just confirmed (if any), for the summary pop-up
+            'completedReceipt' => $this->justCompleted($receipts),
             // Used by the screen to gray out anything the current stock can't cover
             'stockLevels' => $availability->stockLevels(),
             'menuRecipes' => $availability->menuRecipes($menuItems),
@@ -78,6 +81,13 @@ class PosController extends Controller
         return $restored;
     }
 
+    private function justCompleted(ReceiptService $receipts): ?array
+    {
+        $orderId = session('receipt_order');
+
+        return $orderId && ($order = Order::find($orderId)) ? $receipts->build($order) : null;
+    }
+
     public function store(StoreOrderRequest $request, OrderService $orderService): RedirectResponse
     {
         try {
@@ -86,8 +96,6 @@ class PosController extends Controller
             return back()->withErrors(['stock' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('pos.index')
-            ->with('status', "Order {$order->order_number} completed — total ₱".number_format($order->total, 2))
-            ->with('receipt_order', $order->id);
+        return redirect()->route('pos.index')->with('receipt_order', $order->id);
     }
 }

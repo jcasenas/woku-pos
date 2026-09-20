@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         // Order matters: ingredients/menu items/toppings must exist
         // before the recipe pivots that reference them.
         $this->call([
+            UserSeeder::class,
             IngredientSeeder::class,
             MenuItemSeeder::class,
             ToppingSeeder::class,

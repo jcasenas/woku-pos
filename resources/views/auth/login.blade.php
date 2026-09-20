@@ -32,6 +32,7 @@
                 </div>
             @endif
 
+            {{-- Wrong password, too many attempts and deactivated accounts all show up here --}}
             @if ($errors->any())
                 <div class="mb-4 text-sm text-woku-red bg-red-50 rounded-lg px-3 py-2">
                     {{ $errors->first() }}
@@ -42,8 +43,9 @@
                 @csrf
 
                 <div>
-                    <label for="email" class="block text-sm font-medium text-woku-ink mb-1">Email</label>
-                    <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
+                    <label for="username" class="block text-sm font-medium text-woku-ink mb-1">Username</label>
+                    <input id="username" type="text" name="username" value="{{ old('username') }}" required autofocus
+                           autocomplete="username" autocapitalize="none" spellcheck="false"
                            class="w-full rounded-lg border-black/10 focus:border-woku-red focus:ring-woku-red text-sm">
                 </div>
 
@@ -53,19 +55,10 @@
                            class="w-full rounded-lg border-black/10 focus:border-woku-red focus:ring-woku-red text-sm">
                 </div>
 
-                <label class="flex items-center gap-2 text-sm text-woku-muted">
-                    <input type="checkbox" name="remember" class="rounded border-black/20 text-woku-red focus:ring-woku-red">
-                    Remember me
-                </label>
-
                 <button type="submit"
                         class="w-full bg-woku-red hover:bg-woku-red-dark text-woku-cream font-medium text-sm rounded-lg py-2.5 transition">
-                    Sign in
+                    Log In
                 </button>
-
-                <a href="{{ route('password.request') }}" class="block text-center text-sm text-woku-muted hover:text-woku-red">
-                    Forgot your password?
-                </a>
             </form>
         </div>
     </div>

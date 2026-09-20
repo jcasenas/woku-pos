@@ -1,16 +1,6 @@
 <x-app-layout>
     <x-slot name="header">Point of Sale</x-slot>
 
-    @if (session('status'))
-        <div class="mb-4 flex items-center justify-between gap-3 text-sm text-emerald-700 bg-emerald-50 rounded-lg px-4 py-2.5">
-            <span>{{ session('status') }}</span>
-            @if (session('receipt_order'))
-                <a href="{{ route('receipts.show', ['order' => session('receipt_order'), 'print' => 1]) }}"
-                   class="shrink-0 font-medium underline">Print Receipt</a>
-            @endif
-        </div>
-    @endif
-
     @if ($errors->any())
         <div class="mb-4 text-sm text-woku-red bg-red-50 rounded-lg px-4 py-2.5">
             {{ $errors->first() }}
@@ -60,24 +50,27 @@
         </div>
 
         {{-- Current order panel --}}
-        <form method="POST" action="{{ route('pos.store') }}" class="bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5 p-5 sticky top-6">
+        <form method="POST" action="{{ route('pos.store') }}" class="bg-white dark:bg-woku-black/40 rounded-2xl border-2 border-black/20 dark:border-white/25 shadow-sm p-5 sticky top-6">
             @csrf
 
-            <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-black/10 dark:border-white/15">
                 <span class="text-xs font-medium text-woku-muted uppercase tracking-wide">Order No.</span>
                 <span class="text-sm font-semibold">#{{ $nextOrderNumber }}</span>
             </div>
 
-            <div class="space-y-3 max-h-[40vh] overflow-y-auto -mx-1 px-1">
+            <div class="divide-y divide-black/10 dark:divide-white/15 max-h-[40vh] overflow-y-auto -mx-1 px-1 pb-1 border-b border-black/10 dark:border-white/15">
                 <template x-for="(line, index) in cart" :key="line.uid">
-                    <div class="border-b border-black/5 dark:border-white/5 pb-3">
+                    <div class="py-3 first:pt-0">
                         <input type="hidden" :name="'items['+index+'][menu_item_id]'" :value="line.menu_item_id">
                         <input type="hidden" :name="'items['+index+'][topping_id]'" :value="line.topping_id ?? ''">
                         <input type="hidden" :name="'items['+index+'][quantity]'" :value="line.quantity">
 
                         <div class="flex items-start justify-between gap-2">
                             <p class="text-sm font-medium leading-snug" x-text="line.name"></p>
-                            <button type="button" @click="removeLine(index)" class="text-woku-muted hover:text-woku-red text-xs shrink-0">Remove</button>
+                            <button type="button" @click="removeLine(index)" aria-label="Remove item" title="Remove"
+                                    class="shrink-0 w-7 h-7 -mt-1 -mr-1 flex items-center justify-center rounded-full text-woku-red hover:bg-red-50 dark:hover:bg-red-500/10">
+                                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                            </button>
                         </div>
 
                         <template x-if="line.has_toppings">
@@ -95,6 +88,7 @@
 
                         <div class="flex items-center justify-between mt-2">
                             <div class="flex items-center gap-2">
+                                <span class="text-xs font-medium text-woku-muted uppercase tracking-wide mr-1">Qty</span>
                                 <button type="button" @click="changeQty(line, -1)" class="w-6 h-6 rounded-full bg-woku-sand dark:bg-white/10 text-sm">&minus;</button>
                                 <span class="text-sm w-5 text-center" x-text="line.quantity"></span>
                                 <button type="button" @click="changeQty(line, 1)" :disabled="!canAddCup(line)"
@@ -110,7 +104,7 @@
                 </template>
             </div>
 
-            <div class="mt-4">
+            <div class="py-4 border-b border-black/10 dark:border-white/15">
                 <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5">Discount</p>
                 <div class="grid grid-cols-3 gap-1.5">
                     <template x-for="opt in [['none','None'],['senior','Senior'],['pwd','PWD']]" :key="opt[0]">
@@ -123,7 +117,7 @@
                 <input type="hidden" name="discount_type" x-model="discountType">
             </div>
 
-            <div class="mt-4 space-y-1 text-sm">
+            <div class="py-4 space-y-1 text-sm border-b border-black/10 dark:border-white/15">
                 <div class="flex justify-between text-woku-muted">
                     <span>Subtotal</span><span>₱<span x-text="subtotal.toFixed(2)"></span></span>
                 </div>
@@ -135,7 +129,7 @@
                 </div>
             </div>
 
-            <div class="mt-4">
+            <div class="pt-4">
                 <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5">Payment</p>
                 <div class="grid grid-cols-2 gap-1.5 mb-2">
                     <button type="button" @click="paymentMethod = 'cash'"
@@ -165,6 +159,72 @@
                 Confirm Order
             </button>
         </form>
+
+        {{-- Order summary: shows after an order is confirmed, closes itself after 5 seconds --}}
+        @if ($completedReceipt)
+            @php $money = fn ($n) => ($n < 0 ? '−' : '').'₱'.number_format(abs($n), 2); @endphp
+            <div x-show="summaryOpen" style="display: none;"
+                 class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+                 @keydown.escape.window="closeSummary()">
+                <div class="bg-white dark:bg-woku-black rounded-2xl border border-black/5 dark:border-white/10 shadow-xl w-full max-w-sm overflow-hidden">
+                    <div class="flex items-start justify-between gap-3 p-5 pb-3">
+                        <div>
+                            <p class="text-xs font-medium uppercase tracking-wide text-emerald-600">Order Completed</p>
+                            <h3 class="text-lg font-semibold">Order #{{ $completedReceipt['order']['number'] }}</h3>
+                        </div>
+                        <button type="button" @click="closeSummary()" aria-label="Close" title="Close"
+                                class="shrink-0 w-8 h-8 -mt-1 -mr-1 flex items-center justify-center rounded-full text-woku-muted hover:text-woku-red hover:bg-black/5 dark:hover:bg-white/5">
+                            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="px-5 text-sm">
+                        <div class="divide-y divide-black/10 dark:divide-white/15 border-y border-black/10 dark:border-white/15">
+                            @foreach ($completedReceipt['lines'] as $line)
+                                <div class="py-2 flex justify-between gap-3">
+                                    <span>
+                                        {{ $line['qty'] }} &times; {{ $line['name'] }}
+                                        @if ($line['topping'])
+                                            <span class="block text-xs text-woku-muted">+ {{ $line['topping'] }}</span>
+                                        @endif
+                                    </span>
+                                    <span class="shrink-0">{{ $money($line['total']) }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <div class="py-3 space-y-1">
+                            @foreach ($completedReceipt['totals'] as [$totalLabel, $amount])
+                                <div class="flex justify-between {{ $totalLabel === 'TOTAL' ? 'font-semibold text-base' : 'text-woku-muted' }}">
+                                    <span>{{ $totalLabel === 'TOTAL' ? 'Total' : $totalLabel }}</span><span>{{ $money($amount) }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <div class="py-3 space-y-1 border-t border-black/10 dark:border-white/15">
+                            @foreach ($completedReceipt['payment'] as [$paymentLabel, $amount])
+                                <div class="flex justify-between {{ $paymentLabel === 'Change' ? 'font-semibold text-base text-emerald-600' : 'text-woku-muted' }}">
+                                    <span>{{ $paymentLabel }}</span><span>{{ $money($amount) }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="px-5 pb-4 flex gap-2">
+                        <a href="{{ route('receipts.show', ['order' => $completedReceipt['order']['id'], 'print' => 1]) }}"
+                           class="flex-1 inline-flex items-center justify-center py-2 rounded-lg text-sm font-medium border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red">Print Receipt</a>
+                        <button type="button" @click="closeSummary()"
+                                class="flex-1 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">New Order</button>
+                    </div>
+
+                    {{-- countdown --}}
+                    <div class="h-1 bg-black/10 dark:bg-white/10">
+                        <div class="h-1 bg-woku-red" style="transition: width 1s linear;" :style="'width: ' + (secondsLeft / 5 * 100) + '%'"></div>
+                    </div>
+                    <p class="text-xs text-woku-muted text-center py-2">Closing in <span x-text="secondsLeft"></span>s</p>
+                </div>
+            </div>
+        @endif
     </div>
 
     @php
@@ -195,6 +255,9 @@
                 menuItems: @json($menuItemsForJs),
                 toppings: @json($toppingsForJs),
                 stock: @json($stockLevels),
+                summaryOpen: @json($completedReceipt !== null),
+                secondsLeft: 5,
+                timer: null,
                 categories: [
                     { value: 'all', label: 'All' },
                     { value: 'woku_fan', label: 'Woku Fans' },
@@ -207,6 +270,23 @@
                 paymentMethod: @json(old('payment_method', 'cash')),
                 amountTendered: @json(old('amount_tendered')),
                 nextUid: {{ count($cartRestore) + 1 }},
+
+                init() {
+                    if (this.summaryOpen) this.startTimer();
+                },
+
+                // The order summary closes itself after 5 seconds unless the cashier closes it first
+                startTimer() {
+                    this.secondsLeft = 5;
+                    this.timer = setInterval(() => {
+                        this.secondsLeft -= 1;
+                        if (this.secondsLeft <= 0) this.closeSummary();
+                    }, 1000);
+                },
+                closeSummary() {
+                    clearInterval(this.timer);
+                    this.summaryOpen = false;
+                },
 
                 get filteredItems() {
                     return this.activeCategory === 'all'
