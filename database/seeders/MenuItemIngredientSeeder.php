@@ -5,70 +5,97 @@ namespace Database\Seeders;
 use App\Models\Ingredient;
 use App\Models\MenuItem;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class MenuItemIngredientSeeder extends Seeder
 {
+    /**
+     * Base-recipe portions used to auto-decrement stock when an order is placed.
+     * Cooking oil and customer-preference condiments (soy sauce, calamansi,
+     * sweet chili) are intentionally left out, per the proportioning report.
+     */
     public function run(): void
     {
-        // BASE — applies to every Woku Fan cup (cooking oil deliberately excluded)
-        $base = [
-            'Rice' => 250,
-            'Garlic' => 0.6,
-            'Carrots' => 0.4,
-            'Spring Onion' => 0.4,
-            'Cabbage' => 2,       // resolved: thinly sliced, 2 tbsp
-            'Black Pepper' => 0.4,
-            'Vetsin' => 0.2,
-            'White Pepper' => 0.2,
-            'Chicken Seasoning' => 0.4,
-            'Egg' => 0.6,          // egg mixed into rice
+        $recipes = [
+            'Chicken Woku' => [
+                'Rice' => 0.2,               // kg
+                'Chicken' => 0.15,           // kg
+                'Plastic Cup (16oz)' => 1,
+                'Cup Lid' => 1,
+                'Plastic Spoon' => 1,
+            ],
+            'Pork Woku' => [
+                'Rice' => 0.2,
+                'Pork' => 0.15,
+                'Plastic Cup (16oz)' => 1,
+                'Cup Lid' => 1,
+                'Plastic Spoon' => 1,
+            ],
+            'Beef Woku' => [
+                'Rice' => 0.2,
+                'Beef' => 0.15,
+                'Plastic Cup (16oz)' => 1,
+                'Cup Lid' => 1,
+                'Plastic Spoon' => 1,
+            ],
+            'Mixed Woku' => [
+                'Rice' => 0.25,
+                'Chicken' => 0.08,
+                'Pork' => 0.08,
+                'Beef' => 0.08,
+                'Plastic Cup (16oz)' => 1,
+                'Cup Lid' => 1,
+                'Plastic Spoon' => 1,
+            ],
+            'Blue Lemonade' => [
+                'Plastic Cup (16oz)' => 1,
+                'Cup Lid' => 1,
+            ],
+            'Strawberry Soda' => [
+                'Plastic Cup (16oz)' => 1,
+                'Cup Lid' => 1,
+            ],
+            'Green Apple Soda' => [
+                'Plastic Cup (16oz)' => 1,
+                'Cup Lid' => 1,
+            ],
+            // Canned drinks: 1:1 with their own stocked ingredient
+            'Canned Coke' => [
+                'Canned Coke' => 1,
+            ],
+            'Canned Sprite' => [
+                'Canned Sprite' => 1,
+            ],
+            'Canned Royal' => [
+                'Canned Royal' => 1,
+            ],
         ];
 
-        // Protein per menu item — Egg Fried Rice deliberately has none beyond base
-        $protein = [
-            'Chicken Woku Fan' => ['Chicken' => 40],
-            'Beef Woku Fan' => ['Beef' => 40],
-            'Ham Woku Fan' => ['Ham' => 20],
-            'Nasi Goreng Ikan Bilis' => ['Salted Fish' => 1],
-        ];
+        foreach ($recipes as $menuName => $ingredients) {
+            $menuItem = MenuItem::where('menu_name', $menuName)->first();
 
-        $fruitSodaSyrup = [
-            'Orange Fruit Soda' => ['Orange Syrup' => 1],
-            'Blueberry Fruit Soda' => ['Blueberry Syrup' => 1],
-            'Lychee Fruit Soda' => ['Lychee Syrup' => 1],
-            'Honey Peach Fruit Soda' => ['Honey Peach Syrup' => 1],
-            'Green Apple Fruit Soda' => ['Green Apple Syrup' => 1],
-            'Mango Fruit Soda' => ['Mango Syrup' => 1],
-        ];
-
-        $wokuFans = MenuItem::where('category', 'woku_fan')->get();
-        foreach ($wokuFans as $menuItem) {
-            // Salt applies to every Woku Fan except Nasi Goreng Ikan Bilis
-            $recipe = $base;
-            if ($menuItem->name !== 'Nasi Goreng Ikan Bilis') {
-                $recipe['Salt'] = 0.2;
-            }
-            if (isset($protein[$menuItem->name])) {
-                $recipe = array_merge($recipe, $protein[$menuItem->name]);
+            if (! $menuItem) {
+                continue;
             }
 
-            foreach ($recipe as $ingredientName => $qty) {
-                $ingredient = Ingredient::where('name', $ingredientName)->first();
-                $menuItem->menuItemIngredients()->create([
-                    'ingredient_id' => $ingredient->id,
-                    'quantity_per_cup' => $qty,
-                ]);
-            }
-        }
+            foreach ($ingredients as $ingredientName => $portion) {
+                $ingredient = Ingredient::where('ingredient_name', $ingredientName)->first();
 
-        foreach ($fruitSodaSyrup as $menuItemName => $recipe) {
-            $menuItem = MenuItem::where('name', $menuItemName)->first();
-            foreach ($recipe as $ingredientName => $qty) {
-                $ingredient = Ingredient::where('name', $ingredientName)->first();
-                $menuItem->menuItemIngredients()->create([
-                    'ingredient_id' => $ingredient->id,
-                    'quantity_per_cup' => $qty,
-                ]);
+                if (! $ingredient) {
+                    continue;
+                }
+
+                // Uses the query builder directly (not an Eloquent relation) so this
+                // seeder works even if MenuItem::ingredients() isn't defined yet.
+                DB::table('menu_item_ingredients')->updateOrInsert(
+                    [
+                        'menu_item_id' => $menuItem->menu_item_id,
+                        'ingredient_id' => $ingredient->ingredient_id,
+                    ],
+                    [
+                        'estimate_portion' => $portion,
+                    ]
+                );
             }
         }
     }

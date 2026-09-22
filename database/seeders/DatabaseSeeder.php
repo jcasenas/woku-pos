@@ -8,15 +8,14 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // Order matters: ingredients/menu items/toppings must exist
-        // before the recipe pivots that reference them.
         $this->call([
-            UserSeeder::class,
-            IngredientSeeder::class,
+            UserSeeder::class,               // Admins + cashiers for login testing
+            IngredientSeeder::class,         // Must come before anything that references ingredients
             MenuItemSeeder::class,
             ToppingSeeder::class,
-            MenuItemIngredientSeeder::class,
-            ToppingIngredientSeeder::class,
+            MenuItemIngredientSeeder::class, // Needs menu items + ingredients to exist first
+            ToppingIngredientSeeder::class,  // Needs toppings + ingredients to exist first
+            // TestStockSeeder::class,       // Uncomment if you want sample stock_ins/orders too
         ]);
     }
 }

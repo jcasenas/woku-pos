@@ -10,59 +10,36 @@ class IngredientSeeder extends Seeder
     public function run(): void
     {
         $ingredients = [
-            // BASE — used by menu_item_ingredients
-            ['name' => 'Rice', 'category' => 'raw', 'unit' => 'g'],
-            ['name' => 'Garlic', 'category' => 'raw', 'unit' => 'pc'],
-            ['name' => 'Carrots', 'category' => 'raw', 'unit' => 'tbsp'],
-            ['name' => 'Spring Onion', 'category' => 'raw', 'unit' => 'tbsp'],
-            ['name' => 'Cabbage', 'category' => 'raw', 'unit' => 'tbsp'],
-            ['name' => 'Black Pepper', 'category' => 'condiment', 'unit' => 'tbsp'],
-            ['name' => 'Vetsin', 'category' => 'condiment', 'unit' => 'tbsp'],
-            ['name' => 'White Pepper', 'category' => 'condiment', 'unit' => 'tbsp'],
-            ['name' => 'Salt', 'category' => 'condiment', 'unit' => 'tbsp'],
-            ['name' => 'Chicken Seasoning', 'category' => 'condiment', 'unit' => 'tsp'],
-            // Shared by base egg-in-rice AND the Egg topping — same physical stock
-            ['name' => 'Egg', 'category' => 'raw', 'unit' => 'pc'],
+            // Raw ingredients — proteins, base, and canned drinks (tracked as stock too)
+            ['ingredient_name' => 'Rice', 'category' => 'raw', 'unit' => 'kg', 'stock_threshold' => 5, 'current_stock' => 25],
+            ['ingredient_name' => 'Chicken', 'category' => 'raw', 'unit' => 'kg', 'stock_threshold' => 3, 'current_stock' => 15],
+            ['ingredient_name' => 'Pork', 'category' => 'raw', 'unit' => 'kg', 'stock_threshold' => 3, 'current_stock' => 12],
+            ['ingredient_name' => 'Beef', 'category' => 'raw', 'unit' => 'kg', 'stock_threshold' => 2, 'current_stock' => 8],
+            ['ingredient_name' => 'Siomai', 'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 30, 'current_stock' => 150],
+            ['ingredient_name' => 'Lumpia', 'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 30, 'current_stock' => 150],
+            ['ingredient_name' => 'Egg', 'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 20, 'current_stock' => 100],
+            ['ingredient_name' => 'Canned Coke', 'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 12, 'current_stock' => 48],
+            ['ingredient_name' => 'Canned Sprite', 'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 12, 'current_stock' => 48],
+            ['ingredient_name' => 'Canned Royal', 'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 12, 'current_stock' => 36],
 
-            // PROTEIN
-            ['name' => 'Chicken', 'category' => 'raw', 'unit' => 'g'],
-            ['name' => 'Beef', 'category' => 'raw', 'unit' => 'g'],
-            ['name' => 'Ham', 'category' => 'raw', 'unit' => 'pc'],
-            ['name' => 'Salted Fish', 'category' => 'raw', 'unit' => 'tbsp'],
+            // Condiments — cooking oil and customer-preference condiments (never auto-decremented)
+            ['ingredient_name' => 'Cooking Oil', 'category' => 'condiments', 'unit' => 'l', 'stock_threshold' => 2, 'current_stock' => 10],
+            ['ingredient_name' => 'Soy Sauce', 'category' => 'condiments', 'unit' => 'ml', 'stock_threshold' => 500, 'current_stock' => 3000],
+            ['ingredient_name' => 'Calamansi', 'category' => 'condiments', 'unit' => 'pc', 'stock_threshold' => 20, 'current_stock' => 100],
+            ['ingredient_name' => 'Sweet Chili Sauce', 'category' => 'condiments', 'unit' => 'ml', 'stock_threshold' => 500, 'current_stock' => 2000],
 
-            // TOPPINGS
-            ['name' => 'Siomai', 'category' => 'raw', 'unit' => 'pc'],
-            ['name' => 'Lumpia', 'category' => 'raw', 'unit' => 'pc'],
-
-            // FRUIT SODA
-            ['name' => 'Orange Syrup', 'category' => 'condiment', 'unit' => 'tbsp'],
-            ['name' => 'Blueberry Syrup', 'category' => 'condiment', 'unit' => 'tbsp'],
-            ['name' => 'Lychee Syrup', 'category' => 'condiment', 'unit' => 'tbsp', 'is_active' => false],
-            ['name' => 'Honey Peach Syrup', 'category' => 'condiment', 'unit' => 'tbsp', 'is_active' => false],
-            ['name' => 'Green Apple Syrup', 'category' => 'condiment', 'unit' => 'tbsp', 'is_active' => false],
-            ['name' => 'Mango Syrup', 'category' => 'condiment', 'unit' => 'tbsp', 'is_active' => false],
-
-            // OUT OF DECREMENT SCOPE — bulk stock only, not linked to any recipe pivot
-            ['name' => 'Cooking Oil', 'category' => 'condiment', 'unit' => 'kg'],
-            ['name' => 'Soy Sauce', 'category' => 'condiment', 'unit' => 'ml'],
-            ['name' => 'Calamansi', 'category' => 'condiment', 'unit' => 'pc'],
-            ['name' => 'Sweet Chili', 'category' => 'condiment', 'unit' => 'ml'],
-            ['name' => 'Vinegar', 'category' => 'condiment', 'unit' => 'ml'],
-            ['name' => 'Sugar', 'category' => 'condiment', 'unit' => 'kg'],
-
-            // DISPOSABLES — flat 1-per-order decrement, handled in app logic (see OrderService)
-            ['name' => 'Spork', 'category' => 'disposable', 'unit' => 'pc'],
-            ['name' => 'Packaging', 'category' => 'disposable', 'unit' => 'pc'],
-            ['name' => 'Tissue', 'category' => 'disposable', 'unit' => 'pack'],
+            // Disposables — packaging
+            ['ingredient_name' => 'Plastic Cup (16oz)', 'category' => 'disposables', 'unit' => 'pc', 'stock_threshold' => 50, 'current_stock' => 300],
+            ['ingredient_name' => 'Cup Lid', 'category' => 'disposables', 'unit' => 'pc', 'stock_threshold' => 50, 'current_stock' => 300],
+            ['ingredient_name' => 'Plastic Spoon', 'category' => 'disposables', 'unit' => 'pc', 'stock_threshold' => 50, 'current_stock' => 250],
+            ['ingredient_name' => 'Paper Bag', 'category' => 'disposables', 'unit' => 'pc', 'stock_threshold' => 30, 'current_stock' => 150],
         ];
 
         foreach ($ingredients as $ingredient) {
-            Ingredient::create(array_merge([
-                'quantity_on_hand' => 0,
-                'min_stock_threshold' => 0,
-                'cost_per_unit' => 0,
-                'is_active' => true,
-            ], $ingredient));
+            Ingredient::firstOrCreate(
+                ['ingredient_name' => $ingredient['ingredient_name']],
+                array_merge($ingredient, ['is_active' => true])
+            );
         }
     }
 }
