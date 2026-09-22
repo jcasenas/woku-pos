@@ -26,17 +26,18 @@ class ReceiptService
             ->when($cashierId, fn ($query) => $query->where('cashier_id', $cashierId))
             ->when(filled($search), fn ($query) => $query->where('order_number', 'like', '%'.trim($search).'%'))
             ->when(blank($search) && filled($date), fn ($query) => $query->whereDate('created_at', $date))
-            ->latest('id');
+            ->latest('order_id');
     }
 
     public function build(Order $order): array
     {
-        $order->loadMissing('orderItems.menuItem', 'orderItems.topping', 'cashier');
+        $order->loadMissing('orderItems.menuItem', 'orderItems.toppings', 'cashier');
 
         $lines = $order->orderItems->map(fn ($item) => [
             'qty' => (int) $item->quantity,
-            'name' => $item->menuItem->name,
-            'topping' => $item->topping?->name,
+            'name' => $item->menuItem->menu_name,
+            // A cup can have a base topping, an extra, both, or neither
+            'topping' => $item->toppings->isEmpty() ? null : $item->toppings->pluck('topping_name')->implode(' + '),
             'unit_price' => (float) $item->unit_price,
             'total' => (float) $item->line_total,
         ])->all();
@@ -57,7 +58,7 @@ class ReceiptService
                 'lines' => array_values(array_filter([config('receipt.address'), config('receipt.contact')])),
             ],
             'order' => [
-                'id' => $order->id,
+                'id' => $order->order_id,
                 'number' => $order->order_number,
                 'date' => $order->created_at->format('M j, Y'),
                 'time' => $order->created_at->format('g:i A'),

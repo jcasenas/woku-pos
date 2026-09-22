@@ -2,10 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\InventoryTransaction;
 use App\Models\Order;
-use App\Models\ProductStockEntry;
-use App\Models\Replenishment;
-use App\Models\StockAdjustment;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -43,10 +41,14 @@ class ReportService
         'canned_drink' => 'Drinks',
     ];
 
+    // Matches the final ERD's ingredients.category enum. Canned drinks are
+    // ingredients now too, but there's no dedicated enum value for them yet —
+    // whichever of these categories they're filed under is where they'll show
+    // up here. Worth a follow-up with the PM if that's not 'raw'.
     private const INGREDIENT_CATEGORIES = [
-        'condiment' => 'Condiments',
         'raw' => 'Raw',
-        'disposable' => 'Disposables',
+        'condiments' => 'Condiments',
+        'disposables' => 'Disposables',
     ];
 
     private const PAYMENT_METHODS = ['cash' => 'Cash', 'gcash' => 'GCash'];
@@ -204,7 +206,7 @@ class ReportService
 
     public function bestSellers(Carbon $from, Carbon $to, string $period): array
     {
-        $orders = Order::with('orderItems.menuItem', 'orderItems.topping')
+        $orders = Order::with('orderItems.menuItem', 'orderItems.toppings')
             ->where('status', 'completed')
             ->whereBetween('created_at', [$from, $to])
             ->get();
@@ -218,7 +220,7 @@ class ReportService
 
         $items = $lines->groupBy('menu_item_id')
             ->map(fn ($group) => [
-                'name' => $group->first()->menuItem->name,
+                'name' => $group->first()->menuItem->menu_name,
                 'category' => $group->first()->menuItem->category,
                 'cups' => (int) $group->sum('quantity'),
                 'revenue' => (float) $group->sum('line_total'),
@@ -230,14 +232,13 @@ class ReportService
             ->map(fn ($item, $index) => [$index + 1, $item['name'], self::MENU_CATEGORIES[$item['category']] ?? $item['category'], $item['cups'], $item['revenue']])
             ->all();
 
-        $toppingRows = $lines->filter(fn ($line) => $line->topping_id)
-            ->groupBy('topping_id')
-            ->map(fn ($group) => [
-                'name' => $group->first()->topping?->name ?? 'Unknown',
-                'cups' => (int) $group->sum('quantity'),
-            ])
-            ->sortBy([['cups', 'desc'], ['name', 'asc']])
-            ->map(fn ($topping) => [$topping['name'], $topping['cups']])
+        // A cup can carry up to two toppings now (one base + one extra), so this
+        // counts topping *selections*, not cups — a cup with both counts once
+        // toward each topping it took.
+        $toppingRows = $lines->flatMap(fn ($line) => $line->toppings->map(fn ($topping) => ['topping_name' => $topping->topping_name, 'quantity' => $line->quantity]))
+            ->groupBy('topping_name')
+            ->map(fn ($group) => [$group->first()['topping_name'], (int) $group->sum('quantity')])
+            ->sortByDesc(fn ($row) => $row[1])
             ->values()
             ->all();
 
@@ -287,55 +288,40 @@ class ReportService
     {
         $dates = [$from->toDateString(), $to->toDateString()];
 
-        // Ingredients (replenishments) and canned drinks (product_stock_entries)
-        $replenishments = Replenishment::with('ingredient')->whereBetween('entry_date', $dates)->get();
-        $adjustments = StockAdjustment::with('ingredient', 'staff')->whereBetween('created_at', [$from, $to])->orderBy('created_at')->get();
-
-        $productRestocks = ProductStockEntry::with('menuItem')
-            ->where('type', 'restock')
-            ->whereBetween('entry_date', $dates)
+        $stockIns = InventoryTransaction::with('ingredient', 'stockIn')
+            ->stockIns()
+            ->whereBetween('transaction_date', $dates)
             ->get();
-        $productCorrections = ProductStockEntry::with('menuItem', 'staff')
-            ->where('type', 'correction')
+
+        $stockCounts = InventoryTransaction::with('ingredient', 'user', 'stockCount')
+            ->stockCounts()
             ->whereBetween('created_at', [$from, $to])
             ->orderBy('created_at')
             ->get();
 
-        return $this->buildInventoryCost($replenishments, $adjustments, $productRestocks, $productCorrections, $from, $to, $period);
+        return $this->buildInventoryCost($stockIns, $stockCounts, $from, $to, $period);
     }
 
     public function buildInventoryCost(
-        Collection $replenishments,
-        Collection $adjustments,
-        Collection $productRestocks,
-        Collection $productCorrections,
+        Collection $stockIns,
+        Collection $stockCounts,
         Carbon $from,
         Carbon $to,
         string $period,
     ): array {
-        // Every purchase, whether ingredient or canned drink, in one shape
-        $purchases = $replenishments
-            ->map(fn ($r) => [
-                'key' => 'ingredient'.$r->ingredient_id,
-                'name' => $r->ingredient->name,
-                'category' => self::INGREDIENT_CATEGORIES[$r->ingredient->category] ?? $r->ingredient->category,
-                'unit' => $r->ingredient->unit,
-                'qty' => (float) $r->quantity_added,
-                'cost' => (float) $r->cost,
-            ])
-            ->concat($productRestocks->map(fn ($e) => [
-                'key' => 'product'.$e->menu_item_id,
-                'name' => $e->menuItem->name,
-                'category' => 'Canned Drinks',
-                'unit' => 'can',
-                'qty' => (float) ($e->quantity_after - $e->quantity_before),
-                'cost' => (float) $e->cost,
-            ]));
+        $purchases = $stockIns->map(fn ($t) => [
+            'key' => $t->ingredient_id,
+            'name' => $t->ingredient->ingredient_name,
+            'category' => self::INGREDIENT_CATEGORIES[$t->ingredient->category] ?? $t->ingredient->category,
+            'unit' => $t->ingredient->unit,
+            'qty' => (float) $t->quantity,
+            'cost' => (float) $t->stockIn->cost,
+        ]);
 
         $total = (float) $purchases->sum('cost');
 
         $categoryRows = [];
-        foreach ([...array_values(self::INGREDIENT_CATEGORIES), 'Canned Drinks'] as $label) {
+        foreach (self::INGREDIENT_CATEGORIES as $label) {
             $group = $purchases->where('category', $label);
             $categoryRows[] = [$label, $group->count(), (float) $group->sum('cost')];
         }
@@ -353,27 +339,17 @@ class ReportService
             ->values()
             ->all();
 
-        $corrections = $adjustments
-            ->map(fn ($a) => [
-                'at' => $a->created_at,
-                'name' => $a->ingredient->name.' ('.$a->ingredient->unit.')',
-                'before' => (float) $a->quantity_before,
-                'after' => (float) $a->quantity_after,
-                'reason' => $a->reason,
-                'by' => $a->staff->name ?? '—',
+        // Every stock count — shift-end and admin corrections alike, they're
+        // both stock_count transactions now. Shown for audit only, same as before.
+        $countRows = $stockCounts
+            ->map(fn ($t) => [
+                $t->created_at->format('M j, g:i A'),
+                $t->ingredient->ingredient_name.' ('.$t->ingredient->unit.')',
+                (float) $t->stockCount->system_est_quantity,
+                (float) $t->stockCount->counted_quantity,
+                (float) $t->stockCount->variance,
+                $t->user->name ?? '—',
             ])
-            ->concat($productCorrections->map(fn ($e) => [
-                'at' => $e->created_at,
-                'name' => $e->menuItem->name.' (cans)',
-                'before' => (float) $e->quantity_before,
-                'after' => (float) $e->quantity_after,
-                'reason' => $e->notes,
-                'by' => $e->staff->name ?? '—',
-            ]))
-            ->sortBy('at');
-
-        $correctionRows = $corrections
-            ->map(fn ($c) => [$c['at']->format('M j, g:i A'), $c['name'], $c['before'], $c['after'], $c['reason'], $c['by']])
             ->values()
             ->all();
 
@@ -385,7 +361,7 @@ class ReportService
                 ['Restock Entries', $purchases->count(), 'int'],
                 ['Items Restocked', $purchases->pluck('key')->unique()->count(), 'int'],
                 ['Entries Without a Cost', $purchases->filter(fn ($p) => $p['cost'] <= 0)->count(), 'int'],
-                ['Stock Corrections', $corrections->count(), 'int'],
+                ['Stock Counts', $stockCounts->count(), 'int'],
             ],
             'tables' => [
                 [
@@ -401,15 +377,15 @@ class ReportService
                     'footer' => null,
                 ],
                 [
-                    'title' => 'Stock Corrections (Audit Only)',
-                    'columns' => [['When', 'text'], ['Item', 'text'], ['Before', 'qty'], ['After', 'qty'], ['Reason', 'text'], ['By', 'text']],
-                    'rows' => $correctionRows,
+                    'title' => 'Stock Counts (Audit Only)',
+                    'columns' => [['When', 'text'], ['Item', 'text'], ['System Est.', 'qty'], ['Counted', 'qty'], ['Variance', 'qty'], ['By', 'text']],
+                    'rows' => $countRows,
                     'footer' => null,
                 ],
             ],
             'notes' => [
                 'Restock entries recorded without a cost count as ₱0.00.',
-                'Stock corrections are listed for audit only and never change the purchase totals.',
+                'Stock counts are listed for audit only and never change the purchase totals.',
             ],
         ];
     }
@@ -457,7 +433,7 @@ class ReportService
         $itemRows = $orders->flatMap(fn ($order) => $order->orderItems)
             ->groupBy('menu_item_id')
             ->map(fn ($group) => [
-                'name' => $group->first()->menuItem->name,
+                'name' => $group->first()->menuItem->menu_name,
                 'cups' => (int) $group->sum('quantity'),
                 'revenue' => (float) $group->sum('line_total'),
             ])

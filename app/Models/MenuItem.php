@@ -9,15 +9,15 @@ class MenuItem extends Model
 {
     use HasFactory;
 
+    protected $primaryKey = 'menu_item_id';
+
     protected $fillable = [
-        'name',
+        'menu_name',
         'category',
         'base_price',
         'price_with_toppings',
         'has_toppings',
         'is_active',
-        'quantity_on_hand',
-        'min_stock_threshold',
     ];
 
     protected function casts(): array
@@ -27,28 +27,17 @@ class MenuItem extends Model
             'price_with_toppings' => 'decimal:2',
             'has_toppings' => 'boolean',
             'is_active' => 'boolean',
-            'quantity_on_hand' => 'integer',
-            'min_stock_threshold' => 'integer',
         ];
-    }
-
-    /**
-     * Counted items (canned drinks) are bought ready-made and tracked as a number
-     * of units in quantity_on_hand. Everything else is made from ingredients.
-     */
-    public function isCounted(): bool
-    {
-        return $this->category === 'canned_drink';
     }
 
     // Relationships
     public function menuItemIngredients()
     {
-        return $this->hasMany(MenuItemIngredient::class);
+        return $this->hasMany(MenuItemIngredient::class, 'menu_item_id', 'menu_item_id');
     }
 
     public function orderItems()
     {
-        return $this->hasMany(OrderItem::class);
+        return $this->hasMany(OrderItem::class, 'menu_item_id', 'menu_item_id');
     }
 }

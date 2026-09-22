@@ -6,14 +6,20 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /**
+     * `topping_type` is new: 'base' toppings (Siomai, Lumpia) can't be
+     * combined with each other on the same cup, but 'extra' (Egg) can be
+     * added alongside either. The schema doesn't enforce that rule by
+     * itself — it's enforced in OrderService when a cup's toppings are
+     * validated.
+     */
     public function up(): void
     {
         Schema::create('toppings', function (Blueprint $table) {
-            $table->id();
-            $table->string('name', 50);
-            // Siomai/Lumpia: 0.00, their cost is baked into menu_items.price_with_toppings.
-            // Egg: 15.00, sold standalone per the menu board. Confirm before going live.
+            $table->id('topping_id');
+            $table->string('topping_name', 50);
             $table->decimal('price', 8, 2)->default(0);
+            $table->enum('topping_type', ['base', 'extra']);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });

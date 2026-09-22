@@ -29,7 +29,7 @@ class ReportController extends Controller
             'report' => $this->reports->make($filters),
             'staff' => $user->isCashier() ? collect() : User::orderBy('name')->get(),
             'history' => Report::with('generatedBy')
-                ->when($user->isCashier(), fn ($query) => $query->where('generated_by', $user->id))
+                ->when($user->isCashier(), fn ($query) => $query->where('generated_by', $user->user_id))
                 ->latest('generated_at')
                 ->limit(10)
                 ->get(),
@@ -68,7 +68,7 @@ class ReportController extends Controller
         Storage::disk('local')->put($path, $content);
 
         Report::create([
-            'generated_by' => $user->id,
+            'generated_by' => $user->user_id,
             'report_type' => $type,
             'period_start' => $from->toDateString(),
             'period_end' => $to->toDateString(),
@@ -76,7 +76,7 @@ class ReportController extends Controller
             'generated_at' => $generatedAt,
         ]);
 
-        AuditLog::record($user->id, 'report.exported', strtoupper($format).' export: '.$report['title'].' ('.$report['subtitle'].')');
+        AuditLog::record($user->user_id, 'report.exported', strtoupper($format).' export: '.$report['title'].' ('.$report['subtitle'].')');
 
         return Storage::disk('local')->download($path, $filename);
     }
@@ -88,7 +88,7 @@ class ReportController extends Controller
     {
         $user = auth()->user();
 
-        abort_if($user->isCashier() && $report->generated_by !== $user->id, 403);
+        abort_if($user->isCashier() && $report->generated_by !== $user->user_id, 403);
         abort_unless(Storage::disk('local')->exists($report->file_path), 404, 'That file is no longer on this computer.');
 
         return Storage::disk('local')->download($report->file_path, basename($report->file_path));

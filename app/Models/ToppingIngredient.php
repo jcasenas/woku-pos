@@ -6,27 +6,32 @@ use Illuminate\Database\Eloquent\Model;
 
 class ToppingIngredient extends Model
 {
+    // Pivot table, no timestamps columns
+    public $timestamps = false;
+
+    protected $primaryKey = 'topping_ingredient_id';
+
     protected $fillable = [
         'topping_id',
         'ingredient_id',
-        'quantity_per_serving',
+        'estimate_portion',
     ];
 
     protected function casts(): array
     {
         return [
-            'quantity_per_serving' => 'decimal:2',
+            'estimate_portion' => 'decimal:2',
         ];
     }
 
     // Relationships
     public function topping()
     {
-        return $this->belongsTo(Topping::class);
+        return $this->belongsTo(Topping::class, 'topping_id', 'topping_id');
     }
 
     public function ingredient()
     {
-        return $this->belongsTo(Ingredient::class);
+        return $this->belongsTo(Ingredient::class, 'ingredient_id', 'ingredient_id');
     }
 }

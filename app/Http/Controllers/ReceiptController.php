@@ -20,7 +20,7 @@ class ReceiptController extends Controller
         [$date, $search] = $this->filters($request);
 
         $orders = $receipts
-            ->orders($date, $search, $user->isCashier() ? $user->id : null)
+            ->orders($date, $search, $user->isCashier() ? $user->user_id : null)
             ->paginate(15)
             ->withQueryString();
 
@@ -34,10 +34,10 @@ class ReceiptController extends Controller
     public function show(Request $request, Order $order, ReceiptService $receipts): View
     {
         // Cashiers can only open receipts for their own orders
-        abort_if($request->user()->isCashier() && $order->cashier_id !== $request->user()->id, 403);
+        abort_if($request->user()->isCashier() && $order->cashier_id !== $request->user()->user_id, 403);
 
         if ($request->boolean('print')) {
-            AuditLog::record($request->user()->id, 'receipt.printed', "Printed receipt #{$order->order_number}");
+            AuditLog::record($request->user()->user_id, 'receipt.printed', "Printed receipt #{$order->order_number}");
         }
 
         return view('receipts.show', [
@@ -57,13 +57,13 @@ class ReceiptController extends Controller
         [$date, $search] = $this->filters($request);
 
         $orders = $receipts
-            ->orders($date, $search, $user->isCashier() ? $user->id : null)
-            ->with('orderItems.menuItem', 'orderItems.topping')
+            ->orders($date, $search, $user->isCashier() ? $user->user_id : null)
+            ->with('orderItems.menuItem', 'orderItems.toppings')
             ->limit(self::PRINT_LIMIT)
             ->get()
             ->reverse(); // oldest first, so they come out in the order they were rung up
 
-        AuditLog::record($user->id, 'receipt.printed', "Printed {$orders->count()} receipts (".($search ? "search \"{$search}\"" : $date).')');
+        AuditLog::record($user->user_id, 'receipt.printed', "Printed {$orders->count()} receipts (".($search ? "search \"{$search}\"" : $date).')');
 
         return view('receipts.print-all', [
             'receipts' => $orders->map(fn ($order) => $receipts->build($order))->values(),

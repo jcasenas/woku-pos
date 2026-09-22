@@ -10,6 +10,8 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    protected $primaryKey = 'user_id';
+
     protected $fillable = [
         'name',
         'username',
@@ -51,16 +53,16 @@ class User extends Authenticatable
     // Relationships
     public function orders()
     {
-        return $this->hasMany(Order::class, 'cashier_id');
+        return $this->hasMany(Order::class, 'cashier_id', 'user_id');
     }
 
-    public function replenishments()
+    public function inventoryTransactions()
     {
-        return $this->hasMany(Replenishment::class, 'staff_id');
+        return $this->hasMany(InventoryTransaction::class, 'user_id', 'user_id');
     }
 
     public function reports()
     {
-        return $this->hasMany(Report::class, 'generated_by');
+        return $this->hasMany(Report::class, 'generated_by', 'user_id');
     }
 }

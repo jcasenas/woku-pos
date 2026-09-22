@@ -9,46 +9,44 @@ class Ingredient extends Model
 {
     use HasFactory;
 
+    protected $primaryKey = 'ingredient_id';
+
     protected $fillable = [
-        'name',
+        'ingredient_name',
         'category',
         'unit',
-        'quantity_on_hand',
-        'min_stock_threshold',
-        'expiration_date',
-        'cost_per_unit',
+        'stock_threshold',
+        'current_stock',
         'is_active',
     ];
 
     protected function casts(): array
     {
         return [
-            'quantity_on_hand' => 'decimal:2',
-            'min_stock_threshold' => 'decimal:2',
-            'cost_per_unit' => 'decimal:2',
-            'expiration_date' => 'date',
+            'stock_threshold' => 'decimal:2',
+            'current_stock' => 'decimal:2',
             'is_active' => 'boolean',
         ];
     }
 
     public function isLowStock(): bool
     {
-        return $this->quantity_on_hand <= $this->min_stock_threshold;
+        return $this->current_stock <= $this->stock_threshold;
     }
 
     // Relationships
     public function menuItemIngredients()
     {
-        return $this->hasMany(MenuItemIngredient::class);
+        return $this->hasMany(MenuItemIngredient::class, 'ingredient_id', 'ingredient_id');
     }
 
     public function toppingIngredients()
     {
-        return $this->hasMany(ToppingIngredient::class);
+        return $this->hasMany(ToppingIngredient::class, 'ingredient_id', 'ingredient_id');
     }
 
-    public function replenishments()
+    public function inventoryTransactions()
     {
-        return $this->hasMany(Replenishment::class);
+        return $this->hasMany(InventoryTransaction::class, 'ingredient_id', 'ingredient_id');
     }
 }

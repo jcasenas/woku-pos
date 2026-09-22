@@ -9,6 +9,8 @@ class Order extends Model
 {
     use HasFactory;
 
+    protected $primaryKey = 'order_id';
+
     protected $fillable = [
         'order_number',
         'cashier_id',
@@ -37,7 +39,7 @@ class Order extends Model
 
     public static function nextOrderNumber(): string
     {
-        $next = (int) (static::max('id') ?? 0) + 1;
+        $next = (int) (static::max('order_id') ?? 0) + 1;
 
         return str_pad((string) $next, 4, '0', STR_PAD_LEFT);
     }
@@ -45,11 +47,11 @@ class Order extends Model
     // Relationships
     public function cashier()
     {
-        return $this->belongsTo(User::class, 'cashier_id');
+        return $this->belongsTo(User::class, 'cashier_id', 'user_id');
     }
 
     public function orderItems()
     {
-        return $this->hasMany(OrderItem::class);
+        return $this->hasMany(OrderItem::class, 'order_id', 'order_id');
     }
 }

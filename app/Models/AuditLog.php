@@ -23,6 +23,7 @@ class AuditLog extends Model
         'order.created' => 'Order taken',
         'receipt.printed' => 'Receipt printed',
         'stock.restocked' => 'Restock',
+        'stock.counted' => 'Stock count',
         'stock.corrected' => 'Stock correction',
         'ingredient.created' => 'Ingredient added',
         'ingredient.updated' => 'Ingredient edited',
@@ -83,6 +84,6 @@ class AuditLog extends Model
     // Relationships
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'user_id', 'user_id');
     }
 }

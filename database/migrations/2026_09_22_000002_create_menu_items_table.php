@@ -6,17 +6,25 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /**
+     * `quantity_on_hand` / `min_stock_threshold` are gone: canned drinks are
+     * now tracked as `ingredients` rows (via `menu_item_ingredients` with an
+     * estimate_portion of 1), so every stocked thing goes through the same
+     * `ingredients` + `inventory_transactions` machinery.
+     *
+     * `price_with_toppings` and `has_toppings` aren't on the ERD, but nothing
+     * in this conversation said to drop the toppings price tier, and removing
+     * them would break existing pricing logic — kept until confirmed otherwise.
+     */
     public function up(): void
     {
         Schema::create('menu_items', function (Blueprint $table) {
-            $table->id();
-            $table->string('name', 100);
+            $table->id('menu_item_id');
+            $table->string('menu_name', 100);
             $table->enum('category', ['woku_fan', 'fruit_soda', 'canned_drink']);
             $table->decimal('base_price', 8, 2);
-            // Nullable: canned drinks / fruit sodas don't have a toppings tier
             $table->decimal('price_with_toppings', 8, 2)->nullable();
             $table->boolean('has_toppings')->default(false);
-            // Lets the 4 dormant fruit soda flavors exist without appearing on the POS screen
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });

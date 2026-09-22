@@ -20,7 +20,7 @@ class PosController extends Controller
         $menuItems = MenuItem::with('menuItemIngredients')
             ->where('is_active', true)
             ->orderBy('category')
-            ->orderBy('name')
+            ->orderBy('menu_name')
             ->get();
 
         $toppings = Topping::with('toppingIngredients')->where('is_active', true)->get();
@@ -44,34 +44,40 @@ class PosController extends Controller
      * Laravel flashes the submitted 'items' array as old input. This turns
      * that raw array back into the shape the Alpine cart expects, so the
      * cashier doesn't have to re-enter everything from scratch.
+     *
+     * NOTE: the cart's shape changed from a single topping_id per line to a
+     * topping_ids array (one 'base' + optionally one 'extra') — the front-end
+     * Alpine component isn't in this batch and needs updating to match.
      */
     private function buildCartRestore($menuItems, $toppings): array
     {
         $restored = [];
 
         foreach (old('items', []) as $index => $item) {
-            $menuItem = $menuItems->firstWhere('id', (int) ($item['menu_item_id'] ?? 0));
+            $menuItem = $menuItems->firstWhere('menu_item_id', (int) ($item['menu_item_id'] ?? 0));
             if (! $menuItem) {
                 continue;
             }
 
-            $topping = ! empty($item['topping_id'])
-                ? $toppings->firstWhere('id', (int) $item['topping_id'])
-                : null;
+            $toppingIds = collect($item['topping_ids'] ?? [])->filter()->map(fn ($id) => (int) $id);
+            $selected = $toppingIds->map(fn ($id) => $toppings->firstWhere('topping_id', $id))->filter();
+            $base = $selected->first(fn ($t) => $t->isBase());
+            $extra = $selected->first(fn ($t) => $t->isExtra());
 
             $quantity = max(1, (int) ($item['quantity'] ?? 1));
-            $unitPrice = $menuItem->has_toppings && $topping
+            $unitPrice = ($menuItem->has_toppings && $base)
                 ? ($menuItem->price_with_toppings ?? $menuItem->base_price)
                 : $menuItem->base_price;
+            $unitPrice += $extra ? (float) $extra->price : 0;
 
             $restored[] = [
                 'uid' => $index + 1,
-                'menu_item_id' => $menuItem->id,
-                'name' => $menuItem->name,
+                'menu_item_id' => $menuItem->menu_item_id,
+                'name' => $menuItem->menu_name,
                 'has_toppings' => (bool) $menuItem->has_toppings,
                 'base_price' => (float) $menuItem->base_price,
                 'price_with_toppings' => $menuItem->price_with_toppings !== null ? (float) $menuItem->price_with_toppings : null,
-                'topping_id' => $topping?->id ?? '',
+                'topping_ids' => $selected->pluck('topping_id')->values()->all(),
                 'quantity' => $quantity,
                 'unit_price' => (float) $unitPrice,
                 'line_total' => round($unitPrice * $quantity, 2),
@@ -96,6 +102,6 @@ class PosController extends Controller
             return back()->withErrors(['stock' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('pos.index')->with('receipt_order', $order->id);
+        return redirect()->route('pos.index')->with('receipt_order', $order->order_id);
     }
 }

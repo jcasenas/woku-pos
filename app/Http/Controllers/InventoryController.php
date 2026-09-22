@@ -5,22 +5,23 @@ namespace App\Http\Controllers;
 use App\Http\Requests\IngredientRequest;
 use App\Models\AuditLog;
 use App\Models\Ingredient;
-use App\Models\MenuItem;
-use App\Models\Replenishment;
-use App\Models\StockAdjustment;
+use App\Models\InventoryTransaction;
+use App\Services\StockService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * Admin-only ingredient management.
+ * Admin-only ingredient management. Canned drinks are ingredients now too, so
+ * there's no separate "products" branch here anymore — everything with stock
+ * goes through this one page.
  */
 class InventoryController extends Controller
 {
     public function index(Request $request): View
     {
-        $category = in_array($request->query('category'), ['condiment', 'raw', 'disposable'], true)
+        $category = in_array($request->query('category'), ['raw', 'condiments', 'disposables'], true)
             ? $request->query('category')
             : null;
 
@@ -30,9 +31,9 @@ class InventoryController extends Controller
         $ingredients = Ingredient::where('is_active', ! $showArchived)
             ->when($category, fn ($query) => $query->where('category', $category))
             // low = at or under the low-stock threshold (this includes anything out of stock)
-            ->when($lowOnly, fn ($query) => $query->whereColumn('quantity_on_hand', '<=', 'min_stock_threshold'))
+            ->when($lowOnly, fn ($query) => $query->whereColumn('current_stock', '<=', 'stock_threshold'))
             ->orderBy('category')
-            ->orderBy('name')
+            ->orderBy('ingredient_name')
             ->get();
 
         return view('inventory.index', [
@@ -40,16 +41,8 @@ class InventoryController extends Controller
             'category' => $category,
             'showArchived' => $showArchived,
             'lowOnly' => $lowOnly,
-            // Canned drinks that are low are shown under the ingredients in the low-stock view
-            'lowProducts' => $lowOnly
-                ? MenuItem::where('category', 'canned_drink')
-                    ->where('is_active', true)
-                    ->whereColumn('quantity_on_hand', '<=', 'min_stock_threshold')
-                    ->orderBy('name')
-                    ->get()
-                : collect(),
-            'replenishments' => Replenishment::with(['ingredient', 'staff'])->latest()->limit(10)->get(),
-            'adjustments' => StockAdjustment::with(['ingredient', 'staff'])->latest()->limit(10)->get(),
+            'stockIns' => InventoryTransaction::with(['ingredient', 'user', 'stockIn'])->stockIns()->latest('transaction_id')->limit(10)->get(),
+            'stockCounts' => InventoryTransaction::with(['ingredient', 'user', 'stockCount'])->stockCounts()->latest('transaction_id')->limit(10)->get(),
         ]);
     }
 
@@ -57,93 +50,81 @@ class InventoryController extends Controller
     {
         $data = $request->validated();
 
-        DB::transaction(function () use ($data) {
+        $ingredient = null;
+        DB::transaction(function () use ($data, &$ingredient) {
             $ingredient = Ingredient::create($this->ingredientFields($data));
 
             // Opening stock is logged like any other manual quantity change,
             // so the audit trail starts at zero.
-            if ((float) $ingredient->quantity_on_hand > 0) {
-                StockAdjustment::create([
-                    'ingredient_id' => $ingredient->id,
-                    'staff_id' => auth()->id(),
-                    'quantity_before' => 0,
-                    'quantity_after' => $ingredient->quantity_on_hand,
-                    'reason' => 'Opening stock',
-                ]);
+            if ((float) $ingredient->current_stock > 0) {
+                app(StockService::class)->correctIngredient(
+                    $ingredient->ingredient_id,
+                    (float) $ingredient->current_stock,
+                    'Opening stock',
+                    auth()->id(),
+                );
             }
         });
 
-        AuditLog::record($request->user()->id, 'ingredient.created', "Added ingredient {$data['name']}");
+        AuditLog::record($request->user()->user_id, 'ingredient.created', "Added ingredient {$data['ingredient_name']}");
 
-        return redirect()->route('inventory.index')->with('status', "{$data['name']} added.");
+        return redirect()->route('inventory.index')->with('status', "{$data['ingredient_name']} added.");
     }
 
-    public function update(IngredientRequest $request, Ingredient $ingredient): RedirectResponse
+    public function update(IngredientRequest $request, Ingredient $ingredient, StockService $stock): RedirectResponse
     {
         $data = $request->validated();
 
-        DB::transaction(function () use ($request, $ingredient, $data) {
-            $locked = Ingredient::whereKey($ingredient->id)->lockForUpdate()->firstOrFail();
-            $quantityBefore = (float) $locked->quantity_on_hand;
+        // Only touch stock when the admin actually edited that field. Otherwise
+        // a sale that happened while the modal was open would be overwritten
+        // by the stale number the modal opened with.
+        $fields = $this->ingredientFields($data);
+        if (! $request->quantityWasEdited()) {
+            unset($fields['current_stock']);
+        }
 
-            $fields = $this->ingredientFields($data);
+        $ingredient->update($fields);
 
-            // Only touch stock when the admin actually edited that field. Otherwise
-            // a sale that happened while the modal was open would be overwritten
-            // by the stale number the modal opened with.
-            if (! $request->quantityWasEdited()) {
-                unset($fields['quantity_on_hand']);
-            }
+        if ($request->quantityWasEdited()) {
+            $stock->correctIngredient(
+                $ingredient->ingredient_id,
+                (float) $data['current_stock'],
+                $data['adjustment_reason'],
+                auth()->id(),
+            );
+        }
 
-            $locked->update($fields);
+        AuditLog::record($request->user()->user_id, 'ingredient.updated', "Edited ingredient {$data['ingredient_name']}");
 
-            if ($request->quantityWasEdited()) {
-                StockAdjustment::create([
-                    'ingredient_id' => $locked->id,
-                    'staff_id' => auth()->id(),
-                    'quantity_before' => $quantityBefore,
-                    'quantity_after' => $locked->quantity_on_hand,
-                    'reason' => $data['adjustment_reason'],
-                ]);
-
-                AuditLog::record(auth()->id(), 'stock.corrected', "Changed {$locked->name} from ".(float) $quantityBefore.' to '.(float) $locked->quantity_on_hand." {$locked->unit}: {$data['adjustment_reason']}");
-            }
-        });
-
-        AuditLog::record($request->user()->id, 'ingredient.updated', "Edited ingredient {$data['name']}");
-
-        return redirect()->back()->with('status', "{$data['name']} updated.");
+        return redirect()->back()->with('status', "{$data['ingredient_name']} updated.");
     }
 
     public function archive(Ingredient $ingredient): RedirectResponse
     {
         $ingredient->update(['is_active' => false]);
 
-        AuditLog::record(auth()->id(), 'ingredient.archived', "Archived ingredient {$ingredient->name}");
+        AuditLog::record(auth()->id(), 'ingredient.archived', "Archived ingredient {$ingredient->ingredient_name}");
 
-        return back()->with('status', "{$ingredient->name} archived.");
+        return back()->with('status', "{$ingredient->ingredient_name} archived.");
     }
 
     public function unarchive(Ingredient $ingredient): RedirectResponse
     {
         $ingredient->update(['is_active' => true]);
 
-        AuditLog::record(auth()->id(), 'ingredient.restored', "Restored ingredient {$ingredient->name}");
+        AuditLog::record(auth()->id(), 'ingredient.restored', "Restored ingredient {$ingredient->ingredient_name}");
 
-        return back()->with('status', "{$ingredient->name} restored.");
+        return back()->with('status', "{$ingredient->ingredient_name} restored.");
     }
 
     private function ingredientFields(array $data): array
     {
         return [
-            'name' => $data['name'],
+            'ingredient_name' => $data['ingredient_name'],
             'category' => $data['category'],
             'unit' => $data['unit'],
-            'quantity_on_hand' => $data['quantity_on_hand'],
-            'min_stock_threshold' => $data['min_stock_threshold'],
-            'cost_per_unit' => $data['cost_per_unit'] ?? 0,
-            // Expiration only applies to raw ingredients
-            'expiration_date' => $data['category'] === 'raw' ? ($data['expiration_date'] ?? null) : null,
+            'current_stock' => $data['current_stock'],
+            'stock_threshold' => $data['stock_threshold'],
         ];
     }
 }

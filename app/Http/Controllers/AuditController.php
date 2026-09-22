@@ -26,7 +26,7 @@ class AuditController extends Controller
         $type = array_key_exists((string) $request->query('type'), AuditLog::TYPES) ? $request->query('type') : null;
 
         // The super admin is a hidden developer account, so its rows aren't shown to admins
-        $hiddenIds = $request->user()->isSuperAdmin() ? [] : User::where('role', 'super_admin')->pluck('id')->all();
+        $hiddenIds = $request->user()->isSuperAdmin() ? [] : User::where('role', 'super_admin')->pluck('user_id')->all();
 
         $data = ['tab' => $tab, 'from' => $from, 'to' => $to, 'userId' => $userId, 'type' => $type];
 
@@ -43,7 +43,7 @@ class AuditController extends Controller
                 ->get();
 
             $data += [
-                'rows' => (clone $orders)->with('cashier')->withSum('orderItems', 'quantity')->latest('id')->paginate(20)->withQueryString(),
+                'rows' => (clone $orders)->with('cashier')->withSum('orderItems', 'quantity')->latest('order_id')->paginate(20)->withQueryString(),
                 'perCashier' => $completed->groupBy('cashier_id')->map(fn ($group) => [
                     'name' => $group->first()->cashier->name ?? '—',
                     'orders' => $group->count(),
@@ -68,7 +68,7 @@ class AuditController extends Controller
                 ->withQueryString();
         }
 
-        $data['staff'] = User::when($hiddenIds, fn ($query) => $query->whereNotIn('id', $hiddenIds))->orderBy('name')->get(['id', 'name', 'role']);
+        $data['staff'] = User::when($hiddenIds, fn ($query) => $query->whereNotIn('user_id', $hiddenIds))->orderBy('name')->get(['user_id', 'name', 'role']);
 
         return view('audit.index', $data);
     }

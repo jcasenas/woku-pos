@@ -4,28 +4,27 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\Ingredient;
-use App\Models\MenuItem;
-use App\Models\ProductStockEntry;
-use App\Models\Replenishment;
+use App\Models\InventoryTransaction;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
- * Stock changes that come from the Restock form and the Products page.
- * Each method runs in one transaction and returns a message to show.
+ * Stock changes that come from the Restock form and the shift-end count flow.
+ * Canned drinks are ingredients now, so there's only one set of methods —
+ * the old restockProduct()/updateProduct() split is gone.
  */
 class StockService
 {
     /**
-     * A purchase of an ingredient: adds to stock (converted to the ingredient's own
-     * unit) and writes a `replenishments` row. The total cost is worked out here from
-     * the unit cost, so it can't disagree with the quantity.
+     * A purchase: adds to stock (converted to the ingredient's own unit) and
+     * writes an inventory_transactions + stock_ins row. The total cost is
+     * worked out here from the unit cost, so it can't disagree with the quantity.
      *
-     * @param  array{quantity_added: numeric, unit?: ?string, unit_cost?: numeric|null, entry_date: string, notes?: ?string, expiration_date?: ?string}  $data
+     * @param  array{quantity_added: numeric, unit?: ?string, unit_cost?: numeric|null, entry_date: string, receipt_no?: ?string, expiry_date?: ?string}  $data
      */
-    public function restockIngredient(int $ingredientId, array $data, int $staffId): string
+    public function stockIn(int $ingredientId, array $data, int $userId): string
     {
-        return DB::transaction(function () use ($ingredientId, $data, $staffId) {
+        return DB::transaction(function () use ($ingredientId, $data, $userId) {
             $ingredient = Ingredient::whereKey($ingredientId)->lockForUpdate()->firstOrFail();
 
             $unit = filled($data['unit'] ?? null) ? $data['unit'] : $ingredient->unit;
@@ -33,107 +32,103 @@ class StockService
             $added = StockUnits::toBase($entered, $unit, $ingredient->unit);
 
             if ($added === null) {
-                throw new InvalidArgumentException("{$unit} is not a unit {$ingredient->name} can be restocked in.");
+                throw new InvalidArgumentException("{$unit} is not a unit {$ingredient->ingredient_name} can be restocked in.");
             }
 
             $totalCost = round($entered * (float) ($data['unit_cost'] ?? 0), 2);
 
-            $notes = $data['notes'] ?? null;
-            if ($unit !== $ingredient->unit) {
-                $entry = 'Entered as '.$this->fmt($entered).' '.$unit;
-                $notes = filled($notes) ? "{$notes} ({$entry})" : $entry;
-            }
-
-            Replenishment::create([
-                'ingredient_id' => $ingredient->id,
-                'staff_id' => $staffId,
-                'quantity_added' => $added,
-                'cost' => $totalCost,
-                'entry_date' => $data['entry_date'],
-                'notes' => filled($notes) ? mb_substr($notes, 0, 255) : null,
+            $transaction = InventoryTransaction::create([
+                'ingredient_id' => $ingredient->ingredient_id,
+                'user_id' => $userId,
+                'transaction_date' => $data['entry_date'],
+                'quantity' => $added,
+                'transaction_type' => 'stock_in',
             ]);
 
-            $ingredient->increment('quantity_on_hand', $added);
+            $transaction->stockIn()->create([
+                'cost' => $totalCost,
+                'expiry_date' => $data['expiry_date'] ?? null,
+                'receipt_no' => $data['receipt_no'] ?? null,
+            ]);
 
-            if ($ingredient->category === 'raw' && ! empty($data['expiration_date'])) {
-                $ingredient->update(['expiration_date' => $data['expiration_date']]);
-            }
+            $ingredient->increment('current_stock', $added);
 
-            $what = '+'.$this->fmt($entered).' '.$unit.' '.$ingredient->name;
+            $what = '+'.$this->fmt($entered).' '.$unit.' '.$ingredient->ingredient_name;
             $converted = $unit !== $ingredient->unit ? ' ('.$this->fmt($added).' '.$ingredient->unit.' added to stock)' : '';
 
-            AuditLog::record($staffId, 'stock.restocked', "Restocked {$what}{$converted}, ₱".number_format($totalCost, 2));
+            AuditLog::record($userId, 'stock.restocked', "Restocked {$what}{$converted}, ₱".number_format($totalCost, 2));
 
             return "Restock recorded: {$what}{$converted}.";
         });
     }
 
     /**
-     * A purchase of a counted product (canned drinks): adds cans and writes a
-     * `product_stock_entries` row.
-     *
-     * @param  array{quantity_added: numeric, unit_cost?: numeric|null, entry_date: string, notes?: ?string}  $data
+     * A stock count for one ingredient — blind from the cashier's side (they
+     * never see $systemEstimate). The counted quantity becomes the new
+     * current_stock straight away; system_est_quantity is kept only as a
+     * reference for the admin, it doesn't gate anything.
      */
-    public function restockProduct(int $menuItemId, array $data, int $staffId): string
+    public function stockCount(int $ingredientId, float $countedQuantity, ?string $remarks, int $userId): string
     {
-        return DB::transaction(function () use ($menuItemId, $data, $staffId) {
-            $product = MenuItem::whereKey($menuItemId)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($ingredientId, $countedQuantity, $remarks, $userId) {
+            $ingredient = Ingredient::whereKey($ingredientId)->lockForUpdate()->firstOrFail();
 
-            $before = (int) $product->quantity_on_hand;
-            $added = (int) $data['quantity_added'];
-            $totalCost = round($added * (float) ($data['unit_cost'] ?? 0), 2);
+            $systemEstimate = (float) $ingredient->current_stock;
+            $variance = round($countedQuantity - $systemEstimate, 2);
 
-            $product->increment('quantity_on_hand', $added);
-
-            ProductStockEntry::create([
-                'menu_item_id' => $product->id,
-                'staff_id' => $staffId,
-                'type' => 'restock',
-                'quantity_before' => $before,
-                'quantity_after' => $before + $added,
-                'cost' => $totalCost,
-                'entry_date' => $data['entry_date'],
-                'notes' => $data['notes'] ?? null,
+            $transaction = InventoryTransaction::create([
+                'ingredient_id' => $ingredient->ingredient_id,
+                'user_id' => $userId,
+                'transaction_date' => today(),
+                'quantity' => $countedQuantity,
+                'transaction_type' => 'stock_count',
             ]);
 
-            AuditLog::record($staffId, 'stock.restocked', "Restocked +{$added} {$product->name} cans, ₱".number_format($totalCost, 2));
+            $transaction->stockCount()->create([
+                'system_est_quantity' => $systemEstimate,
+                'counted_quantity' => $countedQuantity,
+                'variance' => $variance,
+                'remarks' => $remarks,
+            ]);
 
-            return "Restock recorded: +{$added} {$product->name}.";
+            $ingredient->update(['current_stock' => $countedQuantity]);
+
+            AuditLog::record($userId, 'stock.counted', "Counted {$ingredient->ingredient_name}: {$this->fmt($countedQuantity)} {$ingredient->unit} (system estimate {$this->fmt($systemEstimate)}, variance {$this->fmt($variance)})");
+
+            return "Count recorded: {$ingredient->ingredient_name} set to {$this->fmt($countedQuantity)} {$ingredient->unit}.";
         });
     }
 
     /**
-     * Admin edit of a counted product. The threshold always saves; the can count
-     * only changes (and is logged as a correction) when it differs from the
-     * number the admin was shown, so a sale made in the meantime isn't overwritten.
+     * An admin directly editing an ingredient's stock outside the shift-count
+     * flow (e.g. from the Inventory page). Reuses the same stock_count shape
+     * so it shows up in the same history, just logged under a distinct
+     * action so it reads as a manual correction rather than a shift count.
      */
-    public function updateProduct(int $menuItemId, int $quantity, int $shownQuantity, int $threshold, ?string $reason, int $staffId): void
+    public function correctIngredient(int $ingredientId, float $newQuantity, string $reason, int $userId): void
     {
-        DB::transaction(function () use ($menuItemId, $quantity, $shownQuantity, $threshold, $reason, $staffId) {
-            $product = MenuItem::whereKey($menuItemId)->lockForUpdate()->firstOrFail();
+        DB::transaction(function () use ($ingredientId, $newQuantity, $reason, $userId) {
+            $ingredient = Ingredient::whereKey($ingredientId)->lockForUpdate()->firstOrFail();
+            $before = (float) $ingredient->current_stock;
 
-            $before = (int) $product->quantity_on_hand;
-            $edited = $quantity !== $shownQuantity;
+            $transaction = InventoryTransaction::create([
+                'ingredient_id' => $ingredient->ingredient_id,
+                'user_id' => $userId,
+                'transaction_date' => today(),
+                'quantity' => $newQuantity,
+                'transaction_type' => 'stock_count',
+            ]);
 
-            $product->min_stock_threshold = $threshold;
-            if ($edited) {
-                $product->quantity_on_hand = $quantity;
-            }
-            $product->save();
+            $transaction->stockCount()->create([
+                'system_est_quantity' => $before,
+                'counted_quantity' => $newQuantity,
+                'variance' => round($newQuantity - $before, 2),
+                'remarks' => $reason,
+            ]);
 
-            if ($edited) {
-                ProductStockEntry::create([
-                    'menu_item_id' => $product->id,
-                    'staff_id' => $staffId,
-                    'type' => 'correction',
-                    'quantity_before' => $before,
-                    'quantity_after' => $quantity,
-                    'entry_date' => today(),
-                    'notes' => $reason,
-                ]);
+            $ingredient->update(['current_stock' => $newQuantity]);
 
-                AuditLog::record($staffId, 'stock.corrected', "Changed {$product->name} cans from {$before} to {$quantity}: {$reason}");
-            }
+            AuditLog::record($userId, 'stock.corrected', "Changed {$ingredient->ingredient_name} from {$this->fmt($before)} to {$this->fmt($newQuantity)} {$ingredient->unit}: {$reason}");
         });
     }
 

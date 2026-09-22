@@ -44,7 +44,7 @@ class UserController extends Controller
             'role' => $role,
             'search' => $search,
             'assignableRoles' => $this->users->assignableRoles($actor),
-            'manageable' => $staff->mapWithKeys(fn ($person) => [$person->id => $this->users->canManage($actor, $person)])->all(),
+            'manageable' => $staff->mapWithKeys(fn ($person) => [$person->user_id => $this->users->canManage($actor, $person)])->all(),
         ]);
     }
 
@@ -52,7 +52,7 @@ class UserController extends Controller
     {
         $user = $this->users->create($request->validated());
 
-        AuditLog::record($request->user()->id, 'user.created', "Added {$user->role} account {$user->username}");
+        AuditLog::record($request->user()->user_id, 'user.created', "Added {$user->role} account {$user->username}");
 
         return redirect()->route('users.index')->with('status', "{$user->name} was added.");
     }
@@ -61,7 +61,7 @@ class UserController extends Controller
     {
         $this->users->update($user, $request->validated());
 
-        AuditLog::record($request->user()->id, 'user.updated', "Edited account {$user->username}");
+        AuditLog::record($request->user()->user_id, 'user.updated', "Edited account {$user->username}");
 
         return back()->with('status', "{$user->name} was updated.");
     }
@@ -72,7 +72,7 @@ class UserController extends Controller
 
         $this->users->setActive($user, ! $user->is_active);
 
-        AuditLog::record($request->user()->id, $user->is_active ? 'user.activated' : 'user.deactivated', ($user->is_active ? 'Activated' : 'Deactivated')." account {$user->username}");
+        AuditLog::record($request->user()->user_id, $user->is_active ? 'user.activated' : 'user.deactivated', ($user->is_active ? 'Activated' : 'Deactivated')." account {$user->username}");
 
         return back()->with('status', $user->name.($user->is_active ? ' can log in again.' : ' was deactivated and can no longer log in.'));
     }
@@ -87,7 +87,7 @@ class UserController extends Controller
 
         $this->users->resetPassword($user, $data['password']);
 
-        AuditLog::record($request->user()->id, 'user.password_reset', "Reset the password for {$user->username}");
+        AuditLog::record($request->user()->user_id, 'user.password_reset', "Reset the password for {$user->username}");
 
         return back()->with('status', "{$user->name}'s password was reset.");
     }

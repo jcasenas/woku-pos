@@ -10,19 +10,22 @@ use Illuminate\Support\Collection;
  * stock can cover. Used by the POS (to gray out what can't be ordered) and by
  * the Products page (to show what can be made).
  *
- * A "recipe" here is a list of [ingredient_id, quantity_per_cup] pairs. It
+ * A "recipe" here is a list of [ingredient_id, estimate_portion] pairs. It
  * mirrors what OrderService::createOrder() deducts, including the per-cup
  * disposables, so the screen and the checkout agree. OrderService stays the
  * final authority.
+ *
+ * Canned drinks are no longer a special case here: they're just a menu item
+ * whose recipe is one ingredient at an estimate_portion of 1.
  */
 class StockAvailability
 {
     /**
-     * @return array<int, float> ingredient_id => quantity on hand
+     * @return array<int, float> ingredient_id => current stock
      */
     public function stockLevels(): array
     {
-        return Ingredient::pluck('quantity_on_hand', 'id')
+        return Ingredient::pluck('current_stock', 'ingredient_id')
             ->map(fn ($quantity) => (float) $quantity)
             ->all();
     }
@@ -33,7 +36,7 @@ class StockAvailability
      */
     public function menuRecipes(Collection $menuItems): array
     {
-        $disposableIds = Ingredient::whereIn('name', OrderService::DISPOSABLES_PER_CUP)->pluck('id')->all();
+        $disposableIds = Ingredient::whereIn('ingredient_name', OrderService::DISPOSABLES_PER_CUP)->pluck('ingredient_id')->all();
 
         return $this->buildMenuRecipes($menuItems, $disposableIds);
     }
@@ -43,24 +46,21 @@ class StockAvailability
         $recipes = [];
 
         foreach ($menuItems as $item) {
-            // Counted items (canned drinks) are tracked by their own unit count instead
-            if ($item->isCounted()) {
-                $recipes[$item->id] = [];
-                continue;
-            }
-
             $totals = [];
 
             foreach ($item->menuItemIngredients as $row) {
-                $totals[$row->ingredient_id] = ($totals[$row->ingredient_id] ?? 0) + (float) $row->quantity_per_cup;
+                $totals[$row->ingredient_id] = ($totals[$row->ingredient_id] ?? 0) + (float) $row->estimate_portion;
             }
 
-            // One of each disposable (Spork, Packaging) per cup, like OrderService::addDisposables()
-            foreach ($disposableIds as $id) {
-                $totals[$id] = ($totals[$id] ?? 0) + 1;
+            // One of each disposable (Spork, Packaging) per cup, like OrderService::addDisposables().
+            // Canned drinks skip this too, same as before — their recipe is just the can itself.
+            if ($item->category !== 'canned_drink') {
+                foreach ($disposableIds as $id) {
+                    $totals[$id] = ($totals[$id] ?? 0) + 1;
+                }
             }
 
-            $recipes[$item->id] = $this->toPairs($totals);
+            $recipes[$item->menu_item_id] = $this->toPairs($totals);
         }
 
         return $recipes;
@@ -78,10 +78,10 @@ class StockAvailability
             $totals = [];
 
             foreach ($topping->toppingIngredients as $row) {
-                $totals[$row->ingredient_id] = ($totals[$row->ingredient_id] ?? 0) + (float) $row->quantity_per_serving;
+                $totals[$row->ingredient_id] = ($totals[$row->ingredient_id] ?? 0) + (float) $row->estimate_portion;
             }
 
-            $recipes[$topping->id] = $this->toPairs($totals);
+            $recipes[$topping->topping_id] = $this->toPairs($totals);
         }
 
         return $recipes;

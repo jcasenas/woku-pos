@@ -27,6 +27,6 @@ class Report extends Model
     // Relationships
     public function generatedBy()
     {
-        return $this->belongsTo(User::class, 'generated_by');
+        return $this->belongsTo(User::class, 'generated_by', 'user_id');
     }
 }

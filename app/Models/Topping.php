@@ -9,9 +9,12 @@ class Topping extends Model
 {
     use HasFactory;
 
+    protected $primaryKey = 'topping_id';
+
     protected $fillable = [
-        'name',
+        'topping_name',
         'price',
+        'topping_type',
         'is_active',
     ];
 
@@ -23,14 +26,24 @@ class Topping extends Model
         ];
     }
 
+    public function isBase(): bool
+    {
+        return $this->topping_type === 'base';
+    }
+
+    public function isExtra(): bool
+    {
+        return $this->topping_type === 'extra';
+    }
+
     // Relationships
     public function toppingIngredients()
     {
-        return $this->hasMany(ToppingIngredient::class);
+        return $this->hasMany(ToppingIngredient::class, 'topping_id', 'topping_id');
     }
 
-    public function orderItems()
+    public function orderItemToppings()
     {
-        return $this->hasMany(OrderItem::class);
+        return $this->hasMany(OrderItemTopping::class, 'topping_id', 'topping_id');
     }
 }

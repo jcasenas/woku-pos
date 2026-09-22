@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Ingredient;
-use App\Models\MenuItem;
 use App\Models\Order;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -42,16 +41,15 @@ class DashboardService
     }
 
     /**
-     * Ingredients and canned drinks at or under their low-stock threshold (this includes anything out of stock).
-     *
-     * @return array{ingredients: int, drinks: int, total: int}
+     * Ingredients at or under their low-stock threshold (this includes
+     * anything out of stock). Canned drinks are ingredients now too, so
+     * there's no separate drinks count anymore.
      */
-    public function lowStock(): array
+    public function lowStock(): int
     {
-        $ingredients = Ingredient::where('is_active', true)->whereColumn('quantity_on_hand', '<=', 'min_stock_threshold')->count();
-        $drinks = MenuItem::where('category', 'canned_drink')->where('is_active', true)->whereColumn('quantity_on_hand', '<=', 'min_stock_threshold')->count();
-
-        return ['ingredients' => $ingredients, 'drinks' => $drinks, 'total' => $ingredients + $drinks];
+        return Ingredient::where('is_active', true)
+            ->whereColumn('current_stock', '<=', 'stock_threshold')
+            ->count();
     }
 
     /**

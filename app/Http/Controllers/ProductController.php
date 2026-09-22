@@ -9,17 +9,16 @@ use App\Models\MenuItem;
 use App\Models\Topping;
 use App\Services\ProductService;
 use App\Services\StockAvailability;
-use App\Services\StockService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Admin-only. Made-to-order products have no stock of their own: they are made
- * from ingredients, so this page shows how many can be made from current stock.
- * Canned drinks are bought ready-made and are counted in cans instead.
- * An admin can also switch a product off the POS (or back on).
+ * Admin-only. Every product — including canned drinks now — is made from a
+ * recipe, so this page shows how many can be made from current stock. Stock
+ * itself lives entirely on `ingredients`; there's no separate can-count
+ * editing here anymore (see InventoryController + StockCountController).
  */
 class ProductController extends Controller
 {
@@ -34,11 +33,11 @@ class ProductController extends Controller
             : MenuItem::with('menuItemIngredients')
                 ->when($filter, fn ($query) => $query->where('category', $filter))
                 ->orderBy('category')
-                ->orderBy('name')
+                ->orderBy('menu_name')
                 ->get();
 
         $toppings = ($filter === null || $filter === 'toppings')
-            ? Topping::with('toppingIngredients')->orderBy('name')->get()
+            ? Topping::with('toppingIngredients')->orderBy('topping_name')->get()
             : collect();
 
         $stock = $availability->stockLevels();
@@ -50,26 +49,26 @@ class ProductController extends Controller
             'menuItems' => $menuItems,
             'toppings' => $toppings,
             'menuCapacity' => $menuItems->mapWithKeys(
-                fn ($item) => [$item->id => $availability->maxCups($menuRecipes[$item->id], $stock)]
+                fn ($item) => [$item->menu_item_id => $availability->maxCups($menuRecipes[$item->menu_item_id], $stock)]
             )->all(),
             'toppingCapacity' => $toppings->mapWithKeys(
-                fn ($topping) => [$topping->id => $availability->maxCups($toppingRecipes[$topping->id], $stock)]
+                fn ($topping) => [$topping->topping_id => $availability->maxCups($toppingRecipes[$topping->topping_id], $stock)]
             )->all(),
-            'ingredientNames' => Ingredient::pluck('name', 'id')->all(),
+            'ingredientNames' => Ingredient::pluck('ingredient_name', 'ingredient_id')->all(),
             // Recipe lines can use any active ingredient except the disposables, which are added per cup automatically
             'recipeIngredients' => Ingredient::where('is_active', true)
-                ->where('category', '!=', 'disposable')
-                ->orderBy('name')
-                ->get(['id', 'name', 'unit']),
+                ->where('category', '!=', 'disposables')
+                ->orderBy('ingredient_name')
+                ->get(['ingredient_id', 'ingredient_name', 'unit']),
         ]);
     }
 
     public function store(ProductRequest $request, ProductService $products): RedirectResponse
     {
-        $item = $products->create($request->validated(), $request->user()->id);
+        $item = $products->create($request->validated(), $request->user()->user_id);
 
         return redirect()->route('products.index', ['category' => $item->category])
-            ->with('status', "{$item->name} was added.");
+            ->with('status', "{$item->menu_name} was added.");
     }
 
     public function updatePrice(Request $request, MenuItem $menuItem, ProductService $products): RedirectResponse
@@ -85,10 +84,10 @@ class ProductController extends Controller
             $menuItem,
             (float) $data['base_price'],
             isset($data['price_with_toppings']) ? (float) $data['price_with_toppings'] : null,
-            $request->user()->id,
+            $request->user()->user_id,
         );
 
-        return back()->with('status', "{$menuItem->name} price updated.");
+        return back()->with('status', "{$menuItem->menu_name} price updated.");
     }
 
     public function toggleMenuItem(MenuItem $menuItem): RedirectResponse
@@ -96,9 +95,9 @@ class ProductController extends Controller
         $menuItem->is_active = ! $menuItem->is_active;
         $menuItem->save();
 
-        AuditLog::record(auth()->id(), $menuItem->is_active ? 'product.enabled' : 'product.disabled', ($menuItem->is_active ? 'Enabled ' : 'Disabled ')."{$menuItem->name} on the POS");
+        AuditLog::record(auth()->id(), $menuItem->is_active ? 'product.enabled' : 'product.disabled', ($menuItem->is_active ? 'Enabled ' : 'Disabled ')."{$menuItem->menu_name} on the POS");
 
-        return back()->with('status', $menuItem->name.($menuItem->is_active ? ' is back on the POS.' : ' was removed from the POS.'));
+        return back()->with('status', $menuItem->menu_name.($menuItem->is_active ? ' is back on the POS.' : ' was removed from the POS.'));
     }
 
     public function toggleTopping(Topping $topping): RedirectResponse
@@ -106,38 +105,8 @@ class ProductController extends Controller
         $topping->is_active = ! $topping->is_active;
         $topping->save();
 
-        AuditLog::record(auth()->id(), $topping->is_active ? 'topping.enabled' : 'topping.disabled', ($topping->is_active ? 'Enabled ' : 'Disabled ')."the {$topping->name} topping on the POS");
+        AuditLog::record(auth()->id(), $topping->is_active ? 'topping.enabled' : 'topping.disabled', ($topping->is_active ? 'Enabled ' : 'Disabled ')."the {$topping->topping_name} topping on the POS");
 
-        return back()->with('status', $topping->name.($topping->is_active ? ' topping is back on the POS.' : ' topping was removed from the POS.'));
-    }
-
-    /**
-     * Edit a counted product's can count and low-stock threshold.
-     */
-    public function updateStock(Request $request, MenuItem $menuItem, StockService $stock): RedirectResponse
-    {
-        abort_unless($menuItem->isCounted(), 404);
-
-        $edited = (int) $request->input('quantity_on_hand') !== (int) $request->input('original_quantity');
-
-        $data = $request->validate([
-            'quantity_on_hand' => ['required', 'integer', 'min:0', 'max:1000000'],
-            'original_quantity' => ['required', 'integer', 'min:0'],
-            'min_stock_threshold' => ['required', 'integer', 'min:0', 'max:1000000'],
-            'reason' => [Rule::requiredIf($edited), 'nullable', 'string', 'max:255'],
-        ], [
-            'reason.required' => 'Give a reason for changing the stock count.',
-        ]);
-
-        $stock->updateProduct(
-            $menuItem->id,
-            (int) $data['quantity_on_hand'],
-            (int) $data['original_quantity'],
-            (int) $data['min_stock_threshold'],
-            $data['reason'] ?? null,
-            $request->user()->id,
-        );
-
-        return back()->with('status', "{$menuItem->name} stock updated.");
+        return back()->with('status', $topping->topping_name.($topping->is_active ? ' topping is back on the POS.' : ' topping was removed from the POS.'));
     }
 }
