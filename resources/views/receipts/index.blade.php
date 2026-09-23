@@ -3,14 +3,14 @@
 
     @php
         $isCashier = auth()->user()->isCashier();
-        $input = 'w-full h-10 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-woku-black/60 '
+        $input = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
                . 'text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm '
                . 'focus:border-woku-red focus:ring-woku-red';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
         $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                  . 'bg-woku-red hover:bg-woku-red-dark text-woku-cream transition';
-        $link = 'text-xs text-woku-muted hover:text-woku-red';
+        $link = 'text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red';
         $methods = ['cash' => 'Cash', 'gcash' => 'GCash'];
     @endphp
 
@@ -27,7 +27,7 @@
         </div>
         <button type="submit" class="{{ $primary }}">Find Receipts</button>
         <a href="{{ route('receipts.print', array_filter(['date' => $date, 'q' => $search])) }}"
-           class="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red">Print Receipts</a>
+           class="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Print Receipts</a>
     </form>
 
     <div class="{{ $card }} overflow-x-auto">
@@ -50,7 +50,7 @@
                     <tr class="border-b border-black/5 dark:border-white/5 last:border-0">
                         <td class="px-4 py-3 font-medium">
                             #{{ $order->order_number }}
-                            @if ($order->status !== 'completed')
+                            @if ($order->order_status !== 'completed')
                                 <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-red-50 text-woku-red">Voided</span>
                             @endif
                         </td>
@@ -58,7 +58,7 @@
                         @unless ($isCashier)
                             <td class="px-4 py-3 text-woku-muted">{{ $order->cashier->name ?? '—' }}</td>
                         @endunless
-                        <td class="px-4 py-3 text-right">{{ (int) $order->order_items_sum_quantity }}</td>
+                        <td class="px-4 py-3 text-right">{{ (int) $order->items_sum_quantity }}</td>
                         <td class="px-4 py-3 text-woku-muted">{{ $methods[$order->payment_method] ?? $order->payment_method }}</td>
                         <td class="px-4 py-3 text-right font-medium">₱{{ number_format($order->total, 2) }}</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">

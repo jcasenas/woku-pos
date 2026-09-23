@@ -18,12 +18,13 @@ export default {
             },
             colors: {
                 woku: {
-                    black: '#111110',
+                    black: '#121211',
                     ink: '#201F1C',
                     red: '#E1382D',
                     'red-dark': '#B32A21',
                     cream: '#FAF9F6',
                     sand: '#F1F0EC',
+                    'sand-dark': '#F1F0EC', 
                     muted: '#6B6963',
                 },
             },

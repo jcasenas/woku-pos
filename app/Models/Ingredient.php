@@ -24,9 +24,14 @@ class Ingredient extends Model
     {
         return [
             'stock_threshold' => 'decimal:2',
-            'current_stock' => 'decimal:2',
-            'is_active' => 'boolean',
+            'current_stock'   => 'decimal:2',
+            'is_active'       => 'boolean',
         ];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'ingredient_id';
     }
 
     public function isLowStock(): bool
@@ -34,15 +39,40 @@ class Ingredient extends Model
         return $this->current_stock <= $this->stock_threshold;
     }
 
-    // Relationships
-    public function menuItemIngredients()
+    public function isOutOfStock(): bool
     {
-        return $this->hasMany(MenuItemIngredient::class, 'ingredient_id', 'ingredient_id');
+        return $this->current_stock <= 0;
     }
 
-    public function toppingIngredients()
+    // ----------------------------------------------------------------
+    // Relationships
+    // ----------------------------------------------------------------
+
+    /**
+     * Menu items whose base recipe uses this ingredient.
+     * Access portion via $ingredient->menuItems->pivot->estimate_portion.
+     */
+    public function menuItems()
     {
-        return $this->hasMany(ToppingIngredient::class, 'ingredient_id', 'ingredient_id');
+        return $this->belongsToMany(
+            MenuItem::class,
+            'menu_item_ingredients',
+            'ingredient_id',
+            'menu_item_id'
+        )->withPivot('estimate_portion');
+    }
+
+    /**
+     * Toppings whose recipe uses this ingredient.
+     */
+    public function toppings()
+    {
+        return $this->belongsToMany(
+            Topping::class,
+            'topping_ingredients',
+            'ingredient_id',
+            'topping_id'
+        )->withPivot('estimate_portion');
     }
 
     public function inventoryTransactions()

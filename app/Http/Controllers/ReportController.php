@@ -27,7 +27,7 @@ class ReportController extends Controller
         return view('reports.index', [
             'filters' => $filters,
             'report' => $this->reports->make($filters),
-            'staff' => $user->isCashier() ? collect() : User::orderBy('name')->get(),
+            'staff' => $user->isCashier() ? collect() : User::visibleTo($user)->where('role', 'cashier')->orderBy('name')->get(),
             'history' => Report::with('generatedBy')
                 ->when($user->isCashier(), fn ($query) => $query->where('generated_by', $user->user_id))
                 ->latest('generated_at')
@@ -38,15 +38,14 @@ class ReportController extends Controller
 
     /**
      * Builds the file for the filters currently on screen, keeps a copy in
-     * storage (the PDF is the authoritative one), logs it in `reports`, and
-     * sends it to the browser.
+     * storage, logs it in `reports`, and sends it to the browser.
      */
     public function export(ReportRequest $request, string $format): StreamedResponse
     {
         $filters = $request->filters();
         $user = $request->user();
 
-        // Cashiers get PDF only; Excel is for the owner and admins
+        // Cashiers get PDF only; Excel is for admins
         abort_if($format === 'xlsx' && $user->isCashier(), 403);
 
         $report = $this->reports->make($filters);

@@ -2,73 +2,48 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreStockCountRequest;
 use App\Models\Ingredient;
-use App\Models\InventoryTransaction;
-use App\Services\StockService;
+use App\Services\StockCountService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * The shift-end stock count. Cashiers count every active ingredient blind —
- * this screen never shows them current_stock or any other cashier's count.
- * Submitting sets ingredients.current_stock to what they counted right away;
- * system_est_quantity is kept on the row purely for the admin to look back on.
+ * Blind physical count. Both cashiers and admins may submit one, so the
+ * view is deliberately the same for both — it never loads current_stock,
+ * so nothing on the screen can tip the counter off to what the system
+ * thinks is on the shelf.
  */
 class StockCountController extends Controller
 {
     public function create(): View
     {
-        // Deliberately not eager-loading current_stock into the view data the
-        // cashier can see — see IngredientResource/whatever the blade uses to
-        // keep this blind. Only ingredient_id/ingredient_name/unit go to the view.
         $ingredients = Ingredient::where('is_active', true)
             ->orderBy('category')
             ->orderBy('ingredient_name')
             ->get(['ingredient_id', 'ingredient_name', 'category', 'unit']);
 
-        return view('inventory.stock-count', [
+        return view('stock-count.create', [
             'ingredients' => $ingredients,
+            'grouped' => $ingredients->groupBy('category'),
         ]);
     }
 
-    /**
-     * @param  Request  $request  expects counts => [ingredient_id => counted_quantity, ...], remarks => [ingredient_id => string, ...]
-     */
-    public function store(Request $request, StockService $stock): RedirectResponse
+    public function store(StoreStockCountRequest $request, StockCountService $stockCount): RedirectResponse
     {
-        $data = $request->validate([
-            'counts' => ['required', 'array', 'min:1'],
-            'counts.*' => ['required', 'numeric', 'min:0'],
-            'remarks' => ['nullable', 'array'],
-            'remarks.*' => ['nullable', 'string', 'max:255'],
-        ]);
+        $data = $request->validated();
 
-        foreach ($data['counts'] as $ingredientId => $counted) {
-            $stock->stockCount(
-                (int) $ingredientId,
-                (float) $counted,
-                $data['remarks'][$ingredientId] ?? null,
-                auth()->id(),
-            );
-        }
+        $result = $stockCount->submit($data['counts'], $data['remarks'] ?? [], $request->user());
 
-        return redirect()->route('inventory.index')->with('status', 'Stock count submitted.');
-    }
+        $message = "Stock count submitted: {$result['counted']} ingredients counted";
+        $message .= $result['variances'] > 0
+            ? ", {$result['variances']} with a variance."
+            : ', all matched.';
 
-    /**
-     * Admin-only: today's counts vs the system estimate at the time, for review.
-     */
-    public function history(): View
-    {
-        $counts = InventoryTransaction::with(['ingredient', 'user', 'stockCount'])
-            ->stockCounts()
-            ->whereDate('transaction_date', today())
-            ->latest('transaction_id')
-            ->get();
-
-        return view('inventory.stock-count-history', [
-            'counts' => $counts,
-        ]);
+        // Both roles can land here. Cashiers return to the POS; admins
+        // return to Inventory.
+        return $request->user()->isCashier()
+            ? redirect()->route('pos.index')->with('status', $message)
+            : redirect()->route('inventory.index')->with('status', $message);
     }
 }

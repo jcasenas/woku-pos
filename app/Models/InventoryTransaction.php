@@ -16,6 +16,7 @@ class InventoryTransaction extends Model
         'user_id',
         'transaction_date',
         'quantity',
+        'unit',
         'transaction_type',
     ];
 

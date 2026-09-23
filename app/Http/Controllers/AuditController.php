@@ -13,6 +13,12 @@ use Illuminate\View\View;
  *  - Orders: what each cashier rang up
  *  - Logins: when people logged in and out
  *  - Activity: what people did (restocks, price changes, user changes, exports...)
+ *
+ * super_admin never appears here — User::visibleTo() hides it from the
+ * staff filter dropdown, and every table below excludes its rows too (in
+ * practice super_admin can't reach the routes that would create either kind
+ * of row, since it never touches the admin or cashier panels, but this
+ * stays defensive in case that ever changes).
  */
 class AuditController extends Controller
 {
@@ -25,8 +31,12 @@ class AuditController extends Controller
         $userId = $request->integer('user') ?: null;
         $type = array_key_exists((string) $request->query('type'), AuditLog::TYPES) ? $request->query('type') : null;
 
-        // The super admin is a hidden developer account, so its rows aren't shown to admins
-        $hiddenIds = $request->user()->isSuperAdmin() ? [] : User::where('role', 'super_admin')->pluck('user_id')->all();
+        // Fetched unscoped on purpose: this is the one place that needs to
+        // know which id IS the super_admin, specifically to exclude it below.
+        // User::visibleTo() would return nothing here for a non-super_admin
+        // viewer, since it filters by role != super_admin — the opposite of
+        // what's needed to build this list.
+        $hiddenIds = User::withoutGlobalScopes()->where('role', 'super_admin')->pluck('user_id')->all();
 
         $data = ['tab' => $tab, 'from' => $from, 'to' => $to, 'userId' => $userId, 'type' => $type];
 
@@ -36,23 +46,19 @@ class AuditController extends Controller
                 ->when($userId, fn ($query) => $query->where('cashier_id', $userId))
                 ->when($hiddenIds, fn ($query) => $query->whereNotIn('cashier_id', $hiddenIds));
 
-            $completed = (clone $orders)
-                ->where('status', 'completed')
-                ->with('cashier')
-                ->withSum('orderItems', 'quantity')
-                ->get();
+            $completed = (clone $orders)->completed()->with('cashier')->withSum('items', 'quantity')->get();
 
             $data += [
-                'rows' => (clone $orders)->with('cashier')->withSum('orderItems', 'quantity')->latest('order_id')->paginate(20)->withQueryString(),
+                'rows' => (clone $orders)->with('cashier')->withSum('items', 'quantity')->latest('order_id')->paginate(20)->withQueryString(),
                 'perCashier' => $completed->groupBy('cashier_id')->map(fn ($group) => [
                     'name' => $group->first()->cashier->name ?? '—',
                     'orders' => $group->count(),
-                    'cups' => (int) $group->sum('order_items_sum_quantity'),
+                    'cups' => (int) $group->sum('items_sum_quantity'),
                     'sales' => (float) $group->sum('total'),
                 ])->sortByDesc('sales')->values(),
                 'totalOrders' => $completed->count(),
                 'totalSales' => (float) $completed->sum('total'),
-                'voided' => (clone $orders)->where('status', '!=', 'completed')->count(),
+                'voided' => (clone $orders)->voided()->count(),
             ];
         } else {
             $data['rows'] = AuditLog::with('user')
@@ -68,7 +74,13 @@ class AuditController extends Controller
                 ->withQueryString();
         }
 
-        $data['staff'] = User::when($hiddenIds, fn ($query) => $query->whereNotIn('user_id', $hiddenIds))->orderBy('name')->get(['user_id', 'name', 'role']);
+        // Only cashiers actually ring up sales, so restrict the filter
+        // dropdown to cashier accounts. Listing admins here was confusing —
+        // selecting an admin always produced an empty table.
+        $data['staff'] = User::visibleTo($request->user())
+            ->where('role', 'cashier')
+            ->orderBy('name')
+            ->get(['user_id', 'name', 'role']);
 
         return view('audit.index', $data);
     }

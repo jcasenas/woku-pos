@@ -18,31 +18,33 @@
 
         {{-- Sidebar --}}
         <aside class="hidden sm:flex sm:flex-col w-20 shrink-0 bg-woku-sand dark:bg-woku-black border-r border-black/5 dark:border-transparent items-center py-4 gap-1">
-            <div class="mb-4 w-10 h-10 rounded-full bg-woku-red flex items-center justify-center" title="Woku Asian Food">
-                <svg viewBox="0 0 24 24" class="w-5 h-5 text-woku-cream" fill="currentColor">
-                    <path d="M12 2c1.2 2 3 3.6 3 6a3 3 0 1 1-6 0c0-.9.3-1.6.7-2.3C8.9 6.7 8 8.2 8 10a4 4 0 0 0 8 0c0-3.6-2.4-5.9-4-8z"/>
-                    <path d="M6 14a6 6 0 0 0 12 0H6z"/>
-                </svg>
-            </div>
+            <div class="mb-4 w-10 h-10 rounded-full overflow-hidden bg-woku-red flex items-center justify-center" title="Woku Asian Food">
+            <img src="{{ asset('images/Woku_Logo.png') }}" alt="Woku Asian Food" class="w-full h-full object-cover">
+        </div>
 
             @php
-                // Each role sees only what it needs: the counter (cashier) gets POS, Receipts and its
-                // end-of-shift Reports; owners (admin) get Home, Audit, Inventory, Reports and Users.
-                // Restock lives inside Inventory. The super admin (hidden developer account) sees everything.
+                // Role-aware sidebar. Cashiers get the counter flow (POS, Count, Receipts);
+                // admins get the business panels (Home, Audit, Inventory, Users). Reports is
+                // shared. Super admin never reaches this layout.
                 $navItems = [
-                    ['route' => 'dashboard', 'label' => 'Home', 'roles' => ['admin', 'super_admin']],
-                    ['route' => 'pos.index', 'label' => 'POS', 'roles' => ['cashier', 'super_admin']],
-                    ['route' => 'receipts.index', 'label' => 'Receipts', 'roles' => ['cashier', 'super_admin']],
-                    ['route' => 'audit.index', 'label' => 'Audit', 'roles' => ['admin', 'super_admin']],
-                    ['route' => 'inventory.index', 'label' => 'Inventory', 'roles' => ['admin', 'super_admin'], 'match' => ['inventory.*', 'products.*']],
-                    ['route' => 'reports.index', 'label' => 'Reports', 'roles' => ['cashier', 'admin', 'super_admin']],
-                    ['route' => 'users.index', 'label' => 'Users', 'roles' => ['admin', 'super_admin']],
+                    ['route' => 'dashboard', 'label' => 'Home', 'roles' => ['admin']],
+                    ['route' => 'pos.index', 'label' => 'POS', 'roles' => ['cashier']],
+                    ['route' => 'stock-count.create', 'label' => 'Count', 'roles' => ['cashier', 'admin'], 'match' => ['stock-count.*']],
+                    ['route' => 'receipts.index', 'label' => 'Receipts', 'roles' => ['cashier']],
+                    ['route' => 'audit.index', 'label' => 'Audit', 'roles' => ['admin']],
+                    ['route' => 'inventory.index', 'label' => 'Inventory', 'roles' => ['admin'], 'match' => ['inventory.*', 'products.*']],
+                    ['route' => 'reports.index', 'label' => 'Reports', 'roles' => ['cashier', 'admin']],
+                    ['route' => 'users.index', 'label' => 'Users', 'roles' => ['admin']],
                 ];
             @endphp
 
             @foreach ($navItems as $item)
                 @continue(! in_array(auth()->user()->role, $item['roles'], true))
-                @php $active = request()->routeIs(...($item['match'] ?? [$item['route']])); @endphp
+                @php
+                    $patterns = $item['match'] ?? [$item['route']];
+                    $patterns = is_array($patterns) ? $patterns : [$patterns];
+                    $active = request()->routeIs(...$patterns);
+                @endphp
                 <a href="{{ route($item['route']) }}"
                    class="w-14 py-2.5 rounded-xl flex flex-col items-center gap-1 text-[11px] transition
                           {{ $active ? 'bg-woku-red text-woku-cream' : 'text-woku-ink/60 hover:text-woku-ink hover:bg-black/5 dark:text-woku-cream/60 dark:hover:text-woku-cream dark:hover:bg-white/5' }}">
@@ -58,6 +60,10 @@
                             <circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .5 3.5 2 4 5"/>
                         @elseif ($item['route'] === 'reports.index')
                             <path d="M5 21V11M12 21V4M19 21v-7"/>
+                        @elseif ($item['route'] === 'stock-count.create')
+                            <path d="M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1z"/>
+                            <path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/>
+                            <path d="M8.5 12.5l2 2 4.5-4.5"/>
                         @else
                             <path d="M6 3h12l1 5H5l1-5z"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12a2 2 0 0 0 4 0"/>
                         @endif
@@ -96,13 +102,13 @@
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Online
                     </span>
-                    <div class="flex items-center gap-2 pl-3 border-l border-black/10 dark:border-white/10">
+                    <div class="flex items-center gap-2 pl-3 border-l border-black/25 dark:border-white/30">
                         <div class="w-8 h-8 rounded-full bg-woku-red text-woku-cream flex items-center justify-center text-sm font-semibold">
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                         </div>
                         <div class="leading-tight">
                             <p class="text-sm font-medium">{{ auth()->user()->name }}</p>
-                            <p class="text-xs text-woku-muted capitalize">{{ auth()->user()->position ?? str_replace('_', ' ', auth()->user()->role) }}</p>
+                            <p class="text-xs text-woku-muted capitalize">{{ auth()->user()->displayRole() }}</p>
                         </div>
                     </div>
                 </div>

@@ -6,17 +6,10 @@ use App\Models\Ingredient;
 use Illuminate\Support\Collection;
 
 /**
- * Works out how many cups of each menu item / topping the current ingredient
- * stock can cover. Used by the POS (to gray out what can't be ordered) and by
- * the Products page (to show what can be made).
- *
- * A "recipe" here is a list of [ingredient_id, estimate_portion] pairs. It
- * mirrors what OrderService::createOrder() deducts, including the per-cup
- * disposables, so the screen and the checkout agree. OrderService stays the
- * final authority.
- *
- * Canned drinks are no longer a special case here: they're just a menu item
- * whose recipe is one ingredient at an estimate_portion of 1.
+ * How many cups of each menu item / topping the current ingredient stock
+ * can cover — used by the POS to gray out what can't be ordered. Mirrors
+ * exactly what OrderService::createOrder() decrements (same relations,
+ * same pivot column), so the screen and the checkout never disagree.
  */
 class StockAvailability
 {
@@ -31,43 +24,24 @@ class StockAvailability
     }
 
     /**
-     * @param  Collection  $menuItems  loaded with menuItemIngredients
+     * @param  Collection  $menuItems  loaded with the `ingredients` relation
      * @return array<int, array<int, array{0: int, 1: float}>> menu_item_id => recipe
      */
     public function menuRecipes(Collection $menuItems): array
     {
-        $disposableIds = Ingredient::whereIn('ingredient_name', OrderService::DISPOSABLES_PER_CUP)->pluck('ingredient_id')->all();
-
-        return $this->buildMenuRecipes($menuItems, $disposableIds);
-    }
-
-    public function buildMenuRecipes(Collection $menuItems, array $disposableIds): array
-    {
         $recipes = [];
 
         foreach ($menuItems as $item) {
-            $totals = [];
-
-            foreach ($item->menuItemIngredients as $row) {
-                $totals[$row->ingredient_id] = ($totals[$row->ingredient_id] ?? 0) + (float) $row->estimate_portion;
-            }
-
-            // One of each disposable (Spork, Packaging) per cup, like OrderService::addDisposables().
-            // Canned drinks skip this too, same as before — their recipe is just the can itself.
-            if ($item->category !== 'canned_drink') {
-                foreach ($disposableIds as $id) {
-                    $totals[$id] = ($totals[$id] ?? 0) + 1;
-                }
-            }
-
-            $recipes[$item->menu_item_id] = $this->toPairs($totals);
+            $recipes[$item->menu_item_id] = $item->ingredients
+                ->map(fn ($ingredient) => [$ingredient->ingredient_id, (float) $ingredient->pivot->estimate_portion])
+                ->all();
         }
 
         return $recipes;
     }
 
     /**
-     * @param  Collection  $toppings  loaded with toppingIngredients
+     * @param  Collection  $toppings  loaded with the `ingredients` relation
      * @return array<int, array<int, array{0: int, 1: float}>> topping_id => recipe
      */
     public function toppingRecipes(Collection $toppings): array
@@ -75,13 +49,9 @@ class StockAvailability
         $recipes = [];
 
         foreach ($toppings as $topping) {
-            $totals = [];
-
-            foreach ($topping->toppingIngredients as $row) {
-                $totals[$row->ingredient_id] = ($totals[$row->ingredient_id] ?? 0) + (float) $row->estimate_portion;
-            }
-
-            $recipes[$topping->topping_id] = $this->toPairs($totals);
+            $recipes[$topping->topping_id] = $topping->ingredients
+                ->map(fn ($ingredient) => [$ingredient->ingredient_id, (float) $ingredient->pivot->estimate_portion])
+                ->all();
         }
 
         return $recipes;
@@ -112,16 +82,5 @@ class StockAvailability
         }
 
         return ['cups' => $cups, 'limiting' => $limiting];
-    }
-
-    private function toPairs(array $totals): array
-    {
-        $pairs = [];
-
-        foreach ($totals as $ingredientId => $quantity) {
-            $pairs[] = [(int) $ingredientId, $quantity];
-        }
-
-        return $pairs;
     }
 }

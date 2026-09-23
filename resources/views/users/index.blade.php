@@ -2,10 +2,10 @@
     <x-slot name="header">Users</x-slot>
 
     @php
-        $input = 'w-full h-10 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-woku-black/60 '
+        $input = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
                . 'text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm '
                . 'focus:border-woku-red focus:ring-woku-red';
-        $select = 'w-full h-10 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-woku-black '
+        $select = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-black '
                 . 'text-woku-ink dark:text-woku-cream text-sm focus:border-woku-red focus:ring-woku-red '
                 . 'dark:[color-scheme:dark]';
         $option = 'dark:bg-woku-black dark:text-woku-cream';
@@ -13,22 +13,30 @@
         $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
         $modal = 'bg-white dark:bg-woku-black rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
                . 'w-full max-w-md p-5 max-h-[90vh] overflow-y-auto';
-        $pillOn = 'bg-woku-red text-woku-cream';
-        $pillOff = 'bg-white dark:bg-woku-black/40 text-woku-muted border border-black/5 dark:border-white/5';
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                  . 'bg-woku-red hover:bg-woku-red-dark text-woku-cream transition';
-        $link = 'text-xs text-woku-muted hover:text-woku-red';
+        $link = 'text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red';
 
         $roleLabels = ['super_admin' => 'Super Admin', 'admin' => 'Admin', 'cashier' => 'Cashier'];
         $tabs = ['' => 'All', 'admin' => 'Admins', 'cashier' => 'Cashiers'];
 
-        // Precomputed because the JSON directive can't take an inline array literal
-        $staffForJs = $staff->mapWithKeys(fn ($person) => [$person->id => [
-            'id' => $person->id,
+        // Regular admins can only create cashiers. Lead admin (CEO) can create either.
+        $assignableRoles = auth()->user()->isLeadAdmin()
+            ? ['admin', 'cashier']
+            : ['cashier'];
+
+        // Precomputed for Alpine, keyed by user_id — every field the client-side
+        // row needs must live here, since the table body is now rendered by Alpine.
+        $staffForJs = $staff->mapWithKeys(fn ($person) => [$person->user_id => [
+            'id' => $person->user_id,
             'name' => $person->name,
             'username' => $person->username,
             'role' => $person->role,
+            'role_label' => $roleLabels[$person->role] ?? $person->role,
             'position' => $person->position ?? '',
+            'is_active' => (bool) $person->is_active,
+            'is_lead_admin' => $person->isLeadAdmin(),
+            'can_manage' => auth()->user()->canManage($person),
         ]]);
 
         $defaultRole = $assignableRoles[0] ?? 'cashier';
@@ -50,6 +58,7 @@
         $storeUrl = route('users.store');
         $updateUrl = route('users.update', ['user' => '__ID__']);
         $passwordUrl = route('users.password', ['user' => '__ID__']);
+        $statusUrl = route('users.status', ['user' => '__ID__']);
     @endphp
 
     @if (session('status'))
@@ -60,31 +69,32 @@
 
     <div x-data="usersApp()">
 
-        {{-- Filters --}}
-        <div class="flex flex-wrap items-end justify-between gap-3 mb-5" style="align-items: flex-end;">
-            <div class="flex gap-2 overflow-x-auto pb-1">
-                @foreach ($tabs as $key => $tabLabel)
-                    <a href="{{ route('users.index', array_filter(['role' => $key, 'q' => $search])) }}"
-                       class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition {{ ($role ?? '') === $key ? $pillOn : $pillOff }}">
-                        {{ $tabLabel }}
-                    </a>
-                @endforeach
-            </div>
-
-            <div class="flex items-end gap-3" style="align-items: flex-end;">
-                <form method="GET" action="{{ route('users.index') }}" class="flex items-end gap-2" style="align-items: flex-end;">
-                    @if ($role)
-                        <input type="hidden" name="role" value="{{ $role }}">
-                    @endif
-                    <input type="text" name="q" value="{{ $search }}" placeholder="Search name or username" class="{{ $input }}" style="width: 14rem;">
-                    <button type="submit"
-                            class="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red">Search</button>
-                </form>
-                <button type="button" @click="openAdd()" class="{{ $primary }}">+ Add User</button>
-            </div>
+        {{-- Tabs — underline style, matches inventory and audit --}}
+        <div class="flex gap-6 border-b border-black/10 dark:border-white/10 mb-5">
+            @foreach ($tabs as $key => $tabLabel)
+                <a href="{{ route('users.index', array_filter(['role' => $key, 'q' => $search])) }}"
+                   class="pb-2 -mb-px text-sm font-medium border-b-2 {{ ($role ?? '') === $key ? 'border-woku-red text-woku-red' : 'border-transparent text-woku-muted hover:text-woku-ink dark:hover:text-woku-cream' }}">
+                    {{ $tabLabel }}
+                </a>
+            @endforeach
         </div>
 
-        {{-- Staff table --}}
+        {{-- Search + Add User --}}
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div class="relative">
+                <svg viewBox="0 0 24 24"
+                     class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-woku-muted pointer-events-none"
+                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+                </svg>
+                <input type="text" x-model="search" placeholder="Search name or username"
+                       class="{{ $input }} pl-9" style="width: 18rem;">
+            </div>
+
+            <button type="button" @click="openAdd()" class="{{ $primary }}">+ Add User</button>
+        </div>
+
+        {{-- Staff table — rows rendered client-side for live filtering --}}
         <div class="{{ $card }} overflow-x-auto">
             <table class="w-full text-sm">
                 <thead>
@@ -98,47 +108,63 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($staff as $person)
-                        <tr class="border-b border-black/5 dark:border-white/5 last:border-0 {{ $person->is_active ? '' : 'opacity-60' }}">
+                    <template x-for="person in filteredUsers" :key="person.id">
+                        <tr class="border-b border-black/5 dark:border-white/5 last:border-0"
+                            :class="person.is_active ? '' : 'opacity-60'">
                             <td class="px-4 py-3 font-medium">
-                                {{ $person->name }}
-                                @if ($person->id === auth()->id())
+                                <span x-text="person.name"></span>
+                                <template x-if="person.id === {{ auth()->id() }}">
                                     <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-sand dark:bg-white/10 text-woku-muted">You</span>
-                                @endif
+                                </template>
+                                <template x-if="person.is_lead_admin">
+                                    <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-red/10 text-woku-red">Owner</span>
+                                </template>
                             </td>
-                            <td class="px-4 py-3 text-woku-muted">{{ $person->username }}</td>
-                            <td class="px-4 py-3">{{ $roleLabels[$person->role] ?? $person->role }}</td>
-                            <td class="px-4 py-3 text-woku-muted">{{ $person->position ?: '—' }}</td>
+                            <td class="px-4 py-3 text-woku-muted" x-text="person.username"></td>
+                            <td class="px-4 py-3" x-text="person.role_label"></td>
+                            <td class="px-4 py-3 text-woku-muted" x-text="person.position || '—'"></td>
                             <td class="px-4 py-3">
-                                @if ($person->is_active)
+                                <template x-if="person.is_active">
                                     <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Active</span>
-                                @else
+                                </template>
+                                <template x-if="!person.is_active">
                                     <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-sand dark:bg-white/10 text-woku-muted">Inactive</span>
-                                @endif
+                                </template>
                             </td>
                             <td class="px-4 py-3 text-right whitespace-nowrap">
-                                @if ($manageable[$person->id])
-                                    <button type="button" @click="openEdit({{ $person->id }})" class="{{ $link }} mr-3">Edit</button>
-                                    <button type="button" @click="openReset({{ $person->id }})" class="{{ $link }} mr-3">Reset Password</button>
-                                    <form method="POST" action="{{ route('users.status', $person) }}" class="inline"
-                                          onsubmit="return confirm('{{ $person->is_active ? 'Deactivate this account? They will be signed out and can no longer log in.' : 'Let this person log in again?' }}')">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit" class="{{ $link }}">{{ $person->is_active ? 'Deactivate' : 'Activate' }}</button>
-                                    </form>
-                                @else
+                                <template x-if="person.can_manage">
+                                    <div>
+                                        <button type="button" @click="openEdit(person.id)" class="{{ $link }} mr-3">Edit</button>
+                                        <button type="button" @click="openReset(person.id)" class="{{ $link }} mr-3">Reset Password</button>
+                                        <button type="button" @click="toggleStatus(person)" class="{{ $link }}"
+                                                x-text="person.is_active ? 'Deactivate' : 'Activate'"></button>
+                                    </div>
+                                </template>
+                                <template x-if="!person.can_manage">
                                     <span class="text-xs text-woku-muted">&mdash;</span>
-                                @endif
+                                </template>
                             </td>
                         </tr>
-                    @empty
+                    </template>
+
+                    {{-- Empty states --}}
+                    <template x-if="filteredUsers.length === 0">
                         <tr>
-                            <td colspan="6" class="px-4 py-8 text-center text-woku-muted">No users found.</td>
+                            <td colspan="6" class="px-4 py-8 text-center text-woku-muted">
+                                <span x-show="search === ''">No users found.</span>
+                                <span x-show="search !== ''">No users match &ldquo;<span x-text="search"></span>&rdquo;.</span>
+                            </td>
                         </tr>
-                    @endforelse
+                    </template>
                 </tbody>
             </table>
         </div>
+
+        {{-- Hidden form used by the live table's status toggle --}}
+        <form method="POST" x-ref="statusForm" class="hidden">
+            @csrf
+            @method('PATCH')
+        </form>
 
         {{-- Add / edit modal --}}
         <div x-show="formOpen" style="display: none;"
@@ -167,7 +193,7 @@
                         <label class="{{ $label }}">Username</label>
                         <input type="text" name="username" x-model="form.username" required minlength="3" maxlength="50"
                                autocapitalize="none" autocomplete="off" spellcheck="false" class="{{ $input }}">
-                        <p class="text-xs text-woku-muted mt-1">Used to log in. Lowercase letters, numbers and . _ - only.</p>
+                        <p class="text-xs text-woku-muted mt-1">Used to log in. Letters, numbers and . _ - only.</p>
                     </div>
 
                     <div>
@@ -177,6 +203,9 @@
                                 <option value="{{ $assignable }}" class="{{ $option }}">{{ $roleLabels[$assignable] }}</option>
                             @endforeach
                         </select>
+                        @unless (auth()->user()->isLeadAdmin())
+                            <p class="text-xs text-woku-muted mt-1">Only the owner can create admin accounts.</p>
+                        @endunless
                     </div>
 
                     <div x-show="form.role === 'admin'">
@@ -201,7 +230,7 @@
 
                 <div class="flex justify-end gap-2 mt-5">
                     <button type="button" @click="formOpen = false"
-                            class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/10 dark:border-white/10">Cancel</button>
+                            class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
                     <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">Save</button>
                 </div>
             </form>
@@ -231,7 +260,7 @@
 
                 <div class="flex justify-end gap-2 mt-5">
                     <button type="button" @click="resetOpen = false"
-                            class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/10 dark:border-white/10">Cancel</button>
+                            class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
                     <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">Reset Password</button>
                 </div>
             </form>
@@ -242,6 +271,7 @@
         document.addEventListener('alpine:init', () => {
             Alpine.data('usersApp', () => ({
                 users: @json($staffForJs),
+                search: @json($search ?? ''),
                 formOpen: @json($showFormAgain),
                 resetOpen: @json($showResetAgain),
                 form: @json($formState),
@@ -249,13 +279,35 @@
                 storeUrl: @json($storeUrl),
                 updateUrl: @json($updateUrl),
                 passwordUrl: @json($passwordUrl),
+                statusUrl: @json($statusUrl),
                 defaultRole: @json($defaultRole),
+
+                get filteredUsers() {
+                    const q = this.search.trim().toLowerCase();
+                    const list = Object.values(this.users);
+                    if (q === '') return list;
+                    return list.filter(u =>
+                        u.name.toLowerCase().includes(q) ||
+                        u.username.toLowerCase().includes(q)
+                    );
+                },
 
                 get formAction() {
                     return this.form.id ? this.updateUrl.replace('__ID__', this.form.id) : this.storeUrl;
                 },
                 get resetAction() {
                     return this.passwordUrl.replace('__ID__', this.reset.id);
+                },
+
+                toggleStatus(person) {
+                    const message = person.is_active
+                        ? 'Deactivate this account? They will be signed out and can no longer log in.'
+                        : 'Let this person log in again?';
+                    if (!confirm(message)) return;
+
+                    const form = this.$refs.statusForm;
+                    form.action = this.statusUrl.replace('__ID__', person.id);
+                    form.submit();
                 },
 
                 openAdd() {

@@ -1,6 +1,26 @@
 <x-app-layout>
     <x-slot name="header">Point of Sale</x-slot>
 
+    @php
+        $menuItemsForJs = collect($menuItemsByCategory)->flatten(1)->map(fn ($m) => [
+            'id' => $m->menu_item_id,
+            'name' => $m->menu_name,
+            'category' => $m->category,
+            'base_price' => (float) $m->base_price,
+            'has_toppings' => (bool) $m->has_toppings,
+            'left' => $maxCupsByMenuItem[$m->menu_item_id]['cups'] ?? null,
+            'limiting' => $maxCupsByMenuItem[$m->menu_item_id]['limiting'] ?? null,
+        ])->values();
+
+        $toppingsForJs = $toppings->map(fn ($t) => [
+            'id' => $t->topping_id,
+            'name' => $t->topping_name,
+            'price' => (float) $t->price,
+            'type' => $t->topping_type,
+            'left' => $maxCupsByTopping[$t->topping_id]['cups'] ?? null,
+        ])->values();
+    @endphp
+
     @if ($errors->any())
         <div class="mb-4 text-sm text-woku-red bg-red-50 rounded-lg px-4 py-2.5">
             {{ $errors->first() }}
@@ -14,23 +34,23 @@
             <div class="flex gap-2 mb-4 overflow-x-auto pb-1">
                 <template x-for="tab in categories" :key="tab.value">
                     <button type="button" @click="activeCategory = tab.value"
-                            class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition"
+                            class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition border"
                             :class="activeCategory === tab.value
-                                ? 'bg-woku-red text-woku-cream'
-                                : 'bg-white dark:bg-woku-black/40 text-woku-muted border border-black/5 dark:border-white/5'"
+                                ? 'bg-woku-red text-woku-cream border-woku-red'
+                                : 'bg-white dark:bg-woku-black/40 text-woku-muted border-black/25 dark:border-white/25 hover:text-woku-ink dark:hover:text-woku-cream'"
                             x-text="tab.label"></button>
                 </template>
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <template x-for="item in filteredItems" :key="item.id">
-                    <button type="button" @click="addItem(item)" :disabled="!!shortage(item)"
-                            class="text-left rounded-2xl p-4 border border-black/5 dark:border-white/5 transition"
+                    <button type="button" @click="addItem(item)" :disabled="shortage(item)"
+                            class="text-left rounded-2xl p-4 border transition"
                             :class="shortage(item)
-                                ? 'bg-woku-sand dark:bg-white/5 opacity-60 cursor-not-allowed'
-                                : 'bg-white dark:bg-woku-black/40 hover:border-woku-red'">
+                                ? 'bg-woku-sand dark:bg-white/5 border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed'
+                                : 'bg-white dark:bg-woku-black/40 border-black/25 dark:border-white/25 shadow-sm hover:border-woku-red hover:shadow-md'">
                         <p class="font-medium text-sm leading-snug" x-text="item.name"></p>
-                        <p class="text-xs text-woku-muted mt-1">From ₱<span x-text="item.base_price"></span></p>
+                        <p class="text-xs text-woku-muted mt-1">From ₱<span x-text="item.base_price.toFixed(2)"></span></p>
                         <template x-if="shortage(item)">
                             <span class="inline-block mt-2 text-[10px] uppercase tracking-wide text-woku-red" x-text="shortage(item)"></span>
                         </template>
@@ -62,8 +82,9 @@
                 <template x-for="(line, index) in cart" :key="line.uid">
                     <div class="py-3 first:pt-0">
                         <input type="hidden" :name="'items['+index+'][menu_item_id]'" :value="line.menu_item_id">
-                        <input type="hidden" :name="'items['+index+'][topping_id]'" :value="line.topping_id ?? ''">
                         <input type="hidden" :name="'items['+index+'][quantity]'" :value="line.quantity">
+                        <input type="hidden" :name="'items['+index+'][topping_ids][0]'" :value="line.base_topping_id ?? ''">
+                        <input type="hidden" :name="'items['+index+'][topping_ids][1]'" :value="line.extra_topping_id ?? ''">
 
                         <div class="flex items-start justify-between gap-2">
                             <p class="text-sm font-medium leading-snug" x-text="line.name"></p>
@@ -74,16 +95,29 @@
                         </div>
 
                         <template x-if="line.has_toppings">
-                            <select x-model="line.topping_id" @change="recomputeLine(line)"
-                                class="mt-1.5 w-full rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-woku-black
-                                text-woku-ink dark:text-woku-cream text-xs focus:border-woku-red focus:ring-woku-red dark:[color-scheme:dark]">
-                                <option value="" class="dark:bg-woku-black dark:text-woku-cream">No topping</option>
-                                <template x-for="topping in toppings" :key="topping.id">
-                                    <option :value="topping.id" :disabled="!toppingFits(line, topping)"
-                                            x-text="topping.name + (toppingFits(line, topping) ? '' : ' (no stock)')"
-                                            class="dark:bg-woku-black dark:text-woku-cream"></option>
-                                </template>
-                            </select>
+                            <div class="mt-2 space-y-1.5">
+                                <select x-model="line.base_topping_id" @change="recomputeLine(line)"
+                                    class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-black
+                                    text-woku-ink dark:text-woku-cream text-xs focus:border-woku-red focus:ring-woku-red dark:[color-scheme:dark]">
+                                    <option value="" class="dark:bg-woku-black dark:text-woku-cream">No base topping</option>
+                                    <template x-for="t in baseToppings" :key="t.id">
+                                        <option :value="t.id" :disabled="!toppingFits(line, t)"
+                                                x-text="t.name + ' (+₱' + t.price.toFixed(2) + ')' + (toppingFits(line, t) ? '' : ' — no stock')"
+                                                class="dark:bg-woku-black dark:text-woku-cream"></option>
+                                    </template>
+                                </select>
+
+                                <select x-model="line.extra_topping_id" @change="recomputeLine(line)"
+                                    class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-black
+                                    text-woku-ink dark:text-woku-cream text-xs focus:border-woku-red focus:ring-woku-red dark:[color-scheme:dark]">
+                                    <option value="" class="dark:bg-woku-black dark:text-woku-cream">No extra topping</option>
+                                    <template x-for="t in extraToppings" :key="t.id">
+                                        <option :value="t.id" :disabled="!toppingFits(line, t)"
+                                                x-text="t.name + ' (+₱' + t.price.toFixed(2) + ')' + (toppingFits(line, t) ? '' : ' — no stock')"
+                                                class="dark:bg-woku-black dark:text-woku-cream"></option>
+                                    </template>
+                                </select>
+                            </div>
                         </template>
 
                         <div class="flex items-center justify-between mt-2">
@@ -104,19 +138,34 @@
                 </template>
             </div>
 
+            {{-- Discount --}}
             <div class="py-4 border-b border-black/10 dark:border-white/15">
                 <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5">Discount</p>
                 <div class="grid grid-cols-3 gap-1.5">
                     <template x-for="opt in [['none','None'],['senior','Senior'],['pwd','PWD']]" :key="opt[0]">
                         <button type="button" @click="discountType = opt[0]"
                                 class="py-1.5 rounded-lg text-xs font-medium border"
-                                :class="discountType === opt[0] ? 'bg-woku-red text-woku-cream border-woku-red' : 'border-black/10 dark:border-white/10 text-woku-muted'"
+                                :class="discountType === opt[0] ? 'bg-woku-red text-woku-cream border-woku-red' : 'border-black/25 dark:border-white/30 text-woku-muted'"
                                 x-text="opt[1]"></button>
                     </template>
                 </div>
                 <input type="hidden" name="discount_type" x-model="discountType">
+
+                <template x-if="discountType !== 'none'">
+                    <div class="mt-2 space-y-1.5">
+                        <input type="text" name="dc_name" x-model="dcName" maxlength="100" placeholder="Cardholder name"
+                            class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
+                                    text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-xs
+                                    focus:border-woku-red focus:ring-woku-red">
+                        <input type="text" name="dc_id_number" x-model="dcIdNumber" maxlength="50" placeholder="ID number"
+                            class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
+                                    text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-xs
+                                    focus:border-woku-red focus:ring-woku-red">
+                    </div>
+                </template>
             </div>
 
+            {{-- Totals --}}
             <div class="py-4 space-y-1 text-sm border-b border-black/10 dark:border-white/15">
                 <div class="flex justify-between text-woku-muted">
                     <span>Subtotal</span><span>₱<span x-text="subtotal.toFixed(2)"></span></span>
@@ -129,15 +178,16 @@
                 </div>
             </div>
 
+            {{-- Payment --}}
             <div class="pt-4">
                 <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5">Payment</p>
                 <div class="grid grid-cols-2 gap-1.5 mb-2">
                     <button type="button" @click="paymentMethod = 'cash'"
                             class="py-1.5 rounded-lg text-xs font-medium border"
-                            :class="paymentMethod === 'cash' ? 'bg-woku-red text-woku-cream border-woku-red' : 'border-black/10 dark:border-white/10 text-woku-muted'">Cash</button>
+                            :class="paymentMethod === 'cash' ? 'bg-woku-red text-woku-cream border-woku-red' : 'border-black/25 dark:border-white/30 text-woku-muted'">Cash</button>
                     <button type="button" @click="paymentMethod = 'gcash'"
                             class="py-1.5 rounded-lg text-xs font-medium border"
-                            :class="paymentMethod === 'gcash' ? 'bg-woku-red text-woku-cream border-woku-red' : 'border-black/10 dark:border-white/10 text-woku-muted'">GCash</button>
+                            :class="paymentMethod === 'gcash' ? 'bg-woku-red text-woku-cream border-woku-red' : 'border-black/25 dark:border-white/30 text-woku-muted'">GCash</button>
                 </div>
                 <input type="hidden" name="payment_method" x-model="paymentMethod">
 
@@ -145,12 +195,19 @@
                     <div>
                         <input type="number" step="0.01" min="0" name="amount_tendered" x-model.number="amountTendered"
                             placeholder="Amount tendered"
-                            class="w-full rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-woku-black/60
+                            class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
                                     text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm
                                     focus:border-woku-red focus:ring-woku-red">
                         <p class="text-xs text-woku-muted mt-1">Change: ₱<span x-text="change.toFixed(2)"></span></p>
                         <p class="text-xs text-woku-red mt-1" x-show="amountTendered && tenderShort">Amount tendered is less than the total due.</p>
                     </div>
+                </template>
+
+                <template x-if="paymentMethod === 'gcash'">
+                    <input type="text" name="gcash_trans_no" x-model="gcashTransNo" maxlength="50" placeholder="GCash reference no."
+                        class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
+                                text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm
+                                focus:border-woku-red focus:ring-woku-red">
                 </template>
             </div>
 
@@ -160,9 +217,11 @@
             </button>
         </form>
 
-        {{-- Order summary: shows after an order is confirmed, closes itself after 5 seconds --}}
+        {{-- Order summary: shows after an order is confirmed, closes when the cashier dismisses it --}}
         @if ($completedReceipt)
-            @php $money = fn ($n) => ($n < 0 ? '−' : '').'₱'.number_format(abs($n), 2); @endphp
+            @php
+                $money = fn ($n) => ($n < 0 ? '−' : '').'₱'.number_format(abs($n), 2);
+            @endphp
             <div x-show="summaryOpen" style="display: none;"
                  class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
                  @keydown.escape.window="closeSummary()">
@@ -170,94 +229,83 @@
                     <div class="flex items-start justify-between gap-3 p-5 pb-3">
                         <div>
                             <p class="text-xs font-medium uppercase tracking-wide text-emerald-600">Order Completed</p>
-                            <h3 class="text-lg font-semibold">Order #{{ $completedReceipt['order']['number'] }}</h3>
+                            <h3 class="text-lg font-semibold">Order #{{ $completedReceipt->order_number }}</h3>
                         </div>
                         <button type="button" @click="closeSummary()" aria-label="Close" title="Close"
-                                class="shrink-0 w-8 h-8 -mt-1 -mr-1 flex items-center justify-center rounded-full text-woku-muted hover:text-woku-red hover:bg-black/5 dark:hover:bg-white/5">
+                                class="shrink-0 w-8 h-8 -mt-1 -mr-1 flex items-center justify-center rounded-full text-woku-muted dark:text-woku-cream/70 hover:text-woku-red hover:bg-black/5 dark:hover:bg-white/5">
                             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
                         </button>
                     </div>
 
                     <div class="px-5 text-sm">
                         <div class="divide-y divide-black/10 dark:divide-white/15 border-y border-black/10 dark:border-white/15">
-                            @foreach ($completedReceipt['lines'] as $line)
+                            @foreach ($completedReceipt->items as $item)
                                 <div class="py-2 flex justify-between gap-3">
                                     <span>
-                                        {{ $line['qty'] }} &times; {{ $line['name'] }}
-                                        @if ($line['topping'])
-                                            <span class="block text-xs text-woku-muted">+ {{ $line['topping'] }}</span>
+                                        {{ $item->quantity }} &times; {{ $item->menuItem?->menu_name ?? '—' }}
+                                        @if ($item->toppings->isNotEmpty())
+                                            <span class="block text-xs text-woku-muted">
+                                                @foreach ($item->toppings as $t)
+                                                    + {{ $t->topping_name }}@if (!$loop->last), @endif
+                                                @endforeach
+                                            </span>
                                         @endif
                                     </span>
-                                    <span class="shrink-0">{{ $money($line['total']) }}</span>
+                                    <span class="shrink-0">{{ $money($item->line_total) }}</span>
                                 </div>
                             @endforeach
                         </div>
 
                         <div class="py-3 space-y-1">
-                            @foreach ($completedReceipt['totals'] as [$totalLabel, $amount])
-                                <div class="flex justify-between {{ $totalLabel === 'TOTAL' ? 'font-semibold text-base' : 'text-woku-muted' }}">
-                                    <span>{{ $totalLabel === 'TOTAL' ? 'Total' : $totalLabel }}</span><span>{{ $money($amount) }}</span>
+                            <div class="flex justify-between text-woku-muted">
+                                <span>Subtotal</span><span>{{ $money($completedReceipt->subtotal) }}</span>
+                            </div>
+                            @if ($completedReceipt->discount_amount > 0)
+                                <div class="flex justify-between text-woku-muted">
+                                    <span>Discount</span><span>&minus;{{ $money($completedReceipt->discount_amount) }}</span>
                                 </div>
-                            @endforeach
+                            @endif
+                            <div class="flex justify-between font-semibold text-base">
+                                <span>Total</span><span>{{ $money($completedReceipt->total) }}</span>
+                            </div>
                         </div>
 
                         <div class="py-3 space-y-1 border-t border-black/10 dark:border-white/15">
-                            @foreach ($completedReceipt['payment'] as [$paymentLabel, $amount])
-                                <div class="flex justify-between {{ $paymentLabel === 'Change' ? 'font-semibold text-base text-emerald-600' : 'text-woku-muted' }}">
-                                    <span>{{ $paymentLabel }}</span><span>{{ $money($amount) }}</span>
+                            @if ($completedReceipt->payment_method === 'cash')
+                                <div class="flex justify-between text-woku-muted">
+                                    <span>Cash</span><span>{{ $money($completedReceipt->amount_tendered ?? 0) }}</span>
                                 </div>
-                            @endforeach
+                                <div class="flex justify-between font-semibold text-base text-emerald-600">
+                                    <span>Change</span><span>{{ $money($completedReceipt->change_due ?? 0) }}</span>
+                                </div>
+                            @else
+                                <div class="flex justify-between text-woku-muted">
+                                    <span>GCash</span><span>{{ $money($completedReceipt->total) }}</span>
+                                </div>
+                                <p class="text-xs text-woku-muted">Ref: {{ $completedReceipt->gcash_trans_no }}</p>
+                            @endif
                         </div>
                     </div>
 
                     <div class="px-5 pb-4 flex gap-2">
-                        <a href="{{ route('receipts.show', ['order' => $completedReceipt['order']['id'], 'print' => 1]) }}"
-                           class="flex-1 inline-flex items-center justify-center py-2 rounded-lg text-sm font-medium border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red">Print Receipt</a>
+                        <a href="{{ route('receipts.show', ['order' => $completedReceipt->order_id, 'print' => 1]) }}"
+                           class="flex-1 inline-flex items-center justify-center py-2 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Print Receipt</a>
                         <button type="button" @click="closeSummary()"
                                 class="flex-1 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">New Order</button>
                     </div>
-
-                    {{-- countdown --}}
-                    <div class="h-1 bg-black/10 dark:bg-white/10">
-                        <div class="h-1 bg-woku-red" style="transition: width 1s linear;" :style="'width: ' + (secondsLeft / 5 * 100) + '%'"></div>
-                    </div>
-                    <p class="text-xs text-woku-muted text-center py-2">Closing in <span x-text="secondsLeft"></span>s</p>
                 </div>
             </div>
         @endif
     </div>
-
-    @php
-        $menuItemsForJs = $menuItems->map(fn ($m) => [
-            'id' => $m->id,
-            'name' => $m->name,
-            'category' => $m->category,
-            'base_price' => (float) $m->base_price,
-            'price_with_toppings' => $m->price_with_toppings !== null ? (float) $m->price_with_toppings : null,
-            'has_toppings' => (bool) $m->has_toppings,
-            'recipe' => $menuRecipes[$m->id] ?? [],
-            // Canned drinks are counted in cans instead of being made from ingredients
-            'count' => $m->isCounted() ? (int) $m->quantity_on_hand : null,
-        ])->values();
-
-        $toppingsForJs = $toppings->map(fn ($t) => [
-            'id' => $t->id,
-            'name' => $t->name,
-            'price' => (float) $t->price,
-            'recipe' => $toppingRecipes[$t->id] ?? [],
-        ])->values();
-    @endphp
-
 
     <script>
         document.addEventListener('alpine:init', () => {
             Alpine.data('posApp', () => ({
                 menuItems: @json($menuItemsForJs),
                 toppings: @json($toppingsForJs),
-                stock: @json($stockLevels),
+
                 summaryOpen: @json($completedReceipt !== null),
-                secondsLeft: 5,
-                timer: null,
+
                 categories: [
                     { value: 'all', label: 'All' },
                     { value: 'woku_fan', label: 'Woku Fans' },
@@ -265,26 +313,19 @@
                     { value: 'canned_drink', label: 'Drinks' },
                 ],
                 activeCategory: 'all',
-                cart: @json($cartRestore),
+
+                cart: [],
+                nextUid: 1,
+
                 discountType: @json(old('discount_type', 'none')),
+                dcName: @json(old('dc_name', '')),
+                dcIdNumber: @json(old('dc_id_number', '')),
+
                 paymentMethod: @json(old('payment_method', 'cash')),
-                amountTendered: @json(old('amount_tendered')),
-                nextUid: {{ count($cartRestore) + 1 }},
+                amountTendered: @json(old('amount_tendered', '')),
+                gcashTransNo: @json(old('gcash_trans_no', '')),
 
-                init() {
-                    if (this.summaryOpen) this.startTimer();
-                },
-
-                // The order summary closes itself after 5 seconds unless the cashier closes it first
-                startTimer() {
-                    this.secondsLeft = 5;
-                    this.timer = setInterval(() => {
-                        this.secondsLeft -= 1;
-                        if (this.secondsLeft <= 0) this.closeSummary();
-                    }, 1000);
-                },
                 closeSummary() {
-                    clearInterval(this.timer);
                     this.summaryOpen = false;
                 },
 
@@ -294,13 +335,15 @@
                         : this.menuItems.filter(i => i.category === this.activeCategory);
                 },
 
+                get baseToppings() { return this.toppings.filter(t => t.type === 'base'); },
+                get extraToppings() { return this.toppings.filter(t => t.type === 'extra'); },
+
                 addItem(item) {
                     if (this.shortage(item)) return;
 
-                    // Merge into an existing plain (no-topping) line for the same item;
-                    // toppings are chosen per-line afterward, which naturally splits
-                    // it into its own line the moment a topping is set.
-                    const existing = this.cart.find(l => l.menu_item_id === item.id && !l.topping_id);
+                    const existing = this.cart.find(l =>
+                        l.menu_item_id === item.id && !l.base_topping_id && !l.extra_topping_id
+                    );
                     if (existing) {
                         this.changeQty(existing, 1);
                         return;
@@ -312,8 +355,8 @@
                         name: item.name,
                         has_toppings: item.has_toppings,
                         base_price: item.base_price,
-                        price_with_toppings: item.price_with_toppings,
-                        topping_id: '',
+                        base_topping_id: '',
+                        extra_topping_id: '',
                         quantity: 1,
                         unit_price: item.base_price,
                         line_total: item.base_price,
@@ -322,10 +365,10 @@
                 },
 
                 recomputeLine(line) {
-                    const topping = this.toppings.find(t => t.id == line.topping_id);
-                    line.unit_price = (line.has_toppings && topping)
-                        ? (line.price_with_toppings ?? line.base_price)
-                        : line.base_price;
+                    const base = this.toppings.find(t => t.id == line.base_topping_id);
+                    const extra = this.toppings.find(t => t.id == line.extra_topping_id);
+                    const toppingSum = (base?.price ?? 0) + (extra?.price ?? 0);
+                    line.unit_price = +(line.base_price + toppingSum).toFixed(2);
                     line.line_total = +(line.unit_price * line.quantity).toFixed(2);
                 },
 
@@ -335,112 +378,75 @@
                     this.recomputeLine(line);
                 },
 
-                removeLine(index) {
-                    this.cart.splice(index, 1);
-                },
+                removeLine(index) { this.cart.splice(index, 1); },
 
                 get subtotal() {
                     return +this.cart.reduce((sum, l) => sum + l.line_total, 0).toFixed(2);
                 },
                 get discountAmount() {
                     if (this.discountType === 'none') return 0;
-                    const vatable = +(this.subtotal / 1.12).toFixed(2);
-                    return +(vatable * 0.20).toFixed(2);
+                    const vatExempt = +(this.subtotal / 1.12).toFixed(2);
+                    return +(vatExempt * 0.20).toFixed(2);
                 },
                 get total() {
                     if (this.discountType === 'none') return this.subtotal;
-                    const vatable = +(this.subtotal / 1.12).toFixed(2);
-                    return +(vatable - this.discountAmount).toFixed(2);
+                    const vatExempt = +(this.subtotal / 1.12).toFixed(2);
+                    return +(vatExempt - this.discountAmount).toFixed(2);
                 },
                 get change() {
                     if (this.paymentMethod !== 'cash' || !this.amountTendered) return 0;
                     return Math.max(0, +(this.amountTendered - this.total).toFixed(2));
                 },
-                // ---- Stock gating. Mirrors what OrderService will deduct; the server stays the final check ----
+                get tenderShort() {
+                    return this.paymentMethod === 'cash' && (+this.amountTendered || 0) < this.total;
+                },
 
-                // Ingredients used up by everything already in the cart
                 get usage() {
                     const used = {};
                     for (const line of this.cart) {
                         const item = this.menuItems.find(i => i.id === line.menu_item_id);
-                        const topping = this.toppings.find(t => t.id == line.topping_id);
-                        const recipe = [...(item ? item.recipe : []), ...(topping ? topping.recipe : [])];
-                        for (const [id, qty] of recipe) {
-                            used[id] = (used[id] || 0) + qty * line.quantity;
+                        if (!item) continue;
+
+                        const base = this.toppings.find(t => t.id == line.base_topping_id);
+                        const extra = this.toppings.find(t => t.id == line.extra_topping_id);
+                        for (const t of [base, extra]) {
+                            if (!t) continue;
+                            used[t.id] = (used[t.id] || 0) + line.quantity;
                         }
                     }
                     return used;
                 },
 
-                // How many more of this recipe the remaining stock covers (null = nothing to track)
-                cupsLeft(recipe) {
-                    const used = this.usage;
-                    const needs = {};
-                    for (const [id, qty] of recipe) {
-                        needs[id] = (needs[id] || 0) + qty;
-                    }
-
-                    let left = null;
-                    for (const [id, qty] of Object.entries(needs)) {
-                        if (qty <= 0) continue;
-                        const remaining = (this.stock[id] ?? 0) - (used[id] || 0);
-                        const possible = Math.max(0, Math.floor(remaining / qty + 1e-9));
-                        left = left === null ? possible : Math.min(left, possible);
-                    }
-                    return left;
-                },
-
-                // Units of one menu item already in the cart
                 qtyInCart(itemId) {
                     return this.cart.filter(l => l.menu_item_id === itemId).reduce((sum, l) => sum + l.quantity, 0);
                 },
 
-                // How many more of a menu item can be added (null = nothing to track).
-                // Canned drinks count cans; everything else works from ingredient stock.
                 itemLeft(item) {
-                    if (item.count !== null) {
-                        return Math.max(0, item.count - this.qtyInCart(item.id));
-                    }
-                    return this.cupsLeft(item.recipe);
+                    if (item.left === null) return null;
+                    return Math.max(0, item.left - this.qtyInCart(item.id));
                 },
 
-                // Why a menu item can't be added right now (null = it can be)
                 shortage(item) {
                     const left = this.itemLeft(item);
                     if (left === null || left > 0) return null;
-                    if (item.count !== null) {
-                        return item.count <= 0 ? 'Out of stock' : 'Not enough stock';
-                    }
-                    const empty = item.recipe.some(([id, qty]) => qty > 0 && (this.stock[id] ?? 0) <= 0);
-                    return empty ? 'Out of stock' : 'Not enough stock';
+                    return item.left === 0 ? 'Out of stock' : 'Not enough stock';
                 },
 
-                // Shows "Only N left" on a tile once it is running low
                 lowLeft(item) {
                     const left = this.itemLeft(item);
                     return left !== null && left > 0 && left <= 5 ? left : null;
                 },
 
-                // Room for one more cup (or can) on an existing cart line
                 canAddCup(line) {
                     const item = this.menuItems.find(i => i.id === line.menu_item_id);
-                    if (item.count !== null) {
-                        return this.itemLeft(item) > 0;
-                    }
-                    const topping = this.toppings.find(t => t.id == line.topping_id);
-                    const left = this.cupsLeft([...item.recipe, ...(topping ? topping.recipe : [])]);
-                    return left === null || left > 0;
+                    return this.itemLeft(item) > 0;
                 },
 
-                // Can this topping cover every cup on the line?
                 toppingFits(line, topping) {
-                    if (line.topping_id == topping.id) return true;
-                    const left = this.cupsLeft(topping.recipe);
-                    return left === null || left >= line.quantity;
-                },
-
-                get tenderShort() {
-                    return this.paymentMethod === 'cash' && (+this.amountTendered || 0) < this.total;
+                    if (line.base_topping_id == topping.id || line.extra_topping_id == topping.id) return true;
+                    if (topping.left === null) return true;
+                    const used = this.usage[topping.id] ?? 0;
+                    return (topping.left - used) >= line.quantity;
                 },
             }));
         });

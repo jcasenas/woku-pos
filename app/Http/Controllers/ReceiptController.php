@@ -33,7 +33,8 @@ class ReceiptController extends Controller
 
     public function show(Request $request, Order $order, ReceiptService $receipts): View
     {
-        // Cashiers can only open receipts for their own orders
+        // Cashiers can only open receipts for their own orders. Admins reach
+        // this from Audit, so they can open anyone's.
         abort_if($request->user()->isCashier() && $order->cashier_id !== $request->user()->user_id, 403);
 
         if ($request->boolean('print')) {
@@ -58,7 +59,7 @@ class ReceiptController extends Controller
 
         $orders = $receipts
             ->orders($date, $search, $user->isCashier() ? $user->user_id : null)
-            ->with('orderItems.menuItem', 'orderItems.toppings')
+            ->with('items.menuItem', 'items.toppings')
             ->limit(self::PRINT_LIMIT)
             ->get()
             ->reverse(); // oldest first, so they come out in the order they were rung up

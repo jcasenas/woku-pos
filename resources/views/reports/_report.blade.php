@@ -4,56 +4,88 @@
     $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
 @endphp
 
-<div class="{{ $card }} p-5">
-    <h2 class="text-lg font-semibold">{{ $report['title'] }}</h2>
-    <p class="text-sm text-woku-muted mb-4">{{ $report['subtitle'] }}</p>
+{{-- ============================================================
+     REPORT HEADER + SUMMARY
+     ============================================================ --}}
+<div class="{{ $card }} overflow-hidden mb-5">
 
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        @foreach ($report['summary'] as [$label, $value, $type])
-            <div class="rounded-xl bg-woku-sand dark:bg-white/5 px-4 py-3">
-                <p class="text-xs text-woku-muted uppercase tracking-wide">{{ $label }}</p>
-                <p class="text-lg font-semibold mt-0.5">{{ $fmt($value, $type) }}</p>
-            </div>
-        @endforeach
+    {{-- Report title --}}
+    <div class="px-5 py-4 border-b-2 border-black/10 dark:border-white/10 bg-woku-sand dark:bg-white/5">
+        <h2 class="text-lg font-semibold">{{ $report['title'] }}</h2>
+        <p class="text-sm text-woku-muted mt-0.5">{{ $report['subtitle'] }}</p>
     </div>
 
-    @foreach ($report['tables'] as $table)
-        <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-2">{{ $table['title'] }}</p>
-        <div class="overflow-x-auto mb-6">
+    {{-- Summary tiles --}}
+    <div class="p-5">
+        <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Summary</p>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            @foreach ($report['summary'] as [$label, $value, $type])
+                <div class="rounded-xl bg-woku-sand dark:bg-white/5 px-4 py-3">
+                    <p class="text-xs text-woku-muted uppercase tracking-wide">{{ $label }}</p>
+                    <p class="text-lg font-semibold mt-0.5">{{ $fmt($value, $type) }}</p>
+                </div>
+            @endforeach
+        </div>
+    </div>
+</div>
+
+{{-- ============================================================
+     ONE CARD PER TABLE
+     ============================================================ --}}
+@foreach ($report['tables'] as $table)
+    <div class="{{ $card }} overflow-hidden mb-5 last:mb-0">
+
+        {{-- Table title --}}
+        <div class="px-5 py-3 border-b-2 border-black/10 dark:border-white/10 bg-woku-sand dark:bg-white/5">
+            <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">{{ $table['title'] }}</p>
+        </div>
+
+        {{-- Table --}}
+        <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead>
-                    <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
+                    <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/10 dark:border-white/10">
                         @foreach ($table['columns'] as [$colLabel, $colType])
-                            <th class="py-2 pr-4 font-medium {{ $colType === 'text' ? '' : 'text-right' }}">{{ $colLabel }}</th>
+                            <th class="px-5 py-2.5 font-medium {{ $colType === 'text' ? '' : 'text-right' }}">{{ $colLabel }}</th>
                         @endforeach
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($table['rows'] as $row)
-                        <tr class="border-b border-black/5 dark:border-white/5">
+                        <tr class="border-b border-black/5 dark:border-white/5 last:border-0 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition">
                             @foreach ($row as $i => $cell)
-                                <td class="py-2 pr-4 {{ $table['columns'][$i][1] === 'text' ? '' : 'text-right' }}">{{ $fmt($cell, $table['columns'][$i][1]) }}</td>
+                                <td class="px-5 py-2.5 {{ $table['columns'][$i][1] === 'text' ? '' : 'text-right' }}">{{ $fmt($cell, $table['columns'][$i][1]) }}</td>
                             @endforeach
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ count($table['columns']) }}" class="py-4 text-center text-woku-muted">No data for this period.</td>
+                            <td colspan="{{ count($table['columns']) }}" class="px-5 py-6 text-center text-woku-muted">No data for this period.</td>
                         </tr>
                     @endforelse
 
                     @if (! empty($table['footer']) && count($table['rows']) > 0)
-                        <tr class="font-semibold">
+                        <tr class="font-semibold bg-woku-sand/40 dark:bg-white/[0.04] border-t-2 border-black/15 dark:border-white/20">
                             @foreach ($table['footer'] as $i => $cell)
-                                <td class="py-2 pr-4 {{ $table['columns'][$i][1] === 'text' ? '' : 'text-right' }}">{{ $fmt($cell, $table['columns'][$i][1]) }}</td>
+                                <td class="px-5 py-3 {{ $table['columns'][$i][1] === 'text' ? '' : 'text-right' }}">{{ $fmt($cell, $table['columns'][$i][1]) }}</td>
                             @endforeach
                         </tr>
                     @endif
                 </tbody>
             </table>
         </div>
-    @endforeach
+    </div>
+@endforeach
 
-    @foreach ($report['notes'] as $note)
-        <p class="text-xs text-woku-muted">{{ $note }}</p>
-    @endforeach
-</div>
+{{-- ============================================================
+     NOTES (separate card, only if present)
+     ============================================================ --}}
+@if (! empty($report['notes']))
+    <div class="{{ $card }} p-5 mt-5">
+        <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-2">Notes</p>
+        <ul class="text-xs text-woku-muted space-y-1">
+            @foreach ($report['notes'] as $note)
+                <li>&middot; {{ $note }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif

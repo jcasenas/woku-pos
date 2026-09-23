@@ -4,74 +4,56 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\MenuItem;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Adding products and changing their prices. Past orders keep the price they were
- * sold at (order_items stores its own unit_price), so a price change only
- * affects orders from now on.
+ * Adding products and changing their price. Past orders keep the price they
+ * sold at (order_items.unit_price is its own snapshot), so a price change
+ * only affects orders from now on.
  *
- * Canned drinks are no longer a special case: every menu item — including a
- * canned drink — needs a recipe row. For a canned drink that recipe is just
- * one ingredient (the can itself) at an estimate_portion of 1; that
- * ingredient has to already exist (created from the Inventory page) before
- * the product is added here.
+ * Every product needs a recipe, canned drinks included — a canned drink's
+ * recipe is one ingredient (the can itself) at a quantity of 1. That
+ * ingredient has to already exist (added from Inventory) before the product
+ * is created here.
  */
 class ProductService
 {
     /**
-     * @param  array{menu_name: string, category: string, base_price: numeric, has_toppings?: mixed, price_with_toppings?: numeric|null, recipe?: array<int, array{ingredient_id?: mixed, quantity?: mixed}>|null}  $data
+     * @param  array{menu_name: string, category: string, base_price: numeric, has_toppings?: mixed, recipe: array<int, array{ingredient_id: mixed, quantity: mixed}>}  $data
      */
-    public function create(array $data, int $staffId): MenuItem
+    public function create(array $data, User $admin): MenuItem
     {
-        return DB::transaction(function () use ($data, $staffId) {
-            $hasToppings = filter_var($data['has_toppings'] ?? false, FILTER_VALIDATE_BOOLEAN);
-
+        return DB::transaction(function () use ($data, $admin) {
             $item = MenuItem::create([
                 'menu_name' => trim($data['menu_name']),
                 'category' => $data['category'],
                 'base_price' => $data['base_price'],
-                'price_with_toppings' => $hasToppings ? $data['price_with_toppings'] : null,
-                'has_toppings' => $hasToppings,
+                'has_toppings' => filter_var($data['has_toppings'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'is_active' => true,
             ]);
 
-            foreach ($this->mergeRecipe($data['recipe'] ?? []) as $ingredientId => $portion) {
-                $item->menuItemIngredients()->create([
-                    'ingredient_id' => $ingredientId,
-                    'estimate_portion' => $portion,
-                ]);
-            }
+            $item->ingredients()->attach($this->mergeRecipe($data['recipe']));
 
-            AuditLog::record($staffId, 'product.created', "Added product {$item->menu_name} at ₱".number_format((float) $item->base_price, 2));
+            AuditLog::record($admin->user_id, 'product.created', "Added product {$item->menu_name} at ₱".number_format((float) $item->base_price, 2));
 
             return $item;
         });
     }
 
-    public function updatePrices(MenuItem $item, float $basePrice, ?float $priceWithToppings, int $staffId): void
+    public function updatePrice(MenuItem $item, float $basePrice, User $admin): void
     {
-        $oldBase = (float) $item->base_price;
-        $oldWith = $item->price_with_toppings === null ? null : (float) $item->price_with_toppings;
+        $old = (float) $item->base_price;
 
-        $item->base_price = $basePrice;
-        if ($item->has_toppings) {
-            $item->price_with_toppings = $priceWithToppings;
-        }
-        $item->save();
+        $item->update(['base_price' => $basePrice]);
 
-        $change = '₱'.number_format($oldBase, 2).' to ₱'.number_format($basePrice, 2);
-        if ($item->has_toppings && $oldWith !== $priceWithToppings) {
-            $change .= ' (with toppings ₱'.number_format((float) $oldWith, 2).' to ₱'.number_format((float) $priceWithToppings, 2).')';
-        }
-
-        AuditLog::record($staffId, 'product.price_changed', "Changed {$item->menu_name} price from {$change}");
+        AuditLog::record($admin->user_id, 'product.price_changed', "Changed {$item->menu_name} price from ₱".number_format($old, 2).' to ₱'.number_format($basePrice, 2));
     }
 
     /**
      * Blank rows are dropped and the same ingredient listed twice is added up.
      *
-     * @return array<int, float> ingredient_id => estimate_portion
+     * @return array<int, array{estimate_portion: float}> keyed by ingredient_id, ready for attach()
      */
     private function mergeRecipe(array $rows): array
     {
@@ -86,6 +68,6 @@ class ProductService
             $recipe[$id] = ($recipe[$id] ?? 0) + (float) $row['quantity'];
         }
 
-        return $recipe;
+        return array_map(fn ($portion) => ['estimate_portion' => $portion], $recipe);
     }
 }

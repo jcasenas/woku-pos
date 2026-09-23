@@ -8,153 +8,205 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Numbers for the admin dashboard: today's KPIs and the sales-and-revenue chart.
- * "Revenue" is money collected (net sales, ₱); "Orders" is how many orders were rung up.
- * Voided orders are left out of everything.
+ * Numbers for the admin dashboard landing page.
+ *
+ * Shape contract for dashboard/index.blade.php:
+ *   $kpis   → ['revenue', 'revenue_change', 'orders', 'cups', 'low' => [...]]
+ *   $chart  → ['width','height','left','right','baseline','ticks','bars','line','dots','x_labels','totals']
+ *   $range  → 7 or 30 (day window for the chart)
  */
 class DashboardService
 {
-    // Chart size in SVG units (the page scales it to fit)
-    private const WIDTH = 720;
-    private const HEIGHT = 260;
-    private const LEFT = 58;
-    private const RIGHT = 40;
-    private const TOP = 16;
-    private const BOTTOM = 34;
+    public function __construct(
+        private StockAvailability $availability
+    ) {}
 
-    public function kpis(Carbon $today): array
+    /**
+     * Today's revenue / orders / cups, plus the % change vs. yesterday
+     * (null when yesterday had no completed orders).
+     */
+    public function todaysSummary(Carbon $today): array
     {
-        $todays = $this->completed($today->copy()->startOfDay(), $today->copy()->endOfDay());
-        $yesterdays = $this->completed($today->copy()->subDay()->startOfDay(), $today->copy()->subDay()->endOfDay());
+        $orders = Order::completed()->forDate($today)->withSum('items', 'quantity')->get();
+        $yesterday = Order::completed()->forDate($today->copy()->subDay())->get();
 
-        $revenue = (float) $todays->sum('total');
-        $before = (float) $yesterdays->sum('total');
+        $revenue = (float) $orders->sum('total');
+        $yesterdayRevenue = (float) $yesterday->sum('total');
+
+        $change = $yesterdayRevenue > 0
+            ? round((($revenue - $yesterdayRevenue) / $yesterdayRevenue) * 100, 1)
+            : null;
 
         return [
             'revenue' => $revenue,
-            // null when there is nothing from yesterday to compare with
-            'revenue_change' => $before > 0 ? round(($revenue - $before) / $before * 100) : null,
-            'orders' => $todays->count(),
-            'cups' => (int) $todays->sum('order_items_sum_quantity'),
-            'low' => $this->lowStock(),
+            'revenue_change' => $change,
+            'orders' => $orders->count(),
+            'cups' => (int) $orders->sum('items_sum_quantity'),
         ];
     }
 
     /**
-     * Ingredients at or under their low-stock threshold (this includes
-     * anything out of stock). Canned drinks are ingredients now too, so
-     * there's no separate drinks count anymore.
+     * Low-stock ingredients, split for the KPI card: ingredients (raw/condiments)
+     * vs canned drinks (which are tracked as ingredients too, but shown separately
+     * because the admin cares about them on the Products page, not the Inventory page).
+     *
+     * @return array{total: int, ingredients: int, drinks: int, items: Collection}
      */
-    public function lowStock(): int
+    public function lowStock(): array
     {
-        return Ingredient::where('is_active', true)
+        $low = Ingredient::where('is_active', true)
             ->whereColumn('current_stock', '<=', 'stock_threshold')
-            ->count();
+            ->orderByRaw('current_stock - stock_threshold ASC')
+            ->get();
+
+        $drinks = $low->filter(fn ($i) => str_starts_with($i->ingredient_name, 'Canned '));
+        $ingredients = $low->reject(fn ($i) => str_starts_with($i->ingredient_name, 'Canned '));
+
+        return [
+            'total' => $low->count(),
+            'ingredients' => $ingredients->count(),
+            'drinks' => $drinks->count(),
+            'items' => $low->take(10),
+        ];
+    }
+
+    public function recentOrders(int $limit = 10): Collection
+    {
+        return Order::completed()
+            ->with('cashier')
+            ->withSum('items', 'quantity')
+            ->latest('order_id')
+            ->limit($limit)
+            ->get();
     }
 
     /**
-     * One entry per day ending on $to, oldest first. Quiet days are zeros.
-     *
-     * @return array<int, array{date: Carbon, revenue: float, orders: int}>
+     * @return array<int, array{menu_name: string, cups: int, revenue: float}>
      */
-    public function dailySeries(Carbon $to, int $days): array
+    public function topSellers(Carbon $from, Carbon $to, int $limit = 5): array
     {
-        $from = $to->copy()->subDays($days - 1)->startOfDay();
+        return Order::completed()
+            ->whereBetween('created_at', [$from, $to])
+            ->with('items.menuItem')
+            ->get()
+            ->flatMap(fn ($order) => $order->items)
+            ->groupBy('menu_item_id')
+            ->map(fn ($group) => [
+                'menu_name' => $group->first()->menuItem->menu_name,
+                'cups' => (int) $group->sum('quantity'),
+                'revenue' => (float) $group->sum('line_total'),
+            ])
+            ->sortByDesc('cups')
+            ->take($limit)
+            ->values()
+            ->all();
+    }
 
-        $byDay = $this->completed($from, $to->copy()->endOfDay())
-            ->groupBy(fn ($order) => $order->created_at->toDateString());
+    /**
+     * Chart data for the dashboard's revenue-per-day bars + orders-per-day line.
+     * Pure SVG geometry — the view just prints the values.
+     */
+    public function chart(int $range, Carbon $today): array
+    {
+        $start = $today->copy()->subDays($range - 1)->startOfDay();
+        $end = $today->copy()->endOfDay();
 
-        $series = [];
-        for ($day = $from->copy(); $day->lte($to); $day->addDay()) {
-            $group = $byDay->get($day->toDateString(), collect());
-            $series[] = ['date' => $day->copy(), 'revenue' => (float) $group->sum('total'), 'orders' => $group->count()];
+        // Aggregate per day in PHP so we do not depend on any driver-specific date SQL
+        $orders = Order::completed()
+            ->whereBetween('created_at', [$start, $end])
+            ->withSum('items', 'quantity')
+            ->get()
+            ->groupBy(fn ($o) => $o->created_at->toDateString());
+
+        $days = [];
+        for ($i = 0; $i < $range; $i++) {
+            $date = $start->copy()->addDays($i);
+            $key = $date->toDateString();
+            $group = $orders->get($key, collect());
+
+            $days[] = [
+                'date' => $date,
+                'revenue' => (float) $group->sum('total'),
+                'orders' => $group->count(),
+            ];
         }
 
-        return $series;
-    }
+        $maxRevenue = max(array_column($days, 'revenue')) ?: 1;
+        $maxOrders = max(array_column($days, 'orders')) ?: 1;
 
-    /**
-     * Bars (revenue) and a line (orders) laid out in SVG coordinates.
-     *
-     * @param  array<int, array{date: Carbon, revenue: float, orders: int}>  $series
-     */
-    public function chart(array $series): array
-    {
-        $plotW = self::WIDTH - self::LEFT - self::RIGHT;
-        $plotH = self::HEIGHT - self::TOP - self::BOTTOM;
-        $baseline = self::TOP + $plotH;
-        $count = max(count($series), 1);
-        $slot = $plotW / $count;
+        // SVG canvas
+        $width = 720;
+        $height = 240;
+        $left = 56;
+        $right = $width - 56;
+        $top = 16;
+        $baseline = $height - 28;
+        $plotWidth = $right - $left;
+        $plotHeight = $baseline - $top;
 
-        // Both scales end on a round number divisible by 4, so the four gridlines get clean labels
-        $revenueTop = $this->niceTop(max(array_column($series, 'revenue') ?: [0]));
-        $ordersTop = (int) (ceil($this->niceTop(max(array_column($series, 'orders') ?: [0])) / 4) * 4);
+        // Y-axis ticks (4 steps including 0)
+        $ticks = [];
+        for ($i = 0; $i <= 4; $i++) {
+            $y = $baseline - ($plotHeight * $i / 4);
+            $ticks[] = [
+                'y' => round($y, 1),
+                'revenue' => '₱'.number_format($maxRevenue * $i / 4, 0),
+                'orders' => (string) (int) round($maxOrders * $i / 4),
+            ];
+        }
+
+        // Bars + line + x labels
+        $barSlot = $plotWidth / $range;
+        $barWidth = max(4, $barSlot * 0.6);
 
         $bars = [];
         $dots = [];
-        $labelEvery = $count > 10 ? 5 : 1;
+        $linePoints = [];
         $xLabels = [];
 
-        foreach ($series as $i => $point) {
-            $centre = self::LEFT + $slot * ($i + 0.5);
-            $barH = $revenueTop > 0 ? $plotH * $point['revenue'] / $revenueTop : 0;
-            $dotY = $baseline - ($ordersTop > 0 ? $plotH * $point['orders'] / $ordersTop : 0);
+        foreach ($days as $i => $day) {
+            $centerX = $left + $barSlot * $i + $barSlot / 2;
+            $barH = $maxRevenue > 0 ? ($day['revenue'] / $maxRevenue) * $plotHeight : 0;
+            $barY = $baseline - $barH;
+            $lineY = $baseline - ($maxOrders > 0 ? ($day['orders'] / $maxOrders) * $plotHeight : 0);
 
             $bars[] = [
-                'x' => round($centre - $slot * 0.3, 1), 'y' => round($baseline - $barH, 1),
-                'w' => round($slot * 0.6, 1), 'h' => round($barH, 1),
-                'tip' => $point['date']->format('D, M j').': ₱'.number_format($point['revenue'], 2).', '.$point['orders'].' '.($point['orders'] === 1 ? 'order' : 'orders'),
+                'x' => round($centerX - $barWidth / 2, 1),
+                'y' => round($barY, 1),
+                'w' => round($barWidth, 1),
+                'h' => round($barH, 1),
+                'tip' => $day['date']->format('M j').' — ₱'.number_format($day['revenue'], 2).' / '.$day['orders'].' orders',
             ];
-            $dots[] = ['x' => round($centre, 1), 'y' => round($dotY, 1)];
 
-            if ($i % $labelEvery === 0 || $i === $count - 1) {
-                $xLabels[] = ['x' => round($centre, 1), 'text' => $count > 10 ? $point['date']->format('M j') : $point['date']->format('D j')];
+            $dots[] = ['x' => round($centerX, 1), 'y' => round($lineY, 1)];
+            $linePoints[] = round($centerX, 1).','.round($lineY, 1);
+
+            // Label every N days depending on range
+            $step = $range <= 7 ? 1 : 5;
+            if ($i % $step === 0) {
+                $xLabels[] = [
+                    'x' => round($centerX, 1),
+                    'text' => $day['date']->format('M j'),
+                ];
             }
         }
 
-        $ticks = [];
-        foreach (range(0, 4) as $step) {
-            $ticks[] = [
-                'y' => round($baseline - $plotH * $step / 4, 1),
-                'revenue' => '₱'.number_format($revenueTop * $step / 4),
-                'orders' => number_format($ordersTop * $step / 4),
-            ];
-        }
-
         return [
-            'width' => self::WIDTH, 'height' => self::HEIGHT,
-            'left' => self::LEFT, 'right' => self::WIDTH - self::RIGHT, 'baseline' => $baseline,
-            'bars' => $bars,
-            'dots' => $dots,
-            'line' => implode(' ', array_map(fn ($d) => $d['x'].','.$d['y'], $dots)),
+            'width' => $width,
+            'height' => $height,
+            'left' => $left,
+            'right' => $right,
+            'baseline' => $baseline,
             'ticks' => $ticks,
+            'bars' => $bars,
+            'line' => implode(' ', $linePoints),
+            'dots' => $dots,
             'x_labels' => $xLabels,
             'totals' => [
-                'revenue' => array_sum(array_column($series, 'revenue')),
-                'orders' => array_sum(array_column($series, 'orders')),
-                'average' => count($series) ? array_sum(array_column($series, 'revenue')) / count($series) : 0,
+                'revenue' => array_sum(array_column($days, 'revenue')),
+                'orders' => array_sum(array_column($days, 'orders')),
+                'average' => $range > 0 ? array_sum(array_column($days, 'revenue')) / $range : 0,
             ],
         ];
-    }
-
-    /** Rounds a maximum up to 1, 2, 5 or 10 times a power of ten (never zero). */
-    private function niceTop(float|int $max): float
-    {
-        if ($max <= 0) {
-            return 4;
-        }
-
-        $power = 10 ** floor(log10($max));
-        $n = $max / $power;
-
-        return ($n <= 1 ? 1 : ($n <= 2 ? 2 : ($n <= 5 ? 5 : 10))) * $power;
-    }
-
-    private function completed(Carbon $from, Carbon $to): Collection
-    {
-        return Order::where('status', 'completed')
-            ->whereBetween('created_at', [$from, $to])
-            ->withSum('orderItems', 'quantity')
-            ->get();
     }
 }

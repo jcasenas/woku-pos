@@ -1,29 +1,124 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Profile') }}
-        </h2>
-    </x-slot>
+    <x-slot name="header">Profile</x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                <div class="max-w-xl">
-                    @include('profile.partials.update-profile-information-form')
+    @php
+        $input = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
+               . 'text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm '
+               . 'focus:border-woku-red focus:ring-woku-red';
+        $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
+        $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
+        $primary = 'inline-flex h-10 items-center justify-center px-4 rounded-lg text-sm font-medium '
+                 . 'bg-woku-red hover:bg-woku-red-dark text-woku-cream transition';
+    @endphp
+
+    @if ($errors->any())
+        <div class="mb-4 text-sm text-woku-red bg-red-50 rounded-lg px-4 py-2.5">
+            {{ $errors->first() }}
+        </div>
+    @endif
+
+    <div class="max-w-2xl space-y-5">
+
+        {{-- Account summary (read-only) --}}
+        <div class="{{ $card }} p-5">
+            <p class="{{ $label }}">Signed in as</p>
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-woku-red text-woku-cream flex items-center justify-center text-sm font-semibold">
+                    {{ strtoupper(substr($user->name, 0, 1)) }}
+                </div>
+                <div>
+                    <p class="font-medium">{{ $user->name }}</p>
+                    <p class="text-xs text-woku-muted">
+                        {{ $user->username }} &middot; {{ $user->displayRole() }}
+                    </p>
                 </div>
             </div>
+        </div>
 
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                <div class="max-w-xl">
-                    @include('profile.partials.update-password-form')
-                </div>
-            </div>
+        {{-- Update name + username --}}
+        <div class="{{ $card }} p-5">
+            <h2 class="font-semibold mb-1">Profile Information</h2>
+            <p class="text-sm text-woku-muted mb-4">Update your display name and the username you use to log in.</p>
 
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                <div class="max-w-xl">
-                    @include('profile.partials.delete-user-form')
+            <form method="POST" action="{{ route('profile.update') }}" class="space-y-4">
+                @csrf
+                @method('PATCH')
+
+                <div>
+                    <label for="name" class="{{ $label }}">Name</label>
+                    <input id="name" name="name" type="text" required autofocus autocomplete="name"
+                           value="{{ old('name', $user->name) }}"
+                           class="{{ $input }}">
+                    @error('name')
+                        <p class="mt-1 text-xs text-woku-red">{{ $message }}</p>
+                    @enderror
                 </div>
-            </div>
+
+                <div>
+                    <label for="username" class="{{ $label }}">Username</label>
+                    <input id="username" name="username" type="text" required autocomplete="username"
+                           autocapitalize="none" spellcheck="false"
+                           value="{{ old('username', $user->username) }}"
+                           class="{{ $input }}">
+                    <p class="mt-1 text-xs text-woku-muted">You'll use this to log in next time. Letters, numbers, dashes, and underscores only.</p>
+                    @error('username')
+                        <p class="mt-1 text-xs text-woku-red">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <button type="submit" class="{{ $primary }}">Save</button>
+                    @if (session('status') === 'profile-updated')
+                        <p x-data="{ show: true }" x-show="show" x-transition
+                           x-init="setTimeout(() => show = false, 2500)"
+                           class="text-sm text-emerald-600">Saved.</p>
+                    @endif
+                </div>
+            </form>
+        </div>
+
+        {{-- Change password --}}
+        <div class="{{ $card }} p-5">
+            <h2 class="font-semibold mb-1">Change Password</h2>
+            <p class="text-sm text-woku-muted mb-4">Use a long, unique password. You will stay logged in after changing it.</p>
+
+            <form method="POST" action="{{ route('password.update') }}" class="space-y-4">
+                @csrf
+                @method('PUT')
+
+                <div>
+                    <label for="current_password" class="{{ $label }}">Current Password</label>
+                    <input id="current_password" name="current_password" type="password" required
+                           autocomplete="current-password" class="{{ $input }}">
+                    @error('current_password', 'updatePassword')
+                        <p class="mt-1 text-xs text-woku-red">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="password" class="{{ $label }}">New Password</label>
+                    <input id="password" name="password" type="password" required
+                           autocomplete="new-password" class="{{ $input }}">
+                    @error('password', 'updatePassword')
+                        <p class="mt-1 text-xs text-woku-red">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="password_confirmation" class="{{ $label }}">Confirm New Password</label>
+                    <input id="password_confirmation" name="password_confirmation" type="password" required
+                           autocomplete="new-password" class="{{ $input }}">
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <button type="submit" class="{{ $primary }}">Update Password</button>
+                    @if (session('status') === 'password-updated')
+                        <p x-data="{ show: true }" x-show="show" x-transition
+                           x-init="setTimeout(() => show = false, 2500)"
+                           class="text-sm text-emerald-600">Password updated.</p>
+                    @endif
+                </div>
+            </form>
         </div>
     </div>
 </x-app-layout>

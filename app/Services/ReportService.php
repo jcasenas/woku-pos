@@ -19,10 +19,6 @@ use Illuminate\Support\Collection;
  *   tables  => [['title', 'columns' => [[label, type], ...], 'rows' => [[...], ...], 'footer' => [...]|null], ...]
  *   notes   => [string, ...]
  * Column/summary types: text, int, money, qty.
- *
- * Each report has a small fetch method (flat queries) and a build method that
- * only groups and totals collections, so nothing here depends on the database
- * flavour (XAMPP MySQL in dev, SQLite in the NativePHP build).
  */
 class ReportService
 {
@@ -41,10 +37,6 @@ class ReportService
         'canned_drink' => 'Drinks',
     ];
 
-    // Matches the final ERD's ingredients.category enum. Canned drinks are
-    // ingredients now too, but there's no dedicated enum value for them yet —
-    // whichever of these categories they're filed under is where they'll show
-    // up here. Worth a follow-up with the PM if that's not 'raw'.
     private const INGREDIENT_CATEGORIES = [
         'raw' => 'Raw',
         'condiments' => 'Condiments',
@@ -70,9 +62,7 @@ class ReportService
         };
     }
 
-    /**
-     * The value stored in reports.report_type for the audit log.
-     */
+    /** The value stored in reports.report_type for the audit log. */
     public function logType(array $filters): string
     {
         return match ($filters['report']) {
@@ -114,21 +104,15 @@ class ReportService
 
     public function sales(Carbon $from, Carbon $to, string $period): array
     {
-        $orders = Order::with('orderItems')
-            ->where('status', 'completed')
-            ->whereBetween('created_at', [$from, $to])
-            ->get();
-
-        $voided = Order::where('status', 'voided')
-            ->whereBetween('created_at', [$from, $to])
-            ->count();
+        $orders = Order::with('items')->completed()->whereBetween('created_at', [$from, $to])->get();
+        $voided = Order::voided()->whereBetween('created_at', [$from, $to])->count();
 
         return $this->buildSales($orders, $from, $to, $period, $voided);
     }
 
     public function buildSales(Collection $orders, Carbon $from, Carbon $to, string $period, int $voided): array
     {
-        $cups = fn (Collection $group): int => (int) $group->sum(fn ($order) => $order->orderItems->sum('quantity'));
+        $cups = fn (Collection $group): int => (int) $group->sum(fn ($order) => $order->items->sum('quantity'));
 
         $gross = (float) $orders->sum('subtotal');
         $discounts = (float) $orders->sum('discount_amount');
@@ -206,17 +190,14 @@ class ReportService
 
     public function bestSellers(Carbon $from, Carbon $to, string $period): array
     {
-        $orders = Order::with('orderItems.menuItem', 'orderItems.toppings')
-            ->where('status', 'completed')
-            ->whereBetween('created_at', [$from, $to])
-            ->get();
+        $orders = Order::with('items.menuItem', 'items.toppings')->completed()->whereBetween('created_at', [$from, $to])->get();
 
         return $this->buildBestSellers($orders, $from, $to, $period);
     }
 
     public function buildBestSellers(Collection $orders, Carbon $from, Carbon $to, string $period): array
     {
-        $lines = $orders->flatMap(fn ($order) => $order->orderItems);
+        $lines = $orders->flatMap(fn ($order) => $order->items);
 
         $items = $lines->groupBy('menu_item_id')
             ->map(fn ($group) => [
@@ -232,12 +213,12 @@ class ReportService
             ->map(fn ($item, $index) => [$index + 1, $item['name'], self::MENU_CATEGORIES[$item['category']] ?? $item['category'], $item['cups'], $item['revenue']])
             ->all();
 
-        // A cup can carry up to two toppings now (one base + one extra), so this
+        // A cup can carry up to two toppings (one base + one extra), so this
         // counts topping *selections*, not cups — a cup with both counts once
         // toward each topping it took.
-        $toppingRows = $lines->flatMap(fn ($line) => $line->toppings->map(fn ($topping) => ['topping_name' => $topping->topping_name, 'quantity' => $line->quantity]))
-            ->groupBy('topping_name')
-            ->map(fn ($group) => [$group->first()['topping_name'], (int) $group->sum('quantity')])
+        $toppingRows = $lines->flatMap(fn ($line) => $line->toppings->map(fn ($topping) => ['name' => $topping->topping_name, 'quantity' => $line->quantity]))
+            ->groupBy('name')
+            ->map(fn ($group) => [$group->first()['name'], (int) $group->sum('quantity')])
             ->sortByDesc(fn ($row) => $row[1])
             ->values()
             ->all();
@@ -288,10 +269,7 @@ class ReportService
     {
         $dates = [$from->toDateString(), $to->toDateString()];
 
-        $stockIns = InventoryTransaction::with('ingredient', 'stockIn')
-            ->stockIns()
-            ->whereBetween('transaction_date', $dates)
-            ->get();
+        $stockIns = InventoryTransaction::with('ingredient', 'stockIn')->stockIns()->whereBetween('transaction_date', $dates)->get();
 
         $stockCounts = InventoryTransaction::with('ingredient', 'user', 'stockCount')
             ->stockCounts()
@@ -302,18 +280,13 @@ class ReportService
         return $this->buildInventoryCost($stockIns, $stockCounts, $from, $to, $period);
     }
 
-    public function buildInventoryCost(
-        Collection $stockIns,
-        Collection $stockCounts,
-        Carbon $from,
-        Carbon $to,
-        string $period,
-    ): array {
+    public function buildInventoryCost(Collection $stockIns, Collection $stockCounts, Carbon $from, Carbon $to, string $period): array
+    {
         $purchases = $stockIns->map(fn ($t) => [
             'key' => $t->ingredient_id,
             'name' => $t->ingredient->ingredient_name,
             'category' => self::INGREDIENT_CATEGORIES[$t->ingredient->category] ?? $t->ingredient->category,
-            'unit' => $t->ingredient->unit,
+            'unit' => $t->unit,
             'qty' => (float) $t->quantity,
             'cost' => (float) $t->stockIn->cost,
         ]);
@@ -339,12 +312,12 @@ class ReportService
             ->values()
             ->all();
 
-        // Every stock count — shift-end and admin corrections alike, they're
-        // both stock_count transactions now. Shown for audit only, same as before.
+        // Every stock count in range — shift-end and admin corrections alike,
+        // they're both stock_count transactions now. Audit only.
         $countRows = $stockCounts
             ->map(fn ($t) => [
                 $t->created_at->format('M j, g:i A'),
-                $t->ingredient->ingredient_name.' ('.$t->ingredient->unit.')',
+                $t->ingredient->ingredient_name.' ('.$t->unit.')',
                 (float) $t->stockCount->system_est_quantity,
                 (float) $t->stockCount->counted_quantity,
                 (float) $t->stockCount->variance,
@@ -399,14 +372,14 @@ class ReportService
         $from = $date->copy()->startOfDay();
         $to = $date->copy()->endOfDay();
 
-        $orders = Order::with('orderItems.menuItem', 'cashier')
-            ->where('status', 'completed')
+        $orders = Order::with('items.menuItem', 'cashier')
+            ->completed()
             ->whereBetween('created_at', [$from, $to])
             ->when($cashierId, fn ($query) => $query->where('cashier_id', $cashierId))
             ->orderBy('created_at')
             ->get();
 
-        $voided = Order::where('status', 'voided')
+        $voided = Order::voided()
             ->whereBetween('created_at', [$from, $to])
             ->when($cashierId, fn ($query) => $query->where('cashier_id', $cashierId))
             ->count();
@@ -418,19 +391,19 @@ class ReportService
 
     public function buildShift(Collection $orders, Carbon $date, string $cashierName, int $voided): array
     {
-        $cups = fn (Collection $group): int => (int) $group->sum(fn ($order) => $order->orderItems->sum('quantity'));
+        $cups = fn (Collection $group): int => (int) $group->sum(fn ($order) => $order->items->sum('quantity'));
 
         $orderRows = $orders->map(fn ($order) => [
             $order->order_number,
             $order->created_at->format('g:i A'),
             $order->cashier->name ?? '—',
-            (int) $order->orderItems->sum('quantity'),
+            (int) $order->items->sum('quantity'),
             self::PAYMENT_METHODS[$order->payment_method] ?? $order->payment_method,
             self::DISCOUNTS[$order->discount_type] ?? '—',
             (float) $order->total,
         ])->values()->all();
 
-        $itemRows = $orders->flatMap(fn ($order) => $order->orderItems)
+        $itemRows = $orders->flatMap(fn ($order) => $order->items)
             ->groupBy('menu_item_id')
             ->map(fn ($group) => [
                 'name' => $group->first()->menuItem->menu_name,

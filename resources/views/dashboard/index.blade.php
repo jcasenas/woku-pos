@@ -9,7 +9,7 @@
         $today = today()->toDateString();
     @endphp
 
-    {{-- KPIs: each card opens the screen behind the number --}}
+    {{-- KPIs --}}
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <a href="{{ route('reports.index', ['report' => 'sales', 'period' => 'week', 'date' => $today]) }}" class="{{ $kpiLink }}">
             <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Today's Revenue</p>
@@ -37,16 +37,16 @@
 
         <a href="{{ route('inventory.index', ['stock' => 'low']) }}" class="{{ $kpiLink }}">
             <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Low Stock Items</p>
-            <p class="text-2xl font-semibold mt-1 {{ $kpis['low']['total'] > 0 ? 'text-woku-red' : '' }}">{{ number_format($kpis['low']['total']) }}</p>
+            <p class="text-2xl font-semibold mt-1 {{ $low['total'] > 0 ? 'text-woku-red' : '' }}">{{ number_format($low['total']) }}</p>
             <p class="text-xs text-woku-muted mt-1">
-                {{ $kpis['low']['ingredients'] }} {{ $kpis['low']['ingredients'] === 1 ? 'ingredient' : 'ingredients' }},
-                {{ $kpis['low']['drinks'] }} {{ $kpis['low']['drinks'] === 1 ? 'drink' : 'drinks' }}
+                {{ $low['ingredients'] }} {{ $low['ingredients'] === 1 ? 'ingredient' : 'ingredients' }},
+                {{ $low['drinks'] }} {{ $low['drinks'] === 1 ? 'drink' : 'drinks' }}
             </p>
         </a>
     </div>
 
-    {{-- Sales & revenue --}}
-    <div class="{{ $card }} p-5">
+    {{-- Sales & revenue chart --}}
+    <div class="{{ $card }} p-5 mb-6">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
                 <h2 class="font-semibold">Sales &amp; Revenue</h2>
@@ -62,7 +62,6 @@
         <div class="text-woku-muted">
             <svg viewBox="0 0 {{ $chart['width'] }} {{ $chart['height'] }}" class="w-full h-auto" role="img"
                  aria-label="Revenue per day as bars and orders per day as a line">
-                {{-- gridlines and both axes --}}
                 @foreach ($chart['ticks'] as $tick)
                     <line x1="{{ $chart['left'] }}" x2="{{ $chart['right'] }}" y1="{{ $tick['y'] }}" y2="{{ $tick['y'] }}"
                           stroke="currentColor" stroke-opacity="0.15"/>
@@ -70,14 +69,12 @@
                     <text x="{{ $chart['right'] + 8 }}" y="{{ $tick['y'] + 4 }}" text-anchor="start" font-size="11" fill="currentColor">{{ $tick['orders'] }}</text>
                 @endforeach
 
-                {{-- revenue bars (hover for the day's numbers) --}}
                 @foreach ($chart['bars'] as $bar)
                     <rect x="{{ $bar['x'] }}" y="{{ $bar['y'] }}" width="{{ $bar['w'] }}" height="{{ $bar['h'] }}" rx="2" fill="#E1382D" fill-opacity="0.85">
                         <title>{{ $bar['tip'] }}</title>
                     </rect>
                 @endforeach
 
-                {{-- orders line --}}
                 <g class="text-woku-ink dark:text-woku-cream">
                     <polyline points="{{ $chart['line'] }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
                     @foreach ($chart['dots'] as $dot)
@@ -103,6 +100,75 @@
             <div class="rounded-xl bg-woku-sand dark:bg-white/5 px-4 py-3">
                 <p class="text-xs text-woku-muted uppercase tracking-wide">Average Per Day</p>
                 <p class="text-lg font-semibold mt-0.5">₱{{ number_format($chart['totals']['average'], 2) }}</p>
+            </div>
+        </div>
+    </div>
+
+    {{-- Below the chart: three columns --}}
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+        {{-- Low stock --}}
+        <div class="{{ $card }} p-5">
+            <div class="flex items-center justify-between mb-3">
+                <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Low Stock</p>
+                <a href="{{ route('inventory.index', ['stock' => 'low']) }}" class="text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">View all</a>
+            </div>
+            <div class="space-y-2 text-sm">
+                @forelse ($low['items'] as $ingredient)
+                    <div class="flex justify-between gap-3">
+                        <span class="font-medium">{{ $ingredient->ingredient_name }}</span>
+                        <span class="{{ $ingredient->current_stock <= 0 ? 'text-woku-red' : 'text-amber-600' }}">
+                            {{ rtrim(rtrim(number_format($ingredient->current_stock, 2), '0'), '.') }} {{ $ingredient->unit }}
+                        </span>
+                    </div>
+                @empty
+                    <p class="text-woku-muted">Everything is stocked.</p>
+                @endforelse
+            </div>
+        </div>
+
+        {{-- Recent orders --}}
+        <div class="{{ $card }} p-5">
+            <div class="flex items-center justify-between mb-3">
+                <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Recent Orders</p>
+                <a href="{{ route('audit.index', ['tab' => 'orders']) }}" class="text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">View all</a>
+            </div>
+            <div class="space-y-2 text-sm">
+                @forelse ($recentOrders as $order)
+                    <a href="{{ route('receipts.show', $order) }}" class="flex justify-between gap-3 hover:text-woku-red">
+                        <span>
+                            <span class="font-medium">#{{ $order->order_number }}</span>
+                            <span class="text-woku-muted"> · {{ $order->cashier?->name ?? '—' }}</span>
+                        </span>
+                        <span class="text-right whitespace-nowrap">
+                            ₱{{ number_format($order->total, 2) }}
+                            <span class="text-xs text-woku-muted block">{{ $order->items_sum_quantity }} cups</span>
+                        </span>
+                    </a>
+                @empty
+                    <p class="text-woku-muted">No orders yet.</p>
+                @endforelse
+            </div>
+        </div>
+
+        {{-- Top sellers --}}
+        <div class="{{ $card }} p-5">
+            <div class="flex items-center justify-between mb-3">
+                <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Top Sellers Today</p>
+                <a href="{{ route('reports.index', ['report' => 'best_sellers']) }}" class="text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Report</a>
+            </div>
+            <div class="space-y-2 text-sm">
+                @forelse ($topSellers as $seller)
+                    <div class="flex justify-between gap-3">
+                        <span class="font-medium">{{ $seller['menu_name'] }}</span>
+                        <span class="text-right whitespace-nowrap">
+                            {{ $seller['cups'] }} {{ $seller['cups'] === 1 ? 'cup' : 'cups' }}
+                            <span class="text-xs text-woku-muted block">₱{{ number_format($seller['revenue'], 2) }}</span>
+                        </span>
+                    </div>
+                @empty
+                    <p class="text-woku-muted">No sales today.</p>
+                @endforelse
             </div>
         </div>
     </div>

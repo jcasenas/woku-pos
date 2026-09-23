@@ -4,52 +4,44 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
 {
     /**
-     * All test accounts use the password: password
-     *
-     * | Role        | Username     | Password | Position           |
-     * |-------------|--------------|----------|---------------------|
-     * | super_admin | superadmin   | password | -                   |
-     * | admin       | ceo          | password | CEO                 |
-     * | admin       | marketing    | password | Marketing Manager   |
-     * | admin       | operations   | password | Operations Manager  |
-     * | cashier     | cashier1     | password | -                   |
-     * | cashier     | cashier2     | password | -                   |
+     * Password hashing is handled by the 'hashed' cast on the User model —
+     * do NOT wrap these in Hash::make().
      */
     public function run(): void
     {
-        // Hidden developer account
+        // Hidden developer account — never surfaced in admin UI
         User::firstOrCreate(
             ['username' => 'superadmin'],
             [
-                'name' => 'Super Admin',
-                'password' => Hash::make('password'),
-                'role' => 'super_admin',
-                'position' => null,
+                'name'      => 'Super Admin',
+                'password'  => 'password',
+                'role'      => 'super_admin',
+                'position'  => null,
                 'is_active' => true,
             ]
         );
 
         // The 3 co-owners
         $admins = [
-            ['username' => 'ceo', 'name' => 'Christine Reyes', 'position' => 'CEO'],
-            ['username' => 'marketing', 'name' => 'Marco Santos', 'position' => 'Marketing Manager'],
-            ['username' => 'operations', 'name' => 'Angela Cruz', 'position' => 'Operations Manager'],
+            ['username' => 'ceo',        'name' => 'Rafael Lopez',  'position' => 'CEO',                'is_lead_admin' => true],
+            ['username' => 'marketing',  'name' => 'Jibriel Palalisan', 'position' => 'Marketing Manager',  'is_lead_admin' => false],
+            ['username' => 'operations', 'name' => 'John Kyle Chiongson',   'position' => 'Operations Manager', 'is_lead_admin' => false],
         ];
 
         foreach ($admins as $admin) {
             User::firstOrCreate(
                 ['username' => $admin['username']],
                 [
-                    'name' => $admin['name'],
-                    'password' => Hash::make('password'),
-                    'role' => 'admin',
-                    'position' => $admin['position'],
-                    'is_active' => true,
+                    'name'          => $admin['name'],
+                    'password'      => 'password',
+                    'role'          => 'admin',
+                    'position'      => $admin['position'],
+                    'is_lead_admin' => $admin['is_lead_admin'],
+                    'is_active'     => true,
                 ]
             );
         }
@@ -64,10 +56,10 @@ class UserSeeder extends Seeder
             User::firstOrCreate(
                 ['username' => $cashier['username']],
                 [
-                    'name' => $cashier['name'],
-                    'password' => Hash::make('password'),
-                    'role' => 'cashier',
-                    'position' => null,
+                    'name'      => $cashier['name'],
+                    'password'  => 'password', // change before deploy
+                    'role'      => 'cashier',
+                    'position'  => null,
                     'is_active' => true,
                 ]
             );

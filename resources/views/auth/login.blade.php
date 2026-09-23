@@ -8,23 +8,21 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="font-sans antialiased bg-woku-black min-h-screen flex items-center justify-center px-4">
+<body class="font-sans antialiased min-h-screen flex flex-col lg:flex-row">
 
-    <div class="w-full max-w-sm">
-        <div class="flex flex-col items-center mb-8">
-            <div class="w-14 h-14 rounded-full bg-woku-red flex items-center justify-center mb-3">
-                <svg viewBox="0 0 24 24" class="w-7 h-7 text-woku-cream" fill="currentColor">
-                    <path d="M12 2c1.2 2 3 3.6 3 6a3 3 0 1 1-6 0c0-.9.3-1.6.7-2.3C8.9 6.7 8 8.2 8 10a4 4 0 0 0 8 0c0-3.6-2.4-5.9-4-8z"/>
-                    <path d="M6 14a6 6 0 0 0 12 0H6z"/>
-                </svg>
-            </div>
-            <p class="text-woku-cream font-semibold tracking-tight text-lg">WOKU <span class="text-woku-red">ASIAN FOOD</span></p>
-            <p class="text-woku-cream/50 text-sm mt-0.5">Point of Sale</p>
+    {{-- Brand panel (left on desktop, top on mobile) --}}
+    <div class="flex-1 bg-woku-black flex items-center justify-center px-6 py-10 lg:py-0">
+        <div class="flex flex-col items-center text-center">
+            <img src="{{ asset('images/Woku_Logo.png') }}"
+                 alt="Woku Asian Food"
+                 class="w-32 h-32 lg:w-44 lg:h-44 object-contain">
         </div>
+    </div>
 
-        <div class="bg-woku-cream rounded-2xl p-7">
-            <h1 class="text-woku-ink font-semibold text-xl mb-1">Sign in</h1>
-            <p class="text-woku-muted text-sm mb-6">Use the account given to you by an owner.</p>
+    {{-- Login panel (right on desktop, bottom on mobile) --}}
+    <div class="flex-1 bg-woku-cream dark:bg-woku-black flex items-center justify-center px-6 py-10 lg:py-0">
+        <div class="w-full max-w-sm">
+            <h1 class="text-woku-ink dark:text-woku-cream font-semibold text-2xl mb-1">Log in</h1>
 
             @if (session('status'))
                 <div class="mb-4 text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">
@@ -32,7 +30,6 @@
                 </div>
             @endif
 
-            {{-- Wrong password, too many attempts and deactivated accounts all show up here --}}
             @if ($errors->any())
                 <div class="mb-4 text-sm text-woku-red bg-red-50 rounded-lg px-3 py-2">
                     {{ $errors->first() }}
@@ -43,20 +40,24 @@
                 @csrf
 
                 <div>
-                    <label for="username" class="block text-sm font-medium text-woku-ink mb-1">Username</label>
+                    <label for="username" class="block text-sm font-medium text-woku-ink dark:text-woku-cream mb-1.5">Username</label>
                     <input id="username" type="text" name="username" value="{{ old('username') }}" required autofocus
                            autocomplete="username" autocapitalize="none" spellcheck="false"
-                           class="w-full rounded-lg border-black/10 focus:border-woku-red focus:ring-woku-red text-sm">
+                           class="w-full rounded-lg border border-black/15 dark:border-white/20 bg-white dark:bg-woku-black
+                                  text-woku-ink dark:text-woku-cream placeholder:text-woku-muted
+                                  focus:border-woku-red focus:ring-woku-red text-sm px-3 py-2.5">
                 </div>
 
                 <div>
-                    <label for="password" class="block text-sm font-medium text-woku-ink mb-1">Password</label>
+                    <label for="password" class="block text-sm font-medium text-woku-ink dark:text-woku-cream mb-1.5">Password</label>
                     <input id="password" type="password" name="password" required autocomplete="current-password"
-                           class="w-full rounded-lg border-black/10 focus:border-woku-red focus:ring-woku-red text-sm">
+                           class="w-full rounded-lg border border-black/15 dark:border-white/20 bg-white dark:bg-woku-black
+                                  text-woku-ink dark:text-woku-cream placeholder:text-woku-muted
+                                  focus:border-woku-red focus:ring-woku-red text-sm px-3 py-2.5">
                 </div>
 
                 <button type="submit"
-                        class="w-full bg-woku-red hover:bg-woku-red-dark text-woku-cream font-medium text-sm rounded-lg py-2.5 transition">
+                        class="w-full bg-woku-red hover:bg-woku-red-dark text-woku-cream font-medium text-sm rounded-lg py-2.5 transition mt-2">
                     Log In
                 </button>
             </form>

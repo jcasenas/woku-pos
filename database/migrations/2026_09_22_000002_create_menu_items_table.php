@@ -23,7 +23,6 @@ return new class extends Migration
             $table->string('menu_name', 100);
             $table->enum('category', ['woku_fan', 'fruit_soda', 'canned_drink']);
             $table->decimal('base_price', 8, 2);
-            $table->decimal('price_with_toppings', 8, 2)->nullable();
             $table->boolean('has_toppings')->default(false);
             $table->boolean('is_active')->default(true);
             $table->timestamps();

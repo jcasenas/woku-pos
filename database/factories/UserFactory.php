@@ -2,44 +2,70 @@
 
 namespace Database\Factories;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 /**
- * @extends Factory<User>
+ * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\User>
  */
 class UserFactory extends Factory
 {
     /**
      * The current password being used by the factory.
+     * Hashing is handled by the 'hashed' cast on the User model.
      */
-    protected static ?string $password;
+    protected static ?string $password = null;
 
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
-            'remember_token' => Str::random(10),
+            'name'      => fake()->name(),
+            'username'  => fake()->unique()->userName(),
+            'password'  => static::$password ??= 'password',
+            'role'      => 'cashier',
+            'position'  => null,
+            'is_lead_admin'  => false,
+            'is_active' => true,
         ];
     }
 
     /**
-     * Indicate that the model's email address should be unverified.
+     * Admin state — useful for tests that need an admin user.
      */
-    public function unverified(): static
+    public function admin(): static
     {
         return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
+            'role'     => 'admin',
+            'position' => 'Manager',
+        ]);
+    }
+
+    public function leadAdmin(): static
+    {
+        return $this->state(fn () => [
+            'role'          => 'admin',
+            'position'      => 'CEO',
+            'is_lead_admin' => true,
+        ]);
+    }
+
+    /**
+     * Cashier state (default, but explicit for readability in tests).
+     */
+    public function cashier(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role'     => 'cashier',
+            'position' => null,
+        ]);
+    }
+
+    /**
+     * Inactive user — useful for testing login rejection.
+     */
+    public function inactive(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_active' => false,
         ]);
     }
 }

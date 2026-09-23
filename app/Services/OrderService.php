@@ -8,36 +8,40 @@ use App\Models\Ingredient;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Topping;
-use Illuminate\Support\Collection;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * The full sale flow: price it, validate the topping combo rule, decrement
+ * stock, and write the order.
+ *
+ * Ingredient decrement note: disposables (cup, lid, spoon, bag) are NOT
+ * handled specially here — they're seeded as ordinary rows in
+ * menu_item_ingredients (see MenuItemIngredientSeeder), so decrementing a
+ * menu item's linked ingredients covers them automatically. Only cooking
+ * oil, soy sauce, calamansi, and sweet chili are deliberately left
+ * unlinked (customer-preference condiments, out of decrement scope).
+ */
 class OrderService
 {
     /**
-     * Disposables consumed automatically for every made-to-order cup sold —
-     * these are fixed per sale, not customer discretion. Tissue, Soy Sauce,
-     * Calamansi, Sweet Chili, etc. are deliberately NOT here: those are
-     * customer-choice condiments, tracked in `ingredients` for restocking
-     * purposes only, and never auto-decremented against an order. Canned
-     * drinks don't get these either — see StockAvailability::buildMenuRecipes().
-     */
-    public const DISPOSABLES_PER_CUP = ['Spork', 'Packaging'];
-
-    /**
      * @param  array{
      *     discount_type: string,
+     *     dc_name?: ?string,
+     *     dc_id_number?: ?string,
      *     payment_method: string,
      *     amount_tendered?: float|null,
+     *     gcash_trans_no?: ?string,
      *     items: array<int, array{menu_item_id:int, topping_ids?:array<int,int>, quantity:int}>
      * }  $data
      */
-    public function createOrder(array $data, int $cashierId): Order
+    public function createOrder(array $data, User $cashier): Order
     {
-        return DB::transaction(function () use ($data, $cashierId) {
+        return DB::transaction(function () use ($data, $cashier) {
             $menuItemIds = collect($data['items'])->pluck('menu_item_id')->unique();
 
-            $menuItems = MenuItem::with('menuItemIngredients')
+            $menuItems = MenuItem::with('ingredients')
                 ->whereIn('menu_item_id', $menuItemIds)
                 ->where('is_active', true)
                 ->get()
@@ -45,7 +49,7 @@ class OrderService
 
             $toppingIds = collect($data['items'])->pluck('topping_ids')->flatten()->filter()->unique();
 
-            $toppings = Topping::with('toppingIngredients')
+            $toppings = Topping::with('ingredients')
                 ->whereIn('topping_id', $toppingIds)
                 ->where('is_active', true)
                 ->get()
@@ -54,7 +58,6 @@ class OrderService
             $lineItems = [];
             $subtotal = 0.0;
             $ingredientUsage = []; // ingredient_id => quantity to decrement
-            $madeToOrderCups = 0; // cups that get a Spork and Packaging
 
             foreach ($data['items'] as $line) {
                 $menuItem = $menuItems->get($line['menu_item_id']);
@@ -64,7 +67,6 @@ class OrderService
 
                 $quantity = (int) $line['quantity'];
 
-                // At most one 'base' topping (Siomai or Lumpia) and one 'extra' (Egg) per cup.
                 $selected = collect($line['topping_ids'] ?? [])->filter()->map(fn ($id) => $toppings->get($id));
 
                 if ($selected->contains(null)) {
@@ -75,22 +77,17 @@ class OrderService
                     throw ValidationException::withMessages(['items' => "{$menuItem->menu_name} does not take toppings."]);
                 }
 
+                // At most one 'base' topping (Siomai/Lumpia) and one 'extra' (Egg) per
+                // cup — grouped by topping_type, never hardcoded by name.
                 if ($selected->where('topping_type', 'base')->count() > 1) {
-                    throw ValidationException::withMessages(['items' => 'Only one base topping (Siomai or Lumpia) per cup.']);
+                    throw ValidationException::withMessages(['items' => 'Only one base topping per cup.']);
                 }
                 if ($selected->where('topping_type', 'extra')->count() > 1) {
                     throw ValidationException::withMessages(['items' => 'Only one extra topping per cup.']);
                 }
 
-                $base = $selected->first(fn ($t) => $t->isBase());
-                $extra = $selected->first(fn ($t) => $t->isExtra());
-
-                // A base topping bumps the price to the flat "w/ toppings" tier (its own
-                // `price` column is baked into that tier, per the seed data — 0.00). An
-                // extra topping (Egg) is added on top at its own price.
-                $unitPrice = (float) ($base ? ($menuItem->price_with_toppings ?? $menuItem->base_price) : $menuItem->base_price);
-                $unitPrice += $extra ? (float) $extra->price : 0.0;
-
+                // line_total = (base_price + sum of chosen topping prices) × quantity
+                $unitPrice = (float) $menuItem->base_price + (float) $selected->sum('price');
                 $lineTotal = round($unitPrice * $quantity, 2);
                 $subtotal += $lineTotal;
 
@@ -99,35 +96,31 @@ class OrderService
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
                     'line_total' => $lineTotal,
-                    'toppings' => array_values(array_filter([
-                        $base ? ['topping_id' => $base->topping_id, 'price' => 0] : null,
-                        $extra ? ['topping_id' => $extra->topping_id, 'price' => (float) $extra->price] : null,
-                    ])),
+                    'toppings' => $selected->map(fn ($t) => ['topping_id' => $t->topping_id, 'price' => (float) $t->price])->values()->all(),
                 ];
 
-                $madeToOrderCups += $quantity;
-
-                foreach ($menuItem->menuItemIngredients as $recipeLine) {
-                    $ingredientUsage[$recipeLine->ingredient_id] =
-                        ($ingredientUsage[$recipeLine->ingredient_id] ?? 0)
-                        + $recipeLine->estimate_portion * $quantity;
+                foreach ($menuItem->ingredients as $ingredient) {
+                    $portion = (float) $ingredient->pivot->estimate_portion;
+                    $ingredientUsage[$ingredient->ingredient_id] = ($ingredientUsage[$ingredient->ingredient_id] ?? 0) + $portion * $quantity;
                 }
 
                 foreach ($selected as $topping) {
-                    foreach ($topping->toppingIngredients as $recipeLine) {
-                        $ingredientUsage[$recipeLine->ingredient_id] =
-                            ($ingredientUsage[$recipeLine->ingredient_id] ?? 0)
-                            + $recipeLine->estimate_portion * $quantity;
+                    foreach ($topping->ingredients as $ingredient) {
+                        $portion = (float) $ingredient->pivot->estimate_portion;
+                        $ingredientUsage[$ingredient->ingredient_id] = ($ingredientUsage[$ingredient->ingredient_id] ?? 0) + $portion * $quantity;
                     }
                 }
             }
 
-            $this->addDisposables($ingredientUsage, $menuItems, $data['items']);
-
             [$discountAmount, $total] = $this->applyDiscount($subtotal, $data['discount_type']);
 
+            if ($data['discount_type'] !== 'none' && (blank($data['dc_name'] ?? null) || blank($data['dc_id_number'] ?? null))) {
+                throw ValidationException::withMessages(['dc_name' => 'Enter the cardholder\'s name and ID number for this discount.']);
+            }
+
             $amountTendered = null;
-            $changeAmount = null;
+            $changeDue = null;
+            $gcashTransNo = null;
 
             if ($data['payment_method'] === 'cash') {
                 $amountTendered = (float) ($data['amount_tendered'] ?? 0);
@@ -136,7 +129,12 @@ class OrderService
                         'amount_tendered' => 'Amount tendered (₱'.number_format($amountTendered, 2).') is less than the total due (₱'.number_format($total, 2).').',
                     ]);
                 }
-                $changeAmount = round($amountTendered - $total, 2);
+                $changeDue = round($amountTendered - $total, 2);
+            } else {
+                if (blank($data['gcash_trans_no'] ?? null)) {
+                    throw ValidationException::withMessages(['gcash_trans_no' => 'Enter the GCash reference number.']);
+                }
+                $gcashTransNo = $data['gcash_trans_no'];
             }
 
             // Throws InsufficientStockException before anything is written
@@ -145,19 +143,22 @@ class OrderService
 
             $order = Order::create([
                 'order_number' => Order::nextOrderNumber(),
-                'cashier_id' => $cashierId,
+                'cashier_id' => $cashier->user_id,
                 'discount_type' => $data['discount_type'],
+                'dc_name' => $data['discount_type'] !== 'none' ? $data['dc_name'] : null,
+                'dc_id_number' => $data['discount_type'] !== 'none' ? $data['dc_id_number'] : null,
                 'subtotal' => round($subtotal, 2),
                 'discount_amount' => $discountAmount,
                 'total' => $total,
                 'payment_method' => $data['payment_method'],
+                'gcash_trans_no' => $gcashTransNo,
                 'amount_tendered' => $amountTendered,
-                'change_amount' => $changeAmount,
-                'status' => 'completed',
+                'change_due' => $changeDue,
+                'order_status' => 'completed',
             ]);
 
             foreach ($lineItems as $item) {
-                $orderItem = $order->orderItems()->create([
+                $orderItem = $order->items()->create([
                     'menu_item_id' => $item['menu_item_id'],
                     'quantity' => $item['quantity'],
                     'unit_price' => $item['unit_price'],
@@ -169,9 +170,14 @@ class OrderService
                 }
             }
 
-            AuditLog::record($cashierId, 'order.created', "Order #{$order->order_number}, ₱".number_format($total, 2).' ('.$data['payment_method'].')');
+            // super_admin never reaches the POS (route-locked to cashier only),
+            // but guarded here too per the "never audit-log a super_admin
+            // action" rule, for consistency with the rest of the app.
+            if (! $cashier->isSuperAdmin()) {
+                AuditLog::record($cashier->user_id, 'order.created', "Order #{$order->order_number}, ₱".number_format($total, 2).' ('.$data['payment_method'].')');
+            }
 
-            return $order->load('orderItems.menuItem', 'orderItems.toppings');
+            return $order->load('items.menuItem', 'items.toppings');
         });
     }
 
@@ -193,36 +199,6 @@ class OrderService
         $totalSavings = round($subtotal - $total, 2);
 
         return [$totalSavings, $total];
-    }
-
-    /**
-     * Adds Spork + Packaging for every made-to-order cup. Canned drinks don't
-     * get one — same rule as StockAvailability::buildMenuRecipes().
-     *
-     * @param  Collection<int, MenuItem>  $menuItems
-     * @param  array<int, array{menu_item_id:int, quantity:int}>  $items
-     */
-    private function addDisposables(array &$usage, Collection $menuItems, array $items): void
-    {
-        $cups = 0;
-        foreach ($items as $line) {
-            $menuItem = $menuItems->get($line['menu_item_id']);
-            if ($menuItem && $menuItem->category !== 'canned_drink') {
-                $cups += (int) $line['quantity'];
-            }
-        }
-
-        if ($cups < 1) {
-            return;
-        }
-
-        $disposables = Ingredient::whereIn('ingredient_name', self::DISPOSABLES_PER_CUP)->get()->keyBy('ingredient_name');
-
-        foreach (self::DISPOSABLES_PER_CUP as $name) {
-            if ($ingredient = $disposables->get($name)) {
-                $usage[$ingredient->ingredient_id] = ($usage[$ingredient->ingredient_id] ?? 0) + $cups;
-            }
-        }
     }
 
     /**

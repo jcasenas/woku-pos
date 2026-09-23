@@ -12,10 +12,9 @@ return new class extends Migration
      * `stock_adjustments` tables. `transaction_type` says which subtype table
      * (stock_ins or stock_counts) has the rest of that row's detail.
      *
-     * `quantity` here is always in the ingredient's own unit (no per-row unit
-     * override, unlike the old `replenishments.quantity_added` + convert-on
-     * entry flow — conversion still happens before the row is written, it's
-     * just not stored alongside it anymore).
+     * `quantity` is stored in the ingredient's own unit, and `unit` records
+     * which unit that was (matches the ERD; useful for auditing if an
+     * ingredient's canonical unit ever changes).
      *
      * No updated_at: append-only log, same pattern as audit_logs.
      */
@@ -28,6 +27,10 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users', 'user_id')->restrictOnDelete();
             $table->date('transaction_date');
             $table->decimal('quantity', 10, 2);
+            // Column position in CREATE TABLE is declaration order, so `unit`
+            // naturally sits right after `quantity` — no ->after() needed
+            // (and MariaDB/MySQL reject ->after() inside CREATE TABLE).
+            $table->enum('unit', ['g', 'kg', 'ml', 'l', 'pc', 'tbsp', 'tsp', 'pack']);
             $table->enum('transaction_type', ['stock_in', 'stock_count']);
             $table->timestamp('created_at')->useCurrent();
         });

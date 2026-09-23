@@ -7,7 +7,7 @@
         <button type="button" onclick="window.print()"
                 class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">Print Receipts</button>
         <a href="{{ route('receipts.index', array_filter(['date' => $date, 'q' => $search])) }}"
-           class="px-4 py-2 rounded-lg text-sm font-medium border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red">Back to Receipts</a>
+           class="px-4 py-2 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Back to Receipts</a>
         <span class="text-sm text-woku-muted">
             {{ $receipts->count() }} {{ $receipts->count() === 1 ? 'receipt' : 'receipts' }} ready, one per page.
             @if ($receipts->count() >= $limit)

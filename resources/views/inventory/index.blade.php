@@ -4,49 +4,43 @@
     @php
         $fmt = fn ($n) => rtrim(rtrim(number_format((float) $n, 2), '0'), '.');
 
-        $input = 'w-full rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-woku-black/60 '
+        $input = 'w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
                . 'text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm '
                . 'focus:border-woku-red focus:ring-woku-red';
-        // Selects get a solid background + dark color scheme so the native dropdown list
-        // renders black in dark mode (a translucent background shows up gray).
-        $select = 'w-full rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-woku-black '
+        $select = 'w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-black '
                 . 'text-woku-ink dark:text-woku-cream text-sm focus:border-woku-red focus:ring-woku-red '
                 . 'dark:[color-scheme:dark]';
         $option = 'dark:bg-woku-black dark:text-woku-cream';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
         $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
-        // The modal must be opaque, unlike the translucent cards behind it
         $modal = 'bg-white dark:bg-woku-black rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
                . 'w-full max-w-lg p-5 max-h-[90vh] overflow-y-auto';
         $pillOn = 'bg-woku-red text-woku-cream';
         $pillOff = 'bg-white dark:bg-woku-black/40 text-woku-muted border border-black/5 dark:border-white/5';
 
-        $tabs = ['' => 'All', 'condiment' => 'Condiments', 'raw' => 'Raw', 'disposable' => 'Disposables'];
+        // Matches the ingredients.category enum, plural
+        $tabs = ['' => 'All', 'condiments' => 'Condiments', 'raw' => 'Raw', 'disposables' => 'Disposables'];
 
-        // Precomputed here because Blade's JSON directive can't take an inline array literal
-        $ingredientsForJs = $ingredients->mapWithKeys(fn ($i) => [$i->id => [
-            'id' => $i->id,
-            'name' => $i->name,
+        // Precomputed for Alpine — keyed by ingredient_id
+        $ingredientsForJs = $ingredients->mapWithKeys(fn ($i) => [$i->ingredient_id => [
+            'id' => $i->ingredient_id,
+            'name' => $i->ingredient_name,
             'category' => $i->category,
             'unit' => $i->unit,
-            'quantity_on_hand' => (float) $i->quantity_on_hand,
-            'min_stock_threshold' => (float) $i->min_stock_threshold,
-            'cost_per_unit' => (float) $i->cost_per_unit,
-            'expiration_date' => $i->expiration_date?->format('Y-m-d') ?? '',
+            'current_stock' => (float) $i->current_stock,
+            'stock_threshold' => (float) $i->stock_threshold,
         ]]);
 
         // After a failed save, reopen the modal with what the admin typed
-        $reopenModal = old('name') !== null;
+        $reopenModal = old('ingredient_name') !== null;
         $formState = [
             'id' => old('editing_id') ?: null,
-            'name' => old('name', ''),
-            'category' => old('category', 'condiment'),
+            'name' => old('ingredient_name', ''),
+            'category' => old('category', 'raw'),
             'unit' => old('unit', 'pc'),
-            'quantity_on_hand' => old('quantity_on_hand', 0),
+            'current_stock' => old('current_stock', 0),
             'original_quantity' => old('original_quantity', 0),
-            'min_stock_threshold' => old('min_stock_threshold', 0),
-            'cost_per_unit' => old('cost_per_unit', 0),
-            'expiration_date' => old('expiration_date', ''),
+            'stock_threshold' => old('stock_threshold', 0),
             'adjustment_reason' => old('adjustment_reason', ''),
         ];
 
@@ -64,14 +58,12 @@
 
     <div x-data="inventoryApp()">
 
-        {{-- Toolbar: filters on the left, actions on the right --}}
         <style>
             .inv-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.5rem; }
             .inv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
             .inv-actions { display: flex; align-items: center; gap: 0.75rem; }
             .inv-divider { width: 1px; height: 1.5rem; margin: 0 0.75rem; background: currentColor; opacity: 0.15; }
             .inv-label { margin-right: 0.25rem; }
-            /* Toggle chips: a checkbox + label, so they read as "switch this filter on/off" and not as stray text */
             .inv-chip { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.875rem; border-radius: 9999px;
                         font-size: 0.875rem; font-weight: 500; white-space: nowrap; transition: background-color .15s, color .15s; }
             .inv-check { width: 1rem; height: 1rem; border-radius: 0.25rem; border: 1.5px solid currentColor; opacity: 0.55;
@@ -95,23 +87,22 @@
 
                 <a href="{{ route('inventory.index', array_filter(['category' => $category, 'archived' => $showArchived ? 1 : null, 'stock' => $lowOnly ? null : 'low'])) }}"
                    aria-pressed="{{ $lowOnly ? 'true' : 'false' }}"
-                   class="inv-chip border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red {{ $lowOnly ? 'is-on' : '' }}">
+                   class="inv-chip border border-black/25 dark:border-white/30 text-woku-muted dark:text-woku-cream/70 hover:text-woku-red {{ $lowOnly ? 'is-on' : '' }}">
                     <span class="inv-check">@if ($lowOnly)<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>@endif</span>
                     Low Stock Only
                 </a>
 
                 <a href="{{ route('inventory.index', array_filter(['category' => $category, 'archived' => $showArchived ? null : 1, 'stock' => $lowOnly ? 'low' : null])) }}"
                    aria-pressed="{{ $showArchived ? 'true' : 'false' }}"
-                   class="inv-chip border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red {{ $showArchived ? 'is-on' : '' }}">
+                   class="inv-chip border border-black/25 dark:border-white/30 text-woku-muted dark:text-woku-cream/70 hover:text-woku-red {{ $showArchived ? 'is-on' : '' }}">
                     <span class="inv-check">@if ($showArchived)<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>@endif</span>
                     Archived
                 </a>
             </div>
 
-            {{-- Record Restock is the main action here; Add Ingredient is the secondary one --}}
             <div class="inv-actions">
                 <button type="button" @click="openAdd()"
-                        class="px-4 py-2 rounded-lg text-sm font-medium border border-black/10 dark:border-white/10 text-woku-muted hover:text-woku-red">
+                        class="px-4 py-2 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">
                     + Add Ingredient
                 </button>
                 <a href="{{ route('inventory.restock') }}"
@@ -130,65 +121,48 @@
                         <th class="px-4 py-3 font-medium">Category</th>
                         <th class="px-4 py-3 font-medium text-right">On hand</th>
                         <th class="px-4 py-3 font-medium text-right">Min</th>
-                        <th class="px-4 py-3 font-medium">Expiry</th>
-                        <th class="px-4 py-3 font-medium text-right">Cost / unit</th>
                         <th class="px-4 py-3"></th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($ingredients as $i)
                         @php
-                            $out = (float) $i->quantity_on_hand <= 0;
+                            $out = (float) $i->current_stock <= 0;
                             $low = ! $out && $i->isLowStock();
-                            $expired = (bool) $i->expiration_date?->lt(today());
-                            $expiringSoon = ! $expired && (bool) $i->expiration_date?->lte(today()->addDays(3));
                         @endphp
                         <tr class="border-b border-black/5 dark:border-white/5 last:border-0">
                             <td class="px-4 py-3">
-                                <span class="font-medium">{{ $i->name }}</span>
+                                <span class="font-medium">{{ $i->ingredient_name }}</span>
                                 @if ($out)
                                     <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-red-50 text-woku-red">Out of stock</span>
                                 @elseif ($low)
                                     <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">Low</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-3 text-woku-muted">{{ $tabs[$i->category] }}</td>
-                            <td class="px-4 py-3 text-right">{{ $fmt($i->quantity_on_hand) }} {{ $i->unit }}</td>
-                            <td class="px-4 py-3 text-right text-woku-muted">{{ $fmt($i->min_stock_threshold) }}</td>
-                            <td class="px-4 py-3 text-woku-muted">
-                                @if ($i->expiration_date)
-                                    {{ $i->expiration_date->format('M j, Y') }}
-                                    @if ($expired)
-                                        <span class="ml-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-red-50 text-woku-red">Expired</span>
-                                    @elseif ($expiringSoon)
-                                        <span class="ml-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">Soon</span>
-                                    @endif
-                                @else
-                                    &mdash;
-                                @endif
-                            </td>
-                            <td class="px-4 py-3 text-right text-woku-muted">₱{{ number_format($i->cost_per_unit, 2) }}</td>
+                            <td class="px-4 py-3 text-woku-muted">{{ $tabs[$i->category] ?? $i->category }}</td>
+                            <td class="px-4 py-3 text-right">{{ $fmt($i->current_stock) }} {{ $i->unit }}</td>
+                            <td class="px-4 py-3 text-right text-woku-muted">{{ $fmt($i->stock_threshold) }}</td>
                             <td class="px-4 py-3 text-right whitespace-nowrap">
                                 @if ($showArchived)
                                     <form method="POST" action="{{ route('inventory.unarchive', $i) }}" class="inline">
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="text-xs text-woku-muted hover:text-woku-red">Restore</button>
+                                        <button type="submit" class="text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Restore</button>
                                     </form>
                                 @else
-                                    <button type="button" @click="openEdit({{ $i->id }})" class="text-xs text-woku-muted hover:text-woku-red mr-3">Edit</button>
+                                    <button type="button" @click="openEdit({{ $i->ingredient_id }})" class="text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red mr-3">Edit</button>
                                     <form method="POST" action="{{ route('inventory.archive', $i) }}" class="inline"
                                           onsubmit="return confirm('Archive this ingredient?')">
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="text-xs text-woku-muted hover:text-woku-red">Archive</button>
+                                        <button type="submit" class="text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Archive</button>
                                     </form>
                                 @endif
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-8 text-center text-woku-muted">No ingredients in this view.</td>
+                            <td colspan="5" class="px-4 py-8 text-center text-woku-muted">No ingredients in this view.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -196,18 +170,18 @@
         </div>
 
         {{-- Canned drinks running low (low-stock view only) --}}
-        @if ($lowOnly && $lowProducts->isNotEmpty())
+        @if ($lowOnly && $lowCans->isNotEmpty())
             <div class="{{ $card }} p-5 mt-5">
                 <div class="flex items-center justify-between mb-3">
                     <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Drinks Running Low</p>
-                    <a href="{{ route('products.index', ['category' => 'canned_drink']) }}" class="text-xs text-woku-muted hover:text-woku-red">Open Products</a>
+                    <a href="{{ route('products.index', ['category' => 'canned_drink']) }}" class="text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Open Products</a>
                 </div>
                 <div class="space-y-2 text-sm">
-                    @foreach ($lowProducts as $drink)
+                    @foreach ($lowCans as $drink)
                         <div class="flex justify-between gap-3">
-                            <span class="font-medium">{{ $drink->name }}</span>
-                            <span class="{{ $drink->quantity_on_hand === 0 ? 'text-woku-red' : 'text-amber-600' }}">
-                                {{ number_format($drink->quantity_on_hand) }} {{ $drink->quantity_on_hand === 1 ? 'can' : 'cans' }}
+                            <span class="font-medium">{{ $drink->ingredient_name }}</span>
+                            <span class="{{ (float) $drink->current_stock <= 0 ? 'text-woku-red' : 'text-amber-600' }}">
+                                {{ $fmt($drink->current_stock) }} {{ (float) $drink->current_stock === 1.0 ? 'can' : 'cans' }}
                             </span>
                         </div>
                     @endforeach
@@ -220,13 +194,15 @@
             <div class="{{ $card }} p-5">
                 <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent restocks</p>
                 <div class="space-y-2 text-sm">
-                    @forelse ($replenishments as $r)
+                    @forelse ($recentRestocks as $t)
                         <div class="flex justify-between gap-3">
                             <span>
-                                {{ $r->ingredient->name }}
-                                <span class="text-woku-muted">+{{ $fmt($r->quantity_added) }} {{ $r->ingredient->unit }}</span>
+                                {{ $t->ingredient?->ingredient_name ?? '—' }}
+                                <span class="text-woku-muted">+{{ $fmt($t->quantity) }} {{ $t->unit }}</span>
                             </span>
-                            <span class="text-xs text-woku-muted whitespace-nowrap">{{ $r->entry_date->format('M j') }} &middot; {{ $r->staff->name }}</span>
+                            <span class="text-xs text-woku-muted whitespace-nowrap">
+                                {{ $t->transaction_date->format('M j') }} &middot; {{ $t->user?->name ?? '—' }}
+                            </span>
                         </div>
                     @empty
                         <p class="text-woku-muted">Nothing yet.</p>
@@ -237,16 +213,25 @@
             <div class="{{ $card }} p-5">
                 <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent stock corrections</p>
                 <div class="space-y-2 text-sm">
-                    @forelse ($adjustments as $a)
+                    @forelse ($recentCorrections as $t)
+                        @php $c = $t->stockCount; @endphp
                         <div>
                             <div class="flex justify-between gap-3">
                                 <span>
-                                    {{ $a->ingredient->name }}
-                                    <span class="text-woku-muted">{{ $fmt($a->quantity_before) }} &rarr; {{ $fmt($a->quantity_after) }} {{ $a->ingredient->unit }}</span>
+                                    {{ $t->ingredient?->ingredient_name ?? '—' }}
+                                    @if ($c)
+                                        <span class="text-woku-muted">
+                                            {{ $fmt($c->system_est_quantity) }} &rarr; {{ $fmt($c->counted_quantity) }} {{ $t->unit }}
+                                        </span>
+                                    @endif
                                 </span>
-                                <span class="text-xs text-woku-muted whitespace-nowrap">{{ $a->created_at->format('M j, g:i A') }} &middot; {{ $a->staff->name }}</span>
+                                <span class="text-xs text-woku-muted whitespace-nowrap">
+                                    {{ $t->created_at->format('M j, g:i A') }} &middot; {{ $t->user?->name ?? '—' }}
+                                </span>
                             </div>
-                            <p class="text-xs text-woku-muted">{{ $a->reason }}</p>
+                            @if ($c && $c->remarks)
+                                <p class="text-xs text-woku-muted">{{ $c->remarks }}</p>
+                            @endif
                         </div>
                     @empty
                         <p class="text-woku-muted">Nothing yet.</p>
@@ -278,15 +263,15 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div class="col-span-2">
                         <label class="{{ $label }}">Name</label>
-                        <input type="text" name="name" x-model="form.name" required class="{{ $input }}">
+                        <input type="text" name="ingredient_name" x-model="form.name" required class="{{ $input }}">
                     </div>
 
                     <div>
                         <label class="{{ $label }}">Category</label>
                         <select name="category" x-model="form.category" class="{{ $select }}">
-                            <option value="condiment" class="{{ $option }}">Condiment</option>
                             <option value="raw" class="{{ $option }}">Raw</option>
-                            <option value="disposable" class="{{ $option }}">Disposable</option>
+                            <option value="condiments" class="{{ $option }}">Condiments</option>
+                            <option value="disposables" class="{{ $option }}">Disposables</option>
                         </select>
                     </div>
 
@@ -300,23 +285,13 @@
                     </div>
 
                     <div>
-                        <label class="{{ $label }}" x-text="form.id ? 'Quantity on hand' : 'Opening stock'"></label>
-                        <input type="number" step="0.01" min="0" name="quantity_on_hand" x-model="form.quantity_on_hand" required class="{{ $input }}">
+                        <label class="{{ $label }}" x-text="form.id ? 'Current stock' : 'Opening stock'"></label>
+                        <input type="number" step="0.01" min="0" name="current_stock" x-model="form.current_stock" required class="{{ $input }}">
                     </div>
 
                     <div>
                         <label class="{{ $label }}">Low-stock threshold</label>
-                        <input type="number" step="0.01" min="0" name="min_stock_threshold" x-model="form.min_stock_threshold" required class="{{ $input }}">
-                    </div>
-
-                    <div>
-                        <label class="{{ $label }}">Cost per unit (₱)</label>
-                        <input type="number" step="0.01" min="0" name="cost_per_unit" x-model="form.cost_per_unit" class="{{ $input }}">
-                    </div>
-
-                    <div x-show="form.category === 'raw'">
-                        <label class="{{ $label }}">Expiration date</label>
-                        <input type="date" name="expiration_date" x-model="form.expiration_date" :disabled="form.category !== 'raw'" class="{{ $input }}">
+                        <input type="number" step="0.01" min="0" name="stock_threshold" x-model="form.stock_threshold" required class="{{ $input }}">
                     </div>
 
                     <div class="col-span-2" x-show="quantityEdited">
@@ -329,7 +304,7 @@
 
                 <div class="flex justify-end gap-2 mt-5">
                     <button type="button" @click="open = false"
-                            class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/10 dark:border-white/10">Cancel</button>
+                            class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
                     <button type="submit"
                             class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">Save</button>
                 </div>
@@ -350,17 +325,16 @@
                     return this.form.id ? this.updateUrl.replace('__ID__', this.form.id) : this.storeUrl;
                 },
 
-                // True once the admin changes the quantity in the edit modal; then a reason is required
                 get quantityEdited() {
                     return !!this.form.id
-                        && Number(this.form.quantity_on_hand) !== Number(this.form.original_quantity);
+                        && Number(this.form.current_stock) !== Number(this.form.original_quantity);
                 },
 
                 openAdd() {
                     this.form = {
-                        id: null, name: '', category: 'condiment', unit: 'pc',
-                        quantity_on_hand: 0, original_quantity: 0, min_stock_threshold: 0,
-                        cost_per_unit: 0, expiration_date: '', adjustment_reason: '',
+                        id: null, name: '', category: 'raw', unit: 'pc',
+                        current_stock: 0, original_quantity: 0, stock_threshold: 0,
+                        adjustment_reason: '',
                     };
                     this.open = true;
                 },
@@ -369,9 +343,8 @@
                     const i = this.ingredients[id];
                     this.form = {
                         id: i.id, name: i.name, category: i.category, unit: i.unit,
-                        quantity_on_hand: i.quantity_on_hand, original_quantity: i.quantity_on_hand,
-                        min_stock_threshold: i.min_stock_threshold, cost_per_unit: i.cost_per_unit,
-                        expiration_date: i.expiration_date, adjustment_reason: '',
+                        current_stock: i.current_stock, original_quantity: i.current_stock,
+                        stock_threshold: i.stock_threshold, adjustment_reason: '',
                     };
                     this.open = true;
                 },

@@ -16,6 +16,10 @@
     <div class="row"><span>Date</span><span>{{ $receipt['order']['date'] }} {{ $receipt['order']['time'] }}</span></div>
     <div class="row"><span>Cashier</span><span>{{ $receipt['order']['cashier'] }}</span></div>
 
+    @if ($receipt['order']['discount_holder'])
+        <div class="row"><span>Discount</span><span>{{ $receipt['order']['discount_holder'] }}</span></div>
+    @endif
+
     <div class="rule"></div>
 
     @foreach ($receipt['lines'] as $line)
@@ -23,8 +27,8 @@
             <span class="grow">{{ $line['qty'] }} x {{ $line['name'] }}</span>
             <span>{{ $money($line['total']) }}</span>
         </div>
-        @if ($line['topping'])
-            <div class="sub">+ {{ $line['topping'] }}</div>
+        @if ($line['toppings'])
+            <div class="sub">+ {{ $line['toppings'] }}</div>
         @endif
         @if ($line['qty'] > 1)
             <div class="sub">{{ $money($line['unit_price']) }} each</div>
