@@ -8,26 +8,34 @@
                . 'focus:border-woku-red focus:ring-woku-red';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
         $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
-        $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
+        $primary = 'inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                  . 'bg-woku-red hover:bg-woku-red-dark text-woku-cream transition';
-        $link = 'text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red';
+        $iconLink = 'inline-flex items-center justify-center w-8 h-8 rounded-lg text-woku-muted dark:text-woku-cream/70 hover:text-woku-red hover:bg-black/5 dark:hover:bg-white/5 transition';
         $methods = ['cash' => 'Cash', 'gcash' => 'GCash'];
     @endphp
 
-    {{-- Filters --}}
-    <form method="GET" action="{{ route('receipts.index') }}" class="{{ $card }} p-4 mb-5 flex flex-wrap items-end gap-3"
-          style="align-items: flex-end;">
+    {{-- Filters: both fields auto-submit --}}
+    <form method="GET" action="{{ route('receipts.index') }}"
+          class="{{ $card }} p-4 mb-5 flex flex-wrap items-end gap-3" x-data>
         <div>
             <label class="{{ $label }}">Date</label>
-            <input type="date" name="date" value="{{ $date }}" class="{{ $input }}">
+            <input type="date" name="date" value="{{ $date }}" class="{{ $input }}"
+                   @change="$el.form.submit()">
         </div>
         <div>
             <label class="{{ $label }}">Order No.</label>
-            <input type="text" name="q" value="{{ $search }}" placeholder="Search any date" class="{{ $input }}">
+            <input type="text" name="q" value="{{ $search }}" placeholder="Search order number"
+                   class="{{ $input }}"
+                   @input.debounce.500ms="$el.form.submit()">
         </div>
-        <button type="submit" class="{{ $primary }}">Find Receipts</button>
         <a href="{{ route('receipts.print', array_filter(['date' => $date, 'q' => $search])) }}"
-           class="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Print Receipts</a>
+           class="{{ $primary }}">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <path d="M6 14h12v8H6z"/>
+            </svg>
+            Print Receipts
+        </a>
     </form>
 
     <div class="{{ $card }} overflow-x-auto">
@@ -62,8 +70,18 @@
                         <td class="px-4 py-3 text-woku-muted">{{ $methods[$order->payment_method] ?? $order->payment_method }}</td>
                         <td class="px-4 py-3 text-right font-medium">₱{{ number_format($order->total, 2) }}</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">
-                            <a href="{{ route('receipts.show', $order) }}" class="{{ $link }} mr-3">View</a>
-                            <a href="{{ route('receipts.show', ['order' => $order, 'print' => 1]) }}" class="{{ $link }}">Print</a>
+                            <a href="{{ route('receipts.show', $order) }}" class="{{ $iconLink }} mr-1" title="View" aria-label="View receipt">
+                                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                            </a>
+                            <a href="{{ route('receipts.show', ['order' => $order, 'print' => 1]) }}" class="{{ $iconLink }}" title="Print" aria-label="Print receipt">
+                                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                                    <path d="M6 14h12v8H6z"/>
+                                </svg>
+                            </a>
                         </td>
                     </tr>
                 @empty

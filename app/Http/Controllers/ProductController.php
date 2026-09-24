@@ -82,10 +82,9 @@ class ProductController extends Controller
 
     /**
      * Repointed at the ingredient behind this product (a 1:1 recipe — a
-     * canned drink, in practice) since menu_items has no stock of its own
-     * anymore. Reuses StockCountService so the change is audited the same
-     * way any other stock correction is — there's no separate
-     * transaction_type for this in the schema.
+     * canned drink, in practice). Uses StockCountService::correct() so the
+     * change is recorded AND written immediately — this is an admin
+     * overriding the system's number, not a cashier observation.
      */
     public function updateStock(Request $request, MenuItem $menuItem, StockCountService $stockCount): RedirectResponse
     {
@@ -104,7 +103,7 @@ class ProductController extends Controller
 
         $ingredient = $recipe->first();
 
-        $stockCount->submit(
+        $stockCount->correct(
             [$ingredient->ingredient_id => (float) $data['current_stock']],
             [$ingredient->ingredient_id => "Via {$menuItem->menu_name} product page: {$data['adjustment_reason']}"],
             $request->user(),

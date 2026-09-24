@@ -55,21 +55,12 @@
                     <span class="font-semibold text-woku-ink dark:text-woku-cream" x-text="countedCount"></span>
                     of {{ $totalCount }}
                 </div>
-
-                <a href="{{ url()->previous() }}"
-                   class="text-sm text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Cancel</a>
             </div>
 
             <div class="h-1 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
                 <div class="h-full bg-woku-red transition-all"
                      :style="'width: ' + (countedCount / {{ $totalCount }} * 100) + '%'"></div>
             </div>
-        </div>
-
-        {{-- Intro --}}
-        <div class="{{ $card }} p-4 my-5 text-sm text-woku-muted">
-            Open a category, count each ingredient, and type the number you find on the shelf.
-            Leave a field blank to skip. Anything you enter overwrites the system's record.
         </div>
 
         <form method="POST" action="{{ route('stock-count.store') }}" @submit="confirmSubmit($event)">

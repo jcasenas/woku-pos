@@ -211,9 +211,9 @@
             </div>
 
             <div class="{{ $card }} p-5">
-                <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent stock corrections</p>
+                <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent stock counts</p>
                 <div class="space-y-2 text-sm">
-                    @forelse ($recentCorrections as $t)
+                    @forelse ($recentCounts as $t)
                         @php $c = $t->stockCount; @endphp
                         <div>
                             <div class="flex justify-between gap-3">

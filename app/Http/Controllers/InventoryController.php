@@ -16,12 +16,12 @@ use Illuminate\View\View;
  * expiration_date, since neither exists anymore (see stock_ins.cost /
  * stock_ins.expiry_date for the per-batch equivalents).
  *
- * current_stock is not writable directly from update(): the schema only has
- * two ways to move stock — a stock_in (restock) or a stock_count — so an
- * admin correcting a number here goes through the exact same
- * StockCountService path the cashier's shift-end count uses, just as a
- * one-ingredient batch. There's no separate "correction" transaction_type
- * in the ERD, so this isn't a shortcut — it's the only mechanism that exists.
+ * current_stock is not writable directly from update(): the schema only
+ * has two ways to move stock — a stock_in (restock) or a stock_count —
+ * so an admin correcting a number here goes through StockCountService's
+ * correct() path, which records AND writes immediately (the admin is
+ * explicitly overriding the system's number). Cashier shift-end counts
+ * use submit() instead, which records but does not write.
  */
 class InventoryController extends Controller
 {
@@ -48,8 +48,9 @@ class InventoryController extends Controller
             ->limit(10)
             ->get();
 
-        // Recent stock corrections (stock_counts)
-        $recentCorrections = InventoryTransaction::with(['ingredient', 'user', 'stockCount'])
+        // Recent stock counts — cashier submissions and admin corrections
+        // alike, both stored as stock_count transactions.
+        $recentCounts = InventoryTransaction::with(['ingredient', 'user', 'stockCount'])
             ->stockCounts()
             ->latest('transaction_id')
             ->limit(10)
@@ -70,7 +71,7 @@ class InventoryController extends Controller
             'showArchived' => $showArchived,
             'lowOnly' => $lowOnly,
             'recentRestocks' => $recentRestocks,
-            'recentCorrections' => $recentCorrections,
+            'recentCounts' => $recentCounts,
             'lowCans' => $lowCans,
         ]);
     }
@@ -104,7 +105,7 @@ class InventoryController extends Controller
         ]);
 
         if ($request->quantityWasEdited()) {
-            $stockCount->submit(
+            $stockCount->correct(
                 [$ingredient->ingredient_id => (float) $data['current_stock']],
                 [$ingredient->ingredient_id => $data['adjustment_reason']],
                 $request->user(),

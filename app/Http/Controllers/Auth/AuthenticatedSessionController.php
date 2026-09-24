@@ -23,6 +23,17 @@ class AuthenticatedSessionController extends Controller
 
     /**
      * Authenticate by username (no email — the users table has none).
+     *
+     * Errors are split by cause so the user gets an actionable message:
+     *   - unknown username      → "Username is incorrect."
+     *   - wrong password        → "Password is incorrect."
+     *   - deactivated account   → "This account has been deactivated. Contact an owner."
+     *
+     * The trade-off is that this reveals which part of the credentials
+     * failed, which technically enables username enumeration. For an
+     * internal POS on a trusted LAN, the improved UX is worth it. If this
+     * ever becomes public-facing, collapse these back into a single
+     * generic message.
      */
     public function store(Request $request): RedirectResponse
     {
@@ -33,15 +44,25 @@ class AuthenticatedSessionController extends Controller
 
         $user = User::where('username', $credentials['username'])->first();
 
-        if ($user && ! $user->is_active) {
+        // Username doesn't exist
+        if (! $user) {
             throw ValidationException::withMessages([
-                'username' => 'This account has been deactivated.',
+                'username' => 'Username is incorrect.',
             ]);
         }
 
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        // Account deactivated — checked before password so a deactivated
+        // user with the right password still sees the right message.
+        if (! $user->is_active) {
             throw ValidationException::withMessages([
-                'username' => 'These credentials do not match our records.',
+                'username' => 'This account has been deactivated. Contact an owner.',
+            ]);
+        }
+
+        // Wrong password
+        if (! Hash::check($credentials['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'password' => 'Password is incorrect.',
             ]);
         }
 

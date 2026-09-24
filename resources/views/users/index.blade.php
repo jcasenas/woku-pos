@@ -221,9 +221,9 @@
 
                     <template x-if="!form.id">
                         <div>
-                            <label class="{{ $label }}">Temporary password</label>
+                            <label class="{{ $label }}">Password</label>
                             <input type="password" name="password" required minlength="8" autocomplete="new-password" class="{{ $input }}">
-                            <p class="text-xs text-woku-muted mt-1">At least 8 characters. They can change it later from their profile.</p>
+                            <p class="text-xs text-woku-muted mt-1">At least 8 characters.</p>
                         </div>
                     </template>
                 </div>

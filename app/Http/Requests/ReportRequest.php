@@ -33,7 +33,7 @@ class ReportRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'report' => ['nullable', Rule::in(['sales', 'best_sellers', 'inventory_cost', 'shift'])],
+            'report' => ['nullable', Rule::in(['sales', 'best_sellers', 'inventory_cost', 'stock_variance', 'shift'])],
             'period' => ['nullable', Rule::in(['week', 'month'])],
             'date' => ['nullable', 'date'],
             'cashier_id' => ['nullable', 'integer', 'exists:users,user_id'],

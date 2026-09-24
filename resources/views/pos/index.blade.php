@@ -22,7 +22,7 @@
     @endphp
 
     @if ($errors->any())
-        <div class="mb-4 text-sm text-woku-red bg-red-50 rounded-lg px-4 py-2.5">
+        <div class="mb-4 text-sm text-woku-red bg-red-50 dark:bg-red-500/10 rounded-lg px-4 py-2.5 border border-red-200 dark:border-red-500/20">
             {{ $errors->first() }}
         </div>
     @endif
@@ -31,13 +31,15 @@
 
         {{-- Item grid --}}
         <div class="lg:col-span-2">
-            <div class="flex gap-2 mb-4 overflow-x-auto pb-1">
+
+            {{-- Category tabs — underline style, matches inventory/users/audit --}}
+            <div class="flex gap-6 border-b border-black/10 dark:border-white/10 mb-5">
                 <template x-for="tab in categories" :key="tab.value">
                     <button type="button" @click="activeCategory = tab.value"
-                            class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition border"
+                            class="pb-2 -mb-px text-sm font-medium border-b-2 whitespace-nowrap transition"
                             :class="activeCategory === tab.value
-                                ? 'bg-woku-red text-woku-cream border-woku-red'
-                                : 'bg-white dark:bg-woku-black/40 text-woku-muted border-black/25 dark:border-white/25 hover:text-woku-ink dark:hover:text-woku-cream'"
+                                ? 'border-woku-red text-woku-red'
+                                : 'border-transparent text-woku-muted hover:text-woku-ink dark:hover:text-woku-cream'"
                             x-text="tab.label"></button>
                 </template>
             </div>
@@ -101,8 +103,8 @@
                                     text-woku-ink dark:text-woku-cream text-xs focus:border-woku-red focus:ring-woku-red dark:[color-scheme:dark]">
                                     <option value="" class="dark:bg-woku-black dark:text-woku-cream">No base topping</option>
                                     <template x-for="t in baseToppings" :key="t.id">
-                                        <option :value="t.id" :disabled="!toppingFits(line, t)"
-                                                x-text="t.name + ' (+₱' + t.price.toFixed(2) + ')' + (toppingFits(line, t) ? '' : ' — no stock')"
+                                        <option x-show="toppingFits(line, t)" :value="t.id"
+                                                x-text="t.name + ' (+₱' + t.price.toFixed(2) + ')'"
                                                 class="dark:bg-woku-black dark:text-woku-cream"></option>
                                     </template>
                                 </select>
@@ -112,8 +114,8 @@
                                     text-woku-ink dark:text-woku-cream text-xs focus:border-woku-red focus:ring-woku-red dark:[color-scheme:dark]">
                                     <option value="" class="dark:bg-woku-black dark:text-woku-cream">No extra topping</option>
                                     <template x-for="t in extraToppings" :key="t.id">
-                                        <option :value="t.id" :disabled="!toppingFits(line, t)"
-                                                x-text="t.name + ' (+₱' + t.price.toFixed(2) + ')' + (toppingFits(line, t) ? '' : ' — no stock')"
+                                        <option x-show="toppingFits(line, t)" :value="t.id"
+                                                x-text="t.name + ' (+₱' + t.price.toFixed(2) + ')'"
                                                 class="dark:bg-woku-black dark:text-woku-cream"></option>
                                     </template>
                                 </select>
@@ -153,14 +155,26 @@
 
                 <template x-if="discountType !== 'none'">
                     <div class="mt-2 space-y-1.5">
-                        <input type="text" name="dc_name" x-model="dcName" maxlength="100" placeholder="Cardholder name"
-                            class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
-                                    text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-xs
-                                    focus:border-woku-red focus:ring-woku-red">
-                        <input type="text" name="dc_id_number" x-model="dcIdNumber" maxlength="50" placeholder="ID number"
-                            class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
-                                    text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-xs
-                                    focus:border-woku-red focus:ring-woku-red">
+                        <div>
+                            <input type="text" name="dc_name" x-model="dcName" maxlength="100" placeholder="Cardholder name"
+                                class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
+                                        text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-xs
+                                        focus:border-woku-red focus:ring-woku-red"
+                                @input="dcName = dcName.replace(/[0-9]/g, '')">
+                            <p x-show="! dcName.trim()"
+                               class="text-xs text-amber-600 mt-1">Required for this discount.</p>
+                        </div>
+                        <div>
+                            <input type="text" name="dc_id_number" x-model="dcIdNumber" maxlength="50"
+                                placeholder="ID number"
+                                class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
+                                        text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-xs
+                                        focus:border-woku-red focus:ring-woku-red">
+                            <p x-show="dcIdNumber.trim().length === 0"
+                               class="text-xs text-amber-600 mt-1">Required for this discount.</p>
+                            <p x-show="dcIdNumber.trim().length > 0 && dcIdNumber.trim().length < 4"
+                               class="text-xs text-amber-600 mt-1">ID number looks too short.</p>
+                        </div>
                     </div>
                 </template>
             </div>
@@ -204,14 +218,21 @@
                 </template>
 
                 <template x-if="paymentMethod === 'gcash'">
-                    <input type="text" name="gcash_trans_no" x-model="gcashTransNo" maxlength="50" placeholder="GCash reference no."
-                        class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
-                                text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm
-                                focus:border-woku-red focus:ring-woku-red">
+                    <div>
+                        <input type="text" name="gcash_trans_no" x-model="gcashTransNo" maxlength="13" inputmode="numeric"
+                            placeholder="13-digit GCash reference"
+                            class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
+                                    text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm
+                                    focus:border-woku-red focus:ring-woku-red"
+                            @input="gcashTransNo = gcashTransNo.replace(/\D/g, '').slice(0, 13)">
+                        <p class="text-xs text-woku-muted mt-1">
+                            <span x-text="gcashTransNo.length"></span>/13 digits
+                        </p>
+                    </div>
                 </template>
             </div>
 
-            <button type="submit" :disabled="cart.length === 0 || tenderShort"
+            <button type="submit" :disabled="confirmDisabled"
                     class="w-full mt-4 bg-woku-red hover:bg-woku-red-dark disabled:opacity-40 disabled:cursor-not-allowed text-woku-cream font-medium text-sm rounded-lg py-2.5 transition">
                 Confirm Order
             </button>
@@ -314,8 +335,8 @@
                 ],
                 activeCategory: 'all',
 
-                cart: [],
-                nextUid: 1,
+                cart: @json($cartRestore ?? []),
+                nextUid: {{ count($cartRestore ?? []) + 1 }},
 
                 discountType: @json(old('discount_type', 'none')),
                 dcName: @json(old('dc_name', '')),
@@ -337,6 +358,25 @@
 
                 get baseToppings() { return this.toppings.filter(t => t.type === 'base'); },
                 get extraToppings() { return this.toppings.filter(t => t.type === 'extra'); },
+
+                get confirmDisabled() {
+                    // Cart must have items
+                    if (this.cart.length === 0) return true;
+
+                    // Cash: must cover the total
+                    if (this.paymentMethod === 'cash' && this.tenderShort) return true;
+
+                    // GCash: exactly 13 digits
+                    if (this.paymentMethod === 'gcash' && this.gcashTransNo.length !== 13) return true;
+
+                    // Discount selected: name and ID must be filled
+                    if (this.discountType !== 'none') {
+                        if (! this.dcName.trim()) return true;
+                        if (! this.dcIdNumber.trim() || this.dcIdNumber.trim().length < 4) return true;
+                    }
+
+                    return false;
+                },
 
                 addItem(item) {
                     if (this.shortage(item)) return;

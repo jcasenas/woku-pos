@@ -1,5 +1,12 @@
-{{-- One receipt. Expects $receipt (see ReceiptService::build) --}}
-@php $money = fn ($n) => ($n < 0 ? '−' : '').'₱'.number_format(abs($n), 2); @endphp
+@php
+    $fmt = function ($value, string $type = 'text') {
+        if ($type === 'money') {
+            $n = (float) $value;
+            return ($n < 0 ? '−' : '') . '₱' . number_format(abs($n), 2);
+        }
+        return (string) $value;
+    };
+@endphp
 
 <div class="receipt">
     <div class="center name">{{ $receipt['business']['name'] }}</div>
@@ -16,35 +23,41 @@
     <div class="row"><span>Date</span><span>{{ $receipt['order']['date'] }} {{ $receipt['order']['time'] }}</span></div>
     <div class="row"><span>Cashier</span><span>{{ $receipt['order']['cashier'] }}</span></div>
 
-    @if ($receipt['order']['discount_holder'])
-        <div class="row"><span>Discount</span><span>{{ $receipt['order']['discount_holder'] }}</span></div>
-    @endif
+    @foreach ($receipt['discount'] as [$label, $value, $type])
+        <div class="row"><span>{{ $label }}</span><span>{{ $fmt($value, $type) }}</span></div>
+    @endforeach
 
     <div class="rule"></div>
 
     @foreach ($receipt['lines'] as $line)
         <div class="row">
             <span class="grow">{{ $line['qty'] }} x {{ $line['name'] }}</span>
-            <span>{{ $money($line['total']) }}</span>
+            <span>{{ $fmt($line['total'], 'money') }}</span>
         </div>
         @if ($line['toppings'])
             <div class="sub">+ {{ $line['toppings'] }}</div>
         @endif
         @if ($line['qty'] > 1)
-            <div class="sub">{{ $money($line['unit_price']) }} each</div>
+            <div class="sub">{{ $fmt($line['unit_price'], 'money') }} each</div>
         @endif
     @endforeach
 
     <div class="rule"></div>
 
-    @foreach ($receipt['totals'] as [$totalLabel, $amount])
-        <div class="row {{ $totalLabel === 'TOTAL' ? 'total' : '' }}"><span>{{ $totalLabel }}</span><span>{{ $money($amount) }}</span></div>
+    @foreach ($receipt['totals'] as [$label, $value, $type])
+        <div class="row {{ $label === 'TOTAL' ? 'total' : '' }}">
+            <span>{{ $label }}</span>
+            <span>{{ $fmt($value, $type) }}</span>
+        </div>
     @endforeach
 
     <div class="rule"></div>
 
-    @foreach ($receipt['payment'] as [$paymentLabel, $amount])
-        <div class="row"><span>{{ $paymentLabel }}</span><span>{{ $money($amount) }}</span></div>
+    @foreach ($receipt['payment'] as [$label, $value, $type])
+        <div class="row">
+            <span>{{ $label }}</span>
+            <span>{{ $fmt($value, $type) }}</span>
+        </div>
     @endforeach
 
     <div class="rule"></div>

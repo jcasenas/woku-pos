@@ -17,12 +17,18 @@ class ProfileController extends Controller
     }
 
     /**
-     * Users may change their own name and username. Role, position, and
-     * is_active are admin-managed and never touched here.
+     * Update the authenticated user's own name and username.
+     *
+     * Cashiers cannot change their own profile — only an admin (or lead
+     * admin) can edit a cashier's account via the Users page. This is
+     * enforced here even though the view hides the form for cashiers,
+     * because the endpoint is still reachable if someone crafts a POST.
      */
     public function update(Request $request): RedirectResponse
     {
         $user = $request->user();
+
+        abort_if($user->isCashier(), 403, 'Only an owner can change your account details.');
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],

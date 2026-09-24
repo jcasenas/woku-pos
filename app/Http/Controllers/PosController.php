@@ -11,6 +11,7 @@ use App\Services\OrderService;
 use App\Services\StockAvailability;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Illuminate\Validation\ValidationException;
 
 class PosController extends Controller
 {
@@ -28,19 +29,23 @@ class PosController extends Controller
         $menuRecipes = $availability->menuRecipes($menuItems);
         $toppingRecipes = $availability->toppingRecipes($toppings);
 
+        // Precompute "how many can be made" per item / topping for JS
+        $maxByMenu = $menuItems->mapWithKeys(
+            fn ($item) => [$item->menu_item_id => $availability->maxCups($menuRecipes[$item->menu_item_id], $stock)]
+        )->all();
+
+        $maxByTopping = $toppings->mapWithKeys(
+            fn ($topping) => [$topping->topping_id => $availability->maxCups($toppingRecipes[$topping->topping_id], $stock)]
+        )->all();
+
         return view('pos.index', [
-            // Grouped for the three menu tabs (Woku Fan / Fruit Soda / Canned Drink)
             'menuItemsByCategory' => $menuItems->groupBy('category'),
             'toppings' => $toppings,
             'nextOrderNumber' => Order::nextOrderNumber(),
             'completedReceipt' => $this->justCompleted(),
-            // Used by the screen to gray out anything current stock can't cover
-            'maxCupsByMenuItem' => $menuItems->mapWithKeys(
-                fn ($item) => [$item->menu_item_id => $availability->maxCups($menuRecipes[$item->menu_item_id], $stock)]
-            )->all(),
-            'maxCupsByTopping' => $toppings->mapWithKeys(
-                fn ($topping) => [$topping->topping_id => $availability->maxCups($toppingRecipes[$topping->topping_id], $stock)]
-            )->all(),
+            'maxCupsByMenuItem' => $maxByMenu,
+            'maxCupsByTopping' => $maxByTopping,
+            'cartRestore' => $this->restoreCart($menuItems, $toppings, $maxByMenu, $maxByTopping),
         ]);
     }
 
@@ -57,8 +62,81 @@ class PosController extends Controller
             $order = $orders->createOrder($request->validated(), $request->user());
         } catch (InsufficientStockException $e) {
             return back()->withErrors(['stock' => $e->getMessage()])->withInput();
+        } catch (ValidationException $e) {
+            // OrderService can throw for discount / payment / combo rules.
+            // Pass through so the cart and inputs are restored on redirect.
+            return back()->withErrors($e->errors())->withInput();
         }
 
         return redirect()->route('pos.index')->with('receipt_order', $order->order_id);
+    }
+
+    /**
+     * Rebuild the Alpine cart from old('items') after a failed submit so
+     * the cashier doesn't lose their work. Returns the shape the client
+     * cart uses: uid, menu_item_id, name, has_toppings, base_price,
+     * base_topping_id, extra_topping_id, quantity, unit_price, line_total.
+     *
+     * @param  \Illuminate\Support\Collection  $menuItems
+     * @param  \Illuminate\Support\Collection  $toppings
+     */
+    private function restoreCart($menuItems, $toppings, array $maxByMenu, array $maxByTopping): array
+    {
+        $old = old('items', []);
+
+        if (empty($old) || ! is_array($old)) {
+            return [];
+        }
+
+        $menuById = $menuItems->keyBy('menu_item_id');
+        $toppingById = $toppings->keyBy('topping_id');
+
+        $cart = [];
+        $uid = 1;
+
+        foreach ($old as $line) {
+            $menuItem = $menuById->get($line['menu_item_id'] ?? null);
+            if (! $menuItem) {
+                continue;
+            }
+
+            $toppingIds = array_filter($line['topping_ids'] ?? [], fn ($id) => $id !== '' && $id !== null);
+
+            $baseId = '';
+            $extraId = '';
+
+            foreach ($toppingIds as $tid) {
+                $topping = $toppingById->get($tid);
+                if (! $topping) {
+                    continue;
+                }
+                if ($topping->topping_type === 'base' && $baseId === '') {
+                    $baseId = $topping->topping_id;
+                } elseif ($topping->topping_type === 'extra' && $extraId === '') {
+                    $extraId = $topping->topping_id;
+                }
+            }
+
+            $quantity = max(1, (int) ($line['quantity'] ?? 1));
+            $basePrice = (float) $menuItem->base_price;
+            $baseToppingPrice = $baseId !== '' ? (float) $toppingById->get($baseId)->price : 0.0;
+            $extraToppingPrice = $extraId !== '' ? (float) $toppingById->get($extraId)->price : 0.0;
+            $unitPrice = round($basePrice + $baseToppingPrice + $extraToppingPrice, 2);
+
+            $cart[] = [
+                'uid' => $uid++,
+                'menu_item_id' => $menuItem->menu_item_id,
+                'name' => $menuItem->menu_name,
+                'has_toppings' => (bool) $menuItem->has_toppings,
+                'base_price' => $basePrice,
+                'base_topping_id' => $baseId,
+                'extra_topping_id' => $extraId,
+                'quantity' => $quantity,
+                'unit_price' => $unitPrice,
+                'line_total' => round($unitPrice * $quantity, 2),
+            ];
+        }
+
+        return $cart;
     }
 }

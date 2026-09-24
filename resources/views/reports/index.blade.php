@@ -11,7 +11,10 @@
                 . 'text-woku-ink dark:text-woku-cream text-sm focus:border-woku-red focus:ring-woku-red '
                 . 'dark:[color-scheme:dark]';
         $button = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
-                . 'border border-black/25 dark:border-white/30 text-woku-muted dark:text-woku-cream/70 hover:text-woku-red transition';
+        . 'bg-white dark:bg-white/5 '
+        . 'border border-woku-red/40 hover:border-woku-red '
+        . 'text-woku-red hover:bg-woku-red/5 '
+        . 'transition';
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                 . 'bg-woku-red hover:bg-woku-red-dark text-woku-cream transition';
         $option = 'dark:bg-woku-black dark:text-woku-cream';
@@ -22,6 +25,7 @@
             'sales' => 'Sales',
             'best_sellers' => 'Best Sellers',
             'inventory_cost' => 'Inventory Cost',
+            'stock_variance' => 'Stock Variance',
             'shift' => 'End-of-Shift',
         ];
 
@@ -35,18 +39,40 @@
     @endphp
 
     {{-- ============================================================
-         FILTERS
+         FILTERS — inline, matching the receipts/inventory/audit style
          ============================================================ --}}
-    <div class="{{ $card }} mb-5 overflow-hidden">
+    <form method="GET" action="{{ route('reports.index') }}"
+          x-data="{
+              report: '{{ $reportKey }}',
+              period: '{{ $filters['period'] }}',
+              pickedDate: '{{ $filters['date']->toDateString() }}',
 
-        {{-- Header strip --}}
-        <div class="px-5 py-3 border-b border-black/10 dark:border-white/10 bg-woku-sand-dark dark:bg-white/5">
-            <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Report Filters</p>
-        </div>
+              get resolvedRangeLabel() {
+                  if (! this.pickedDate) return '';
+                  const d = new Date(this.pickedDate + 'T00:00:00');
+                  const fmt = (date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
-        {{-- Filter row: all inputs and buttons in one line --}}
-        <form method="GET" action="{{ route('reports.index') }}" x-data="{ report: '{{ $reportKey }}' }"
-              class="p-5 flex flex-nowrap items-end gap-3 overflow-x-auto">
+                  if (this.period === 'month') {
+                      const start = new Date(d.getFullYear(), d.getMonth(), 1);
+                      const end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+                      return 'Month of ' + start.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) +
+                             ' (' + fmt(start) + ' – ' + fmt(end) + ')';
+                  }
+
+                  const day = d.getDay() === 0 ? 7 : d.getDay();
+                  const start = new Date(d);
+                  start.setDate(d.getDate() - day + 1);
+                  const end = new Date(start);
+                  end.setDate(start.getDate() + 6);
+
+                  return 'Week of ' + start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) +
+                         ' – ' + fmt(end);
+              },
+          }"
+          class="mb-5">
+
+        {{-- Flex row: all inputs and buttons on one line --}}
+        <div class="flex flex-nowrap items-end gap-3 overflow-x-auto pb-1">
 
             @unless ($isCashier)
                 <div class="min-w-[10rem] shrink-0">
@@ -60,16 +86,16 @@
 
                 <div x-show="report !== 'shift'" class="min-w-[8rem] shrink-0">
                     <label class="{{ $label }}">Period</label>
-                    <select name="period" class="{{ $select }}">
-                        <option value="week" class="{{ $option }}" {{ $filters['period'] === 'week' ? 'selected' : '' }}>Weekly</option>
-                        <option value="month" class="{{ $option }}" {{ $filters['period'] === 'month' ? 'selected' : '' }}>Monthly</option>
+                    <select name="period" x-model="period" class="{{ $select }}">
+                        <option value="week" class="{{ $option }}">Weekly</option>
+                        <option value="month" class="{{ $option }}">Monthly</option>
                     </select>
                 </div>
             @endunless
 
             <div class="shrink-0">
-                <label class="{{ $label }}" x-text="report === 'shift' ? 'Date' : 'Any Date in the Period'"></label>
-                <input type="date" name="date" value="{{ $filters['date']->toDateString() }}" class="{{ $input }}">
+                <label class="{{ $label }}">Date</label>
+                <input type="date" name="date" x-model="pickedDate" class="{{ $input }}">
             </div>
 
             @unless ($isCashier)
@@ -84,17 +110,24 @@
                 </div>
             @endunless
 
-            {{-- Spacer: pushes the button group to the right --}}
+            {{-- Run Report right after the filters --}}
+            <button type="submit" class="{{ $primary }} shrink-0 ml-2">Run Report</button>
+
+            {{-- Spacer pushes exports to the far right --}}
             <div class="flex-1 min-w-[1rem]"></div>
 
-            {{-- Buttons: all on the same row, right-aligned --}}
+            {{-- Exports --}}
             <a href="{{ route('reports.export', ['format' => 'pdf'] + $exportQuery) }}" class="{{ $button }} shrink-0">Export PDF</a>
             @unless ($isCashier)
                 <a href="{{ route('reports.export', ['format' => 'xlsx'] + $exportQuery) }}" class="{{ $button }} shrink-0">Export Excel</a>
             @endunless
-            <button type="submit" class="{{ $primary }} shrink-0">Run Report</button>
-        </form>
-    </div>
+        </div>
+
+        {{-- Resolved range caption below the row --}}
+        <p x-show="report !== 'shift'" x-cloak
+           class="text-xs text-woku-muted mt-2"
+           x-text="resolvedRangeLabel"></p>
+    </form>
 
     @if ($errors->any())
         <div class="mb-4 text-sm text-woku-red bg-red-50 dark:bg-red-500/10 rounded-lg px-4 py-2.5 border border-red-200 dark:border-red-500/20">

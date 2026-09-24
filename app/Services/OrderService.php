@@ -22,6 +22,10 @@ use Illuminate\Validation\ValidationException;
  * menu item's linked ingredients covers them automatically. Only cooking
  * oil, soy sauce, calamansi, and sweet chili are deliberately left
  * unlinked (customer-preference condiments, out of decrement scope).
+ *
+ * Discount note: the stall is not VAT-registered and prices do not include
+ * VAT. Senior and PWD discounts are therefore a flat 20% off the subtotal —
+ * no VAT stripping, no VAT-exempt sale line on the receipt.
  */
 class OrderService
 {
@@ -57,7 +61,7 @@ class OrderService
 
             $lineItems = [];
             $subtotal = 0.0;
-            $ingredientUsage = []; // ingredient_id => quantity to decrement
+            $ingredientUsage = [];
 
             foreach ($data['items'] as $line) {
                 $menuItem = $menuItems->get($line['menu_item_id']);
@@ -77,8 +81,6 @@ class OrderService
                     throw ValidationException::withMessages(['items' => "{$menuItem->menu_name} does not take toppings."]);
                 }
 
-                // At most one 'base' topping (Siomai/Lumpia) and one 'extra' (Egg) per
-                // cup — grouped by topping_type, never hardcoded by name.
                 if ($selected->where('topping_type', 'base')->count() > 1) {
                     throw ValidationException::withMessages(['items' => 'Only one base topping per cup.']);
                 }
@@ -86,7 +88,6 @@ class OrderService
                     throw ValidationException::withMessages(['items' => 'Only one extra topping per cup.']);
                 }
 
-                // line_total = (base_price + sum of chosen topping prices) × quantity
                 $unitPrice = (float) $menuItem->base_price + (float) $selected->sum('price');
                 $lineTotal = round($unitPrice * $quantity, 2);
                 $subtotal += $lineTotal;
@@ -137,8 +138,6 @@ class OrderService
                 $gcashTransNo = $data['gcash_trans_no'];
             }
 
-            // Throws InsufficientStockException before anything is written
-            // if any ingredient would go negative.
             $this->decrementIngredients($ingredientUsage);
 
             $order = Order::create([
@@ -170,9 +169,6 @@ class OrderService
                 }
             }
 
-            // super_admin never reaches the POS (route-locked to cashier only),
-            // but guarded here too per the "never audit-log a super_admin
-            // action" rule, for consistency with the rest of the app.
             if (! $cashier->isSuperAdmin()) {
                 AuditLog::record($cashier->user_id, 'order.created', "Order #{$order->order_number}, ₱".number_format($total, 2).' ('.$data['payment_method'].')');
             }
@@ -182,6 +178,13 @@ class OrderService
     }
 
     /**
+     * Senior and PWD discounts are a flat 20% off the subtotal.
+     *
+     * The stall is not VAT-registered and prices do not include VAT, so
+     * there is no VAT to strip and no VAT-exempt sale to compute. This is
+     * different from the earlier version, which assumed VAT-inclusive
+     * pricing and stripped 12% before applying the 20%.
+     *
      * @return array{0: float, 1: float} [discount_amount, total]
      */
     private function applyDiscount(float $subtotal, string $discountType): array
@@ -190,15 +193,10 @@ class OrderService
             return [0.0, round($subtotal, 2)];
         }
 
-        // Senior Citizen / PWD discount per RA 9994 & RA 10754: strip the
-        // 12% VAT already included in the price, then take 20% off the
-        // VAT-exempt amount.
-        $vatExemptSale = round($subtotal / 1.12, 2);
-        $discount = round($vatExemptSale * 0.20, 2);
-        $total = round($vatExemptSale - $discount, 2);
-        $totalSavings = round($subtotal - $total, 2);
+        $discount = round($subtotal * 0.20, 2);
+        $total = round($subtotal - $discount, 2);
 
-        return [$totalSavings, $total];
+        return [$discount, $total];
     }
 
     /**

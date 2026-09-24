@@ -29,6 +29,7 @@ class ReportService
         'sales_monthly' => 'Monthly Sales',
         'inventory_cost' => 'Inventory Cost',
         'best_seller' => 'Best Sellers',
+        'stock_variance' => 'Stock Variance',
     ];
 
     private const MENU_CATEGORIES = [
@@ -57,6 +58,7 @@ class ReportService
         return match ($filters['report']) {
             'best_sellers' => $this->bestSellers($from, $to, $filters['period']),
             'inventory_cost' => $this->inventoryCost($from, $to, $filters['period']),
+            'stock_variance' => $this->stockVariance($from, $to, $filters['period']),
             'shift' => $this->shift($filters['date'], $filters['cashier_id']),
             default => $this->sales($from, $to, $filters['period']),
         };
@@ -68,6 +70,7 @@ class ReportService
         return match ($filters['report']) {
             'best_sellers' => 'best_seller',
             'inventory_cost' => 'inventory_cost',
+            'stock_variance' => 'stock_variance',
             'shift' => 'shift_report',
             default => $filters['period'] === 'month' ? 'sales_monthly' : 'sales_weekly',
         };
@@ -94,6 +97,7 @@ class ReportService
             'money' => '₱'.number_format((float) $value, 2),
             'int' => number_format((float) $value),
             'qty' => rtrim(rtrim(number_format((float) $value, 2), '0'), '.'),
+            'signed_qty' => ((float) $value > 0 ? '+' : '').rtrim(rtrim(number_format((float) $value, 2), '0'), '.'),
             default => (string) $value,
         };
     }
@@ -213,9 +217,6 @@ class ReportService
             ->map(fn ($item, $index) => [$index + 1, $item['name'], self::MENU_CATEGORIES[$item['category']] ?? $item['category'], $item['cups'], $item['revenue']])
             ->all();
 
-        // A cup can carry up to two toppings (one base + one extra), so this
-        // counts topping *selections*, not cups — a cup with both counts once
-        // toward each topping it took.
         $toppingRows = $lines->flatMap(fn ($line) => $line->toppings->map(fn ($topping) => ['name' => $topping->topping_name, 'quantity' => $line->quantity]))
             ->groupBy('name')
             ->map(fn ($group) => [$group->first()['name'], (int) $group->sum('quantity')])
@@ -258,6 +259,151 @@ class ReportService
                 ],
             ],
             'notes' => ['Revenue is the item price before any Senior / PWD discount.'],
+        ];
+    }
+
+    // ------------------------------------------------------------------
+    // Stock variance — cashier counts vs system estimates
+    // ------------------------------------------------------------------
+
+    /**
+     * Every stock count in range, with the system's estimate at that moment
+     * and the cashier/admin's physical count, side by side. Sorted by the
+     * largest absolute variance first so drift shows up at the top.
+     *
+     * Admin corrections are included — they're the same kind of observation
+     * (someone checked the shelf vs. the system) and the owner wants to see
+     * every instance. The `By` column shows who did it.
+     */
+    public function stockVariance(Carbon $from, Carbon $to, string $period): array
+    {
+        $counts = InventoryTransaction::with('ingredient', 'user', 'stockCount')
+            ->stockCounts()
+            ->whereBetween('created_at', [$from, $to])
+            ->get();
+
+        return $this->buildStockVariance($counts, $from, $to, $period);
+    }
+
+    public function buildStockVariance(Collection $counts, Carbon $from, Carbon $to, string $period): array
+    {
+        // Percentage variance is only meaningful when the system estimate
+        // was non-zero. For zero-estimate rows we leave the cell empty.
+        $withMeta = $counts->map(function ($t) {
+            $system = (float) $t->stockCount->system_est_quantity;
+            $counted = (float) $t->stockCount->counted_quantity;
+            $variance = (float) $t->stockCount->variance;
+
+            $percent = $system > 0
+                ? round(($variance / $system) * 100, 1)
+                : null;
+
+            return [
+                'transaction' => $t,
+                'ingredient' => $t->ingredient,
+                'when' => $t->created_at,
+                'by' => $t->user?->name ?? '—',
+                'unit' => $t->unit,
+                'system' => $system,
+                'counted' => $counted,
+                'variance' => $variance,
+                'percent' => $percent,
+                'remarks' => $t->stockCount->remarks,
+            ];
+        });
+
+        // Sort: largest absolute variance first.
+        $sorted = $withMeta->sortByDesc(fn ($row) => abs($row['variance']))->values();
+
+        // Only rows with a real variance count toward "drift" totals.
+        $withVariance = $withMeta->filter(fn ($row) => $row['variance'] != 0);
+
+        // Distinct ingredients that showed any variance at all.
+        $ingredientsWithVariance = $withVariance->pluck('ingredient.ingredient_name')->unique()->count();
+
+        // Sum of absolute variance — a rough "total units of drift" number
+        // without pretending to convert across units.
+        $totalAbsVariance = (float) $withVariance->sum(fn ($row) => abs($row['variance']));
+
+        $countRows = $sorted->map(fn ($row) => [
+            $row['when']->format('M j, g:i A'),
+            $row['ingredient']->ingredient_name,
+            $row['by'],
+            $row['system'],
+            $row['counted'],
+            $row['variance'],
+            $row['percent'] === null ? '—' : $row['percent'].'%',
+            $row['remarks'] ?? '',
+        ])->all();
+
+        // Group by ingredient so the owner can see which items drift the most
+        // over the period, not just individual counts.
+        $perIngredient = $withMeta->groupBy('ingredient.ingredient_name')
+            ->map(fn ($group) => [
+                'name' => $group->first()['ingredient']->ingredient_name,
+                'unit' => $group->first()['unit'],
+                'counts' => $group->count(),
+                'with_variance' => $group->filter(fn ($r) => $r['variance'] != 0)->count(),
+                'total_variance' => (float) $group->sum('variance'),
+                'total_abs_variance' => (float) $group->sum(fn ($r) => abs($r['variance'])),
+            ])
+            ->sortByDesc('total_abs_variance')
+            ->values();
+
+        $ingredientRows = $perIngredient->map(fn ($r) => [
+            $r['name'],
+            $r['counts'],
+            $r['with_variance'],
+            $r['total_variance'],
+            $r['total_abs_variance'],
+            $r['unit'],
+        ])->all();
+
+        return [
+            'title' => 'Stock Variance',
+            'subtitle' => ($period === 'month' ? 'Monthly' : 'Weekly').' · '.$this->rangeLabel($from, $to),
+            'summary' => [
+                ['Total Counts', $withMeta->count(), 'int'],
+                ['Counts With Variance', $withVariance->count(), 'int'],
+                ['Ingredients Affected', $ingredientsWithVariance, 'int'],
+                ['Total Absolute Variance', $totalAbsVariance, 'qty'],
+            ],
+            'tables' => [
+                [
+                    'title' => 'Counts by Ingredient',
+                    'columns' => [
+                        ['Ingredient', 'text'],
+                        ['Counts', 'int'],
+                        ['With Variance', 'int'],
+                        ['Net Variance', 'signed_qty'],
+                        ['Abs Variance', 'qty'],
+                        ['Unit', 'text'],
+                    ],
+                    'rows' => $ingredientRows,
+                    'footer' => null,
+                ],
+                [
+                    'title' => 'Every Count (largest variance first)',
+                    'columns' => [
+                        ['When', 'text'],
+                        ['Ingredient', 'text'],
+                        ['By', 'text'],
+                        ['System Est.', 'qty'],
+                        ['Counted', 'qty'],
+                        ['Variance', 'signed_qty'],
+                        ['%', 'text'],
+                        ['Remark', 'text'],
+                    ],
+                    'rows' => $countRows,
+                    'footer' => null,
+                ],
+            ],
+            'notes' => [
+                'The system estimate is what the app thought was on hand at the moment the count was submitted.',
+                'Variance is Counted minus System Estimate. Positive means more was found than expected.',
+                'Percentage is only shown when the system estimate was not zero.',
+                'Admin corrections from the Inventory or Products pages appear here alongside cashier counts — the "By" column shows who submitted each.',
+            ],
         ];
     }
 
@@ -312,8 +458,6 @@ class ReportService
             ->values()
             ->all();
 
-        // Every stock count in range — shift-end and admin corrections alike,
-        // they're both stock_count transactions now. Audit only.
         $countRows = $stockCounts
             ->map(fn ($t) => [
                 $t->created_at->format('M j, g:i A'),
