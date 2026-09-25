@@ -28,6 +28,22 @@ class AuditController extends Controller
 
         $from = $request->filled('from') ? $request->date('from')->startOfDay() : today()->subDays(6)->startOfDay();
         $to = $request->filled('to') ? $request->date('to')->endOfDay() : today()->endOfDay();
+
+        // "From" can't be later than "To". This is a GET filter form, not a
+        // POST — redirecting back() on a validation failure would land on
+        // whatever page was visited *before* Audit, not Audit itself — so
+        // the check is handled inline and shown directly in the view instead.
+        // The invalid values stay in the date inputs so the person can see
+        // and fix their mistake; the query itself falls back to a safe range.
+        $formFrom = $from->toDateString();
+        $formTo = $to->toDateString();
+
+        $dateRangeError = null;
+        if ($from->gt($to)) {
+            $dateRangeError = 'The "To" date can\'t be earlier than the "From" date.';
+            $to = $from->copy()->endOfDay();
+        }
+
         $userId = $request->integer('user') ?: null;
         $type = array_key_exists((string) $request->query('type'), AuditLog::TYPES) ? $request->query('type') : null;
 
@@ -38,7 +54,7 @@ class AuditController extends Controller
         // what's needed to build this list.
         $hiddenIds = User::withoutGlobalScopes()->where('role', 'super_admin')->pluck('user_id')->all();
 
-        $data = ['tab' => $tab, 'from' => $from, 'to' => $to, 'userId' => $userId, 'type' => $type];
+        $data = ['tab' => $tab, 'from' => $from, 'to' => $to, 'formFrom' => $formFrom, 'formTo' => $formTo, 'userId' => $userId, 'type' => $type, 'dateRangeError' => $dateRangeError];
 
         if ($tab === 'orders') {
             $orders = Order::query()

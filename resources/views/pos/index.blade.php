@@ -19,6 +19,10 @@
             'type' => $t->topping_type,
             'left' => $maxCupsByTopping[$t->topping_id]['cups'] ?? null,
         ])->values();
+
+        $receiptUrl = $completedReceipt
+            ? route('receipts.show', ['order' => $completedReceipt->order_id, 'print' => 1])
+            : null;
     @endphp
 
     @if ($errors->any())
@@ -27,12 +31,9 @@
         </div>
     @endif
 
-    <div x-data="posApp()" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+    <div x-data="posApp()" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start pt-6">
 
-        {{-- Item grid --}}
         <div class="lg:col-span-2">
-
-            {{-- Category tabs — underline style, matches inventory/users/audit --}}
             <div class="flex gap-6 border-b border-black/10 dark:border-white/10 mb-5">
                 <template x-for="tab in categories" :key="tab.value">
                     <button type="button" @click="activeCategory = tab.value"
@@ -71,18 +72,18 @@
             </div>
         </div>
 
-        {{-- Current order panel --}}
-        <form method="POST" action="{{ route('pos.store') }}" class="bg-white dark:bg-woku-black/40 rounded-2xl border-2 border-black/20 dark:border-white/25 shadow-sm p-5 sticky top-6">
+        <form method="POST" action="{{ route('pos.store') }}"
+              class="bg-white dark:bg-woku-black/40 rounded-2xl border-2 border-black/20 dark:border-white/25 shadow-sm p-5 sticky top-6 h-[calc(100vh-6rem)] flex flex-col">
             @csrf
 
-            <div class="flex items-center justify-between pb-3 mb-3 border-b border-black/10 dark:border-white/15">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-black/10 dark:border-white/15 shrink-0">
                 <span class="text-xs font-medium text-woku-muted uppercase tracking-wide">Order No.</span>
                 <span class="text-sm font-semibold">#{{ $nextOrderNumber }}</span>
             </div>
 
-            <div class="divide-y divide-black/10 dark:divide-white/15 max-h-[40vh] overflow-y-auto -mx-1 px-1 pb-1 border-b border-black/10 dark:border-white/15">
+            <div class="flex-1 min-h-0 overflow-y-auto -mx-1 px-1">
                 <template x-for="(line, index) in cart" :key="line.uid">
-                    <div class="py-3 first:pt-0">
+                    <div class="py-3 border-b border-black/10 dark:border-white/15 last:border-0">
                         <input type="hidden" :name="'items['+index+'][menu_item_id]'" :value="line.menu_item_id">
                         <input type="hidden" :name="'items['+index+'][quantity]'" :value="line.quantity">
                         <input type="hidden" :name="'items['+index+'][topping_ids][0]'" :value="line.base_topping_id ?? ''">
@@ -140,8 +141,7 @@
                 </template>
             </div>
 
-            {{-- Discount --}}
-            <div class="py-4 border-b border-black/10 dark:border-white/15">
+            <div class="py-3 border-t border-black/10 dark:border-white/15 shrink-0">
                 <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5">Discount</p>
                 <div class="grid grid-cols-3 gap-1.5">
                     <template x-for="opt in [['none','None'],['senior','Senior'],['pwd','PWD']]" :key="opt[0]">
@@ -154,9 +154,12 @@
                 <input type="hidden" name="discount_type" x-model="discountType">
 
                 <template x-if="discountType !== 'none'">
-                    <div class="mt-2 space-y-1.5">
+                    <div class="mt-2 space-y-1.5 max-h-[28vh] overflow-y-auto">
                         <div>
                             <input type="text" name="dc_name" x-model="dcName" maxlength="100" placeholder="Cardholder name"
+                                autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false"
+                                data-lpignore="true" data-form-type="other" readonly
+                                @focus="$el.removeAttribute('readonly')"
                                 class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
                                         text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-xs
                                         focus:border-woku-red focus:ring-woku-red"
@@ -165,22 +168,43 @@
                                class="text-xs text-amber-600 mt-1">Required for this discount.</p>
                         </div>
                         <div>
-                            <input type="text" name="dc_id_number" x-model="dcIdNumber" maxlength="50"
-                                placeholder="ID number"
-                                class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
-                                        text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-xs
-                                        focus:border-woku-red focus:ring-woku-red">
-                            <p x-show="dcIdNumber.trim().length === 0"
+                            <input type="text" name="dc_id_number" x-model="dcIdNumber"
+                                :maxlength="discountType === 'pwd' ? 19 : 50"
+                                :placeholder="discountType === 'pwd' ? '01-0203-000-0000001' : 'Senior Citizen ID number'"
+                                :inputmode="discountType === 'pwd' ? 'numeric' : 'text'"
+                                autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false"
+                                data-lpignore="true" data-form-type="other" readonly
+                                @focus="$el.removeAttribute('readonly')"
+                                class="w-full rounded-lg border text-xs
+                                        bg-white dark:bg-white/5
+                                        text-woku-ink dark:text-woku-cream placeholder:text-woku-muted
+                                        focus:ring-woku-red"
+                                :class="{
+                                    'font-mono tracking-wider': discountType === 'pwd',
+                                    'border-woku-red focus:border-woku-red': ! dcIdValid,
+                                    'border-black/25 dark:border-white/30 focus:border-woku-red': dcIdValid,
+                                }"
+                                @keydown="discountType === 'pwd' ? blockIdKeys($event) : null"
+                                @paste="discountType === 'pwd' ? pasteId($event) : null"
+                                @input="discountType === 'pwd' ? formatId() : null">
+                            <p x-show="! dcIdNumber.trim()"
                                class="text-xs text-amber-600 mt-1">Required for this discount.</p>
-                            <p x-show="dcIdNumber.trim().length > 0 && dcIdNumber.trim().length < 4"
-                               class="text-xs text-amber-600 mt-1">ID number looks too short.</p>
+
+                            <template x-if="discountType === 'pwd' && dcIdNumber.trim() && ! dcIdValid">
+                                <p class="text-xs text-amber-600 mt-1">
+                                    Format should be <span class="font-mono">RR-PPMM-BBB-NNNNNNN</span>
+                                    (e.g. 01-0203-000-0000001).
+                                </p>
+                            </template>
+                            <template x-if="discountType === 'pwd' && dcIdValid">
+                                <p class="text-xs text-emerald-600 mt-1">PWD ID format valid.</p>
+                            </template>
                         </div>
                     </div>
                 </template>
             </div>
 
-            {{-- Totals --}}
-            <div class="py-4 space-y-1 text-sm border-b border-black/10 dark:border-white/15">
+            <div class="py-3 space-y-1 text-sm border-t border-black/10 dark:border-white/15 shrink-0">
                 <div class="flex justify-between text-woku-muted">
                     <span>Subtotal</span><span>₱<span x-text="subtotal.toFixed(2)"></span></span>
                 </div>
@@ -192,8 +216,7 @@
                 </div>
             </div>
 
-            {{-- Payment --}}
-            <div class="pt-4">
+            <div class="pt-3 border-t border-black/10 dark:border-white/15 shrink-0">
                 <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5">Payment</p>
                 <div class="grid grid-cols-2 gap-1.5 mb-2">
                     <button type="button" @click="paymentMethod = 'cash'"
@@ -221,9 +244,14 @@
                     <div>
                         <input type="text" name="gcash_trans_no" x-model="gcashTransNo" maxlength="13" inputmode="numeric"
                             placeholder="13-digit GCash reference"
+                            autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false"
+                            data-lpignore="true" data-form-type="other" readonly
+                            @focus="$el.removeAttribute('readonly')"
                             class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
                                     text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm
                                     focus:border-woku-red focus:ring-woku-red"
+                            @keydown="blockNonNumeric($event)"
+                            @paste="sanitizeNumberPaste($event)"
                             @input="gcashTransNo = gcashTransNo.replace(/\D/g, '').slice(0, 13)">
                         <p class="text-xs text-woku-muted mt-1">
                             <span x-text="gcashTransNo.length"></span>/13 digits
@@ -233,29 +261,26 @@
             </div>
 
             <button type="submit" :disabled="confirmDisabled"
-                    class="w-full mt-4 bg-woku-red hover:bg-woku-red-dark disabled:opacity-40 disabled:cursor-not-allowed text-woku-cream font-medium text-sm rounded-lg py-2.5 transition">
+                    class="w-full mt-3 bg-woku-red hover:bg-woku-red-dark disabled:opacity-40 disabled:cursor-not-allowed text-woku-cream font-medium text-sm rounded-lg py-2.5 transition shrink-0">
                 Confirm Order
             </button>
         </form>
 
-        {{-- Order summary: shows after an order is confirmed, closes when the cashier dismisses it --}}
+        {{-- Hidden iframe target for printing the receipt without leaving the POS --}}
+        <iframe x-ref="printFrame" style="position: fixed; width: 0; height: 0; border: 0; visibility: hidden;" aria-hidden="true"></iframe>
+
         @if ($completedReceipt)
             @php
                 $money = fn ($n) => ($n < 0 ? '−' : '').'₱'.number_format(abs($n), 2);
             @endphp
             <div x-show="summaryOpen" style="display: none;"
                  class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+                 @click.self="closeSummary()"
                  @keydown.escape.window="closeSummary()">
                 <div class="bg-white dark:bg-woku-black rounded-2xl border border-black/5 dark:border-white/10 shadow-xl w-full max-w-sm overflow-hidden">
-                    <div class="flex items-start justify-between gap-3 p-5 pb-3">
-                        <div>
-                            <p class="text-xs font-medium uppercase tracking-wide text-emerald-600">Order Completed</p>
-                            <h3 class="text-lg font-semibold">Order #{{ $completedReceipt->order_number }}</h3>
-                        </div>
-                        <button type="button" @click="closeSummary()" aria-label="Close" title="Close"
-                                class="shrink-0 w-8 h-8 -mt-1 -mr-1 flex items-center justify-center rounded-full text-woku-muted dark:text-woku-cream/70 hover:text-woku-red hover:bg-black/5 dark:hover:bg-white/5">
-                            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-                        </button>
+                    <div class="p-5 pb-3">
+                        <p class="text-xs font-medium uppercase tracking-wide text-emerald-600">Order Completed</p>
+                        <h3 class="text-lg font-semibold">Order #{{ $completedReceipt->order_number }}</h3>
                     </div>
 
                     <div class="px-5 text-sm">
@@ -308,11 +333,11 @@
                         </div>
                     </div>
 
-                    <div class="px-5 pb-4 flex gap-2">
-                        <a href="{{ route('receipts.show', ['order' => $completedReceipt->order_id, 'print' => 1]) }}"
-                           class="flex-1 inline-flex items-center justify-center py-2 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Print Receipt</a>
-                        <button type="button" @click="closeSummary()"
-                                class="flex-1 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">New Order</button>
+                    <div class="px-5 pb-4">
+                        <button type="button" @click="printReceipt('{{ $receiptUrl }}')"
+                                class="w-full inline-flex items-center justify-center py-2.5 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">
+                            Print Receipt
+                        </button>
                     </div>
                 </div>
             </div>
@@ -350,6 +375,94 @@
                     this.summaryOpen = false;
                 },
 
+                /**
+                 * Print the receipt without navigating away from the POS.
+                 *
+                 * Loads the receipt URL into a hidden iframe, waits for it to
+                 * finish rendering, then calls print() on the iframe's window.
+                 * The parent page never unloads, so the cashier stays on the
+                 * POS with a fresh order form.
+                 */
+                printReceipt(url) {
+                    const frame = this.$refs.printFrame;
+
+                    // One-shot load handler — remove after firing
+                    const onLoad = () => {
+                        frame.removeEventListener('load', onLoad);
+                        try {
+                            frame.contentWindow.focus();
+                            frame.contentWindow.print();
+                        } catch (e) {
+                            // Fallback: open in a new tab if iframe printing is blocked
+                            window.open(url, '_blank');
+                        }
+                    };
+
+                    frame.addEventListener('load', onLoad);
+                    frame.src = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
+
+                    // Dismiss the modal immediately — the print dialog is now
+                    // controlled by the OS/browser, not the page.
+                    this.closeSummary();
+                },
+
+                formatId() {
+                    let raw = String(this.dcIdNumber ?? '').replace(/\D/g, '');
+                    if (raw.length > 16) raw = raw.slice(0, 16);
+
+                    let out = '';
+                    if (raw.length > 0)  out += raw.slice(0, 2);
+                    if (raw.length > 2)  out += '-' + raw.slice(2, 6);
+                    if (raw.length > 6)  out += '-' + raw.slice(6, 9);
+                    if (raw.length > 9)  out += '-' + raw.slice(9, 16);
+
+                    this.dcIdNumber = out;
+                },
+
+                blockIdKeys(event) {
+                    const allowed = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End'];
+                    if (allowed.includes(event.key)) return;
+                    if ((event.ctrlKey || event.metaKey) && ['a', 'c', 'v', 'x'].includes(event.key.toLowerCase())) return;
+                    if (!/^[0-9]$/.test(event.key)) {
+                        event.preventDefault();
+                    }
+                },
+
+                pasteId(event) {
+                    event.preventDefault();
+                    const text = (event.clipboardData || window.clipboardData).getData('text');
+                    const digits = text.replace(/\D/g, '').slice(0, 16);
+                    this.dcIdNumber = digits;
+                    this.formatId();
+                },
+
+                get dcIdValid() {
+                    if (this.discountType === 'senior') {
+                        return this.dcIdNumber.trim().length > 0;
+                    }
+                    if (this.discountType === 'pwd') {
+                        const digits = String(this.dcIdNumber ?? '').replace(/\D/g, '');
+                        return digits.length === 16;
+                    }
+                    return true;
+                },
+
+                blockNonNumeric(event) {
+                    const allowed = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End'];
+                    if (allowed.includes(event.key)) return;
+                    if ((event.ctrlKey || event.metaKey) && ['a', 'c', 'v', 'x'].includes(event.key.toLowerCase())) return;
+                    if (!/^[0-9]$/.test(event.key)) {
+                        event.preventDefault();
+                    }
+                },
+
+                sanitizeNumberPaste(event) {
+                    event.preventDefault();
+                    const text = (event.clipboardData || window.clipboardData).getData('text');
+                    const clean = text.replace(/[^0-9]/g, '');
+                    document.execCommand('insertText', false, clean);
+                },
+
                 get filteredItems() {
                     return this.activeCategory === 'all'
                         ? this.menuItems
@@ -360,21 +473,13 @@
                 get extraToppings() { return this.toppings.filter(t => t.type === 'extra'); },
 
                 get confirmDisabled() {
-                    // Cart must have items
                     if (this.cart.length === 0) return true;
-
-                    // Cash: must cover the total
                     if (this.paymentMethod === 'cash' && this.tenderShort) return true;
-
-                    // GCash: exactly 13 digits
                     if (this.paymentMethod === 'gcash' && this.gcashTransNo.length !== 13) return true;
-
-                    // Discount selected: name and ID must be filled
                     if (this.discountType !== 'none') {
                         if (! this.dcName.trim()) return true;
-                        if (! this.dcIdNumber.trim() || this.dcIdNumber.trim().length < 4) return true;
+                        if (! this.dcIdValid) return true;
                     }
-
                     return false;
                 },
 
@@ -425,13 +530,10 @@
                 },
                 get discountAmount() {
                     if (this.discountType === 'none') return 0;
-                    const vatExempt = +(this.subtotal / 1.12).toFixed(2);
-                    return +(vatExempt * 0.20).toFixed(2);
+                    return +(this.subtotal * 0.20).toFixed(2);
                 },
                 get total() {
-                    if (this.discountType === 'none') return this.subtotal;
-                    const vatExempt = +(this.subtotal / 1.12).toFixed(2);
-                    return +(vatExempt - this.discountAmount).toFixed(2);
+                    return +(this.subtotal - this.discountAmount).toFixed(2);
                 },
                 get change() {
                     if (this.paymentMethod !== 'cash' || !this.amountTendered) return 0;

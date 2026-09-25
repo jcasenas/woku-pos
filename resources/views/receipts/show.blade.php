@@ -36,7 +36,10 @@
         @include('receipts._receipt')
     </div>
 
-    @if ($autoPrint)
+    {{-- Auto-print only when the page is opened as a normal tab (not embedded in
+         the POS's hidden iframe). The iframe path is triggered by the parent
+         calling contentWindow.print() after load — see pos/index.blade.php. --}}
+    @if ($autoPrint && ! request()->boolean('embedded'))
         <script>window.addEventListener('load', () => window.print());</script>
     @endif
 </x-app-layout>

@@ -10,8 +10,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Builds report data as plain arrays. The same array is rendered on screen
- * (reports/_report.blade.php), in the PDF (reports/pdf.blade.php) and in the
- * Excel file (ReportXlsx), so a report is defined in exactly one place.
+ * (reports/_report.blade.php), in the PDF (reports/pdf.blade.php) and in
+ * the Excel file (ReportXlsx), so a report is defined in exactly one place.
  *
  * Shape of a report:
  *   title, subtitle,
@@ -266,15 +266,6 @@ class ReportService
     // Stock variance — cashier counts vs system estimates
     // ------------------------------------------------------------------
 
-    /**
-     * Every stock count in range, with the system's estimate at that moment
-     * and the cashier/admin's physical count, side by side. Sorted by the
-     * largest absolute variance first so drift shows up at the top.
-     *
-     * Admin corrections are included — they're the same kind of observation
-     * (someone checked the shelf vs. the system) and the owner wants to see
-     * every instance. The `By` column shows who did it.
-     */
     public function stockVariance(Carbon $from, Carbon $to, string $period): array
     {
         $counts = InventoryTransaction::with('ingredient', 'user', 'stockCount')
@@ -287,8 +278,6 @@ class ReportService
 
     public function buildStockVariance(Collection $counts, Carbon $from, Carbon $to, string $period): array
     {
-        // Percentage variance is only meaningful when the system estimate
-        // was non-zero. For zero-estimate rows we leave the cell empty.
         $withMeta = $counts->map(function ($t) {
             $system = (float) $t->stockCount->system_est_quantity;
             $counted = (float) $t->stockCount->counted_quantity;
@@ -312,17 +301,12 @@ class ReportService
             ];
         });
 
-        // Sort: largest absolute variance first.
         $sorted = $withMeta->sortByDesc(fn ($row) => abs($row['variance']))->values();
 
-        // Only rows with a real variance count toward "drift" totals.
         $withVariance = $withMeta->filter(fn ($row) => $row['variance'] != 0);
 
-        // Distinct ingredients that showed any variance at all.
         $ingredientsWithVariance = $withVariance->pluck('ingredient.ingredient_name')->unique()->count();
 
-        // Sum of absolute variance — a rough "total units of drift" number
-        // without pretending to convert across units.
         $totalAbsVariance = (float) $withVariance->sum(fn ($row) => abs($row['variance']));
 
         $countRows = $sorted->map(fn ($row) => [
@@ -336,8 +320,6 @@ class ReportService
             $row['remarks'] ?? '',
         ])->all();
 
-        // Group by ingredient so the owner can see which items drift the most
-        // over the period, not just individual counts.
         $perIngredient = $withMeta->groupBy('ingredient.ingredient_name')
             ->map(fn ($group) => [
                 'name' => $group->first()['ingredient']->ingredient_name,
@@ -516,7 +498,7 @@ class ReportService
         $from = $date->copy()->startOfDay();
         $to = $date->copy()->endOfDay();
 
-        $orders = Order::with('items.menuItem', 'cashier')
+        $orders = Order::with('items.menuItem', 'items.toppings', 'cashier')
             ->completed()
             ->whereBetween('created_at', [$from, $to])
             ->when($cashierId, fn ($query) => $query->where('cashier_id', $cashierId))
@@ -547,17 +529,44 @@ class ReportService
             (float) $order->total,
         ])->values()->all();
 
-        $itemRows = $orders->flatMap(fn ($order) => $order->items)
-            ->groupBy('menu_item_id')
-            ->map(fn ($group) => [
-                'name' => $group->first()->menuItem->menu_name,
+        $allItems = $orders->flatMap(fn ($order) => $order->items);
+
+        // -----------------------------------------------------------------
+        // Items Sold — grouped by menu item + topping combination.
+        // Each distinct combination (e.g. "Chicken Woku Fan + Siomai") is
+        // one row. Cups with no toppings get their own "(no toppings)" row.
+        // -----------------------------------------------------------------
+        $grouped = $allItems->groupBy(function ($item) {
+            $toppingIds = $item->toppings->pluck('topping_id')->sort()->values()->all();
+            return $item->menu_item_id . '|' . implode(',', $toppingIds);
+        });
+
+        $itemRows = $grouped->map(function ($group) {
+            $first = $group->first();
+            $menuName = $first->menuItem->menu_name ?? '—';
+
+            // Topping names sorted alphabetically for a stable label
+            $toppingNames = $first->toppings
+                ->pluck('topping_name')
+                ->sort()
+                ->values()
+                ->all();
+
+            $label = $menuName;
+            if (! empty($toppingNames)) {
+                $label .= ' + ' . implode(' + ', $toppingNames);
+            }
+
+            return [
+                'name' => $label,
                 'cups' => (int) $group->sum('quantity'),
                 'revenue' => (float) $group->sum('line_total'),
-            ])
-            ->sortBy([['cups', 'desc'], ['name', 'asc']])
-            ->map(fn ($item) => [$item['name'], $item['cups'], $item['revenue']])
-            ->values()
-            ->all();
+            ];
+        })
+        ->sortBy([['cups', 'desc'], ['name', 'asc']])
+        ->map(fn ($row) => [$row['name'], $row['cups'], $row['revenue']])
+        ->values()
+        ->all();
 
         $net = (float) $orders->sum('total');
 
@@ -593,6 +602,7 @@ class ReportService
             'notes' => [
                 'Cash Sales is the cash to expect from sales. Add your opening cash float when counting the drawer.',
                 'Voided orders are not included in any total.',
+                'Items with toppings are listed as one line per combination (e.g. "Chicken Woku Fan + Siomai").',
             ],
         ];
     }

@@ -19,201 +19,195 @@
         $roleLabels = ['super_admin' => 'Super Admin', 'admin' => 'Admin', 'cashier' => 'Cashier'];
         $methods = ['cash' => 'Cash', 'gcash' => 'GCash'];
 
-        // Tab links keep the date range and person, but not the type filter (it only exists on Activity)
-        $keep = array_filter(['from' => $from->toDateString(), 'to' => $to->toDateString(), 'user' => $userId]);
+        $keep = array_filter(['from' => $formFrom, 'to' => $formTo, 'user' => $userId]);
     @endphp
 
-    <style>
-        .audit-page > * + * { margin-top: 1.75rem; }
-        .audit-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1.25rem; padding: 1.25rem 1.5rem; }
-        .audit-filters > div { min-width: 11rem; }
-        .audit-filters > div.audit-date { min-width: 10rem; }
-        .audit-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-        .audit-summary > div { padding: 1rem 1.25rem; }
-        .audit-title { margin: 0 0 0.875rem; }
-        @media (max-width: 640px) { .audit-summary { grid-template-columns: 1fr; } }
-    </style>
+    <div class="space-y-5">
 
-    <div class="audit-page">
-
-    {{-- Tabs — styled like inventory/_tabs.blade.php --}}
-    <div class="flex gap-6 border-b border-black/10 dark:border-white/10">
-        @foreach ($tabs as $key => $tabLabel)
-            <a href="{{ route('audit.index', ['tab' => $key] + $keep) }}"
-               class="pb-2 -mb-px text-sm font-medium border-b-2 {{ $tab === $key ? 'border-woku-red text-woku-red' : 'border-transparent text-woku-muted hover:text-woku-ink dark:hover:text-woku-cream' }}">
-                {{ $tabLabel }}
-            </a>
-        @endforeach
-    </div>
-
-    {{-- Filters --}}
-    <form method="GET" action="{{ route('audit.index') }}" class="{{ $card }} audit-filters">
-        <input type="hidden" name="tab" value="{{ $tab }}">
-
-        <div class="audit-date">
-            <label class="{{ $label }}">From</label>
-            <input type="date" name="from" value="{{ $from->toDateString() }}" class="{{ $input }}">
+        <div class="flex gap-6 border-b border-black/10 dark:border-white/10">
+            @foreach ($tabs as $key => $tabLabel)
+                <a href="{{ route('audit.index', ['tab' => $key] + $keep) }}"
+                   class="pb-2 -mb-px text-sm font-medium border-b-2 {{ $tab === $key ? 'border-woku-red text-woku-red' : 'border-transparent text-woku-muted hover:text-woku-ink dark:hover:text-woku-cream' }}">
+                    {{ $tabLabel }}
+                </a>
+            @endforeach
         </div>
-        <div class="audit-date">
-            <label class="{{ $label }}">To</label>
-            <input type="date" name="to" value="{{ $to->toDateString() }}" class="{{ $input }}">
-        </div>
-        <div>
-            <label class="{{ $label }}">{{ $tab === 'orders' ? 'Cashier' : 'Person' }}</label>
-            <select name="user" class="{{ $select }}">
-                <option value="" class="{{ $option }}">All Staff</option>
-                @foreach ($staff as $person)
-                    <option value="{{ $person->user_id }}" class="{{ $option }}" {{ $userId === $person->user_id ? 'selected' : '' }}>{{ $person->name }} ({{ $roleLabels[$person->role] ?? $person->role }})</option>
-                @endforeach
-            </select>
-        </div>
-        @if ($tab === 'activity')
-            <div>
-                <label class="{{ $label }}">Type</label>
-                <select name="type" class="{{ $select }}">
-                    <option value="" class="{{ $option }}">All Actions</option>
-                    @foreach (\App\Models\AuditLog::TYPES as $prefix => $typeLabel)
-                        <option value="{{ $prefix }}" class="{{ $option }}" {{ $type === $prefix ? 'selected' : '' }}>{{ $typeLabel }}</option>
+
+        @if ($dateRangeError)
+            <div class="flex items-start gap-3 text-sm text-woku-red bg-red-50 dark:bg-red-500/10 rounded-lg px-4 py-3 border border-red-200 dark:border-red-500/20">
+                <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/>
+                </svg>
+                <span>{{ $dateRangeError }}</span>
+            </div>
+        @endif
+
+        <form method="GET" action="{{ route('audit.index') }}"
+              x-data="{ from: '{{ $formFrom }}', to: '{{ $formTo }}' }"
+              class="{{ $card }} flex flex-wrap items-end gap-3 px-5 py-4">
+            <input type="hidden" name="tab" value="{{ $tab }}">
+
+            <div class="min-w-[9rem] shrink-0">
+                <label class="{{ $label }}">From</label>
+                <input type="date" name="from" x-model="from" :max="to || null" class="{{ $input }}">
+            </div>
+            <div class="min-w-[9rem] shrink-0">
+                <label class="{{ $label }}">To</label>
+                <input type="date" name="to" x-model="to" :min="from || null" class="{{ $input }}">
+            </div>
+            <div class="min-w-[10rem] shrink-0">
+                <label class="{{ $label }}">{{ $tab === 'orders' ? 'Cashier' : 'Person' }}</label>
+                <select name="user" class="{{ $select }}">
+                    <option value="" class="{{ $option }}">All Staff</option>
+                    @foreach ($staff as $person)
+                        <option value="{{ $person->user_id }}" class="{{ $option }}" {{ $userId === $person->user_id ? 'selected' : '' }}>{{ $person->name }} ({{ $roleLabels[$person->role] ?? $person->role }})</option>
                     @endforeach
                 </select>
             </div>
-        @endif
-        <button type="submit" class="{{ $primary }}">Apply</button>
-    </form>
+            @if ($tab === 'activity')
+                <div class="min-w-[10rem] shrink-0">
+                    <label class="{{ $label }}">Type</label>
+                    <select name="type" class="{{ $select }}">
+                        <option value="" class="{{ $option }}">All Actions</option>
+                        @foreach (\App\Models\AuditLog::TYPES as $prefix => $typeLabel)
+                            <option value="{{ $prefix }}" class="{{ $option }}" {{ $type === $prefix ? 'selected' : '' }}>{{ $typeLabel }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
+            <button type="submit" class="{{ $primary }} shrink-0">Apply</button>
+        </form>
 
-    @if ($tab === 'orders')
-        {{-- Summary --}}
-        <div class="audit-summary">
-            <div class="rounded-xl bg-woku-sand dark:bg-white/5 px-4 py-3">
-                <p class="text-xs text-woku-muted uppercase tracking-wide">Orders</p>
-                <p class="text-lg font-semibold mt-0.5">{{ number_format($totalOrders) }}</p>
+        @if ($tab === 'orders')
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="rounded-xl bg-woku-sand dark:bg-white/5 px-4 py-3">
+                    <p class="text-xs text-woku-muted uppercase tracking-wide">Orders</p>
+                    <p class="text-lg font-semibold mt-0.5">{{ number_format($totalOrders) }}</p>
+                </div>
+                <div class="rounded-xl bg-woku-sand dark:bg-white/5 px-4 py-3">
+                    <p class="text-xs text-woku-muted uppercase tracking-wide">Net Sales</p>
+                    <p class="text-lg font-semibold mt-0.5">₱{{ number_format($totalSales, 2) }}</p>
+                </div>
+                <div class="rounded-xl bg-woku-sand dark:bg-white/5 px-4 py-3">
+                    <p class="text-xs text-woku-muted uppercase tracking-wide">Voided</p>
+                    <p class="text-lg font-semibold mt-0.5">{{ number_format($voided) }}</p>
+                </div>
             </div>
-            <div class="rounded-xl bg-woku-sand dark:bg-white/5 px-4 py-3">
-                <p class="text-xs text-woku-muted uppercase tracking-wide">Net Sales</p>
-                <p class="text-lg font-semibold mt-0.5">₱{{ number_format($totalSales, 2) }}</p>
-            </div>
-            <div class="rounded-xl bg-woku-sand dark:bg-white/5 px-4 py-3">
-                <p class="text-xs text-woku-muted uppercase tracking-wide">Voided</p>
-                <p class="text-lg font-semibold mt-0.5">{{ number_format($voided) }}</p>
-            </div>
-        </div>
 
-        {{-- By cashier --}}
-        <div>
-        <p class="audit-title text-xs font-medium text-woku-muted uppercase tracking-wide">By Cashier</p>
-        <div class="{{ $card }} overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
-                        <th class="px-4 py-3 font-medium">Cashier</th>
-                        <th class="px-4 py-3 font-medium text-right">Orders</th>
-                        <th class="px-4 py-3 font-medium text-right">Cups</th>
-                        <th class="px-4 py-3 font-medium text-right">Net Sales</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($perCashier as $row)
-                        <tr class="border-b border-black/5 dark:border-white/5 last:border-0">
-                            <td class="px-4 py-3 font-medium">{{ $row['name'] }}</td>
-                            <td class="px-4 py-3 text-right">{{ number_format($row['orders']) }}</td>
-                            <td class="px-4 py-3 text-right">{{ number_format($row['cups']) }}</td>
-                            <td class="px-4 py-3 text-right">₱{{ number_format($row['sales'], 2) }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="4" class="px-4 py-6 text-center text-woku-muted">No orders in this period.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        </div>
+            <div>
+                <p class="mb-3 text-xs font-medium text-woku-muted uppercase tracking-wide">By Cashier</p>
+                <div class="{{ $card }} overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
+                                <th class="px-4 py-3 font-medium">Cashier</th>
+                                <th class="px-4 py-3 font-medium text-right">Orders</th>
+                                <th class="px-4 py-3 font-medium text-right">Cups</th>
+                                <th class="px-4 py-3 font-medium text-right">Net Sales</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($perCashier as $row)
+                                <tr class="border-b border-black/5 dark:border-white/5 last:border-0">
+                                    <td class="px-4 py-3 font-medium">{{ $row['name'] }}</td>
+                                    <td class="px-4 py-3 text-right">{{ number_format($row['orders']) }}</td>
+                                    <td class="px-4 py-3 text-right">{{ number_format($row['cups']) }}</td>
+                                    <td class="px-4 py-3 text-right">₱{{ number_format($row['sales'], 2) }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="4" class="px-4 py-6 text-center text-woku-muted">No orders in this period.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
 
-        {{-- Every order --}}
-        <div>
-        <p class="audit-title text-xs font-medium text-woku-muted uppercase tracking-wide">All Orders</p>
-        <div class="{{ $card }} overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
-                        <th class="px-4 py-3 font-medium">Order No.</th>
-                        <th class="px-4 py-3 font-medium">Date &amp; Time</th>
-                        <th class="px-4 py-3 font-medium">Cashier</th>
-                        <th class="px-4 py-3 font-medium text-right">Cups</th>
-                        <th class="px-4 py-3 font-medium">Payment</th>
-                        <th class="px-4 py-3 font-medium text-right">Total</th>
-                        <th class="px-4 py-3"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($rows as $order)
-                        <tr class="border-b border-black/5 dark:border-white/5 last:border-0">
-                            <td class="px-4 py-3 font-medium">
-                                #{{ $order->order_number }}
-                                @if ($order->order_status !== 'completed')
-                                    <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-red-50 text-woku-red">Voided</span>
-                                @endif
-                            </td>
-                            <td class="px-4 py-3 text-woku-muted">{{ $order->created_at->format('M j, g:i A') }}</td>
-                            <td class="px-4 py-3">{{ $order->cashier->name ?? '—' }}</td>
-                            <td class="px-4 py-3 text-right">{{ (int) $order->items_sum_quantity }}</td>
-                            <td class="px-4 py-3 text-woku-muted">{{ $methods[$order->payment_method] ?? $order->payment_method }}</td>
-                            <td class="px-4 py-3 text-right font-medium">₱{{ number_format($order->total, 2) }}</td>
-                            <td class="px-4 py-3 text-right"><a href="{{ route('receipts.show', $order) }}" class="{{ $link }}">View Receipt</a></td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="7" class="px-4 py-8 text-center text-woku-muted">No orders in this period.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        </div>
-    @else
-        <div class="{{ $card }} overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
-                        <th class="px-4 py-3 font-medium">When</th>
-                        <th class="px-4 py-3 font-medium">Person</th>
-                        <th class="px-4 py-3 font-medium">{{ $tab === 'logins' ? 'Event' : 'Action' }}</th>
-                        @if ($tab === 'activity')
-                            <th class="px-4 py-3 font-medium">Details</th>
-                        @endif
-                        <th class="px-4 py-3 font-medium">Device</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($rows as $entry)
-                        <tr class="border-b border-black/5 dark:border-white/5 last:border-0">
-                            <td class="px-4 py-3 text-woku-muted whitespace-nowrap">{{ $entry->created_at->format('M j, g:i:s A') }}</td>
-                            <td class="px-4 py-3">
-                                <span class="font-medium">{{ $entry->user->name ?? 'Unknown' }}</span>
-                                <span class="text-xs text-woku-muted">{{ $roleLabels[$entry->user->role ?? ''] ?? '' }}</span>
-                            </td>
-                            <td class="px-4 py-3">
-                                @if ($entry->action === 'auth.login')
-                                    <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Logged in</span>
-                                @elseif ($entry->action === 'auth.logout')
-                                    <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-sand dark:bg-white/10 text-woku-muted">Logged out</span>
-                                @else
-                                    {{ $entry->label() }}
-                                @endif
-                            </td>
+            <div>
+                <p class="mb-3 text-xs font-medium text-woku-muted uppercase tracking-wide">All Orders</p>
+                <div class="{{ $card }} overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
+                                <th class="px-4 py-3 font-medium">Order No.</th>
+                                <th class="px-4 py-3 font-medium">Date &amp; Time</th>
+                                <th class="px-4 py-3 font-medium">Cashier</th>
+                                <th class="px-4 py-3 font-medium text-right">Cups</th>
+                                <th class="px-4 py-3 font-medium">Payment</th>
+                                <th class="px-4 py-3 font-medium text-right">Total</th>
+                                <th class="px-4 py-3"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($rows as $order)
+                                <tr class="border-b border-black/5 dark:border-white/5 last:border-0">
+                                    <td class="px-4 py-3 font-medium">
+                                        #{{ $order->order_number }}
+                                        @if ($order->order_status !== 'completed')
+                                            <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-red-50 text-woku-red">Voided</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3 text-woku-muted">{{ $order->created_at->format('M j, g:i A') }}</td>
+                                    <td class="px-4 py-3">{{ $order->cashier->name ?? '—' }}</td>
+                                    <td class="px-4 py-3 text-right">{{ (int) $order->items_sum_quantity }}</td>
+                                    <td class="px-4 py-3 text-woku-muted">{{ $methods[$order->payment_method] ?? $order->payment_method }}</td>
+                                    <td class="px-4 py-3 text-right font-medium">₱{{ number_format($order->total, 2) }}</td>
+                                    <td class="px-4 py-3 text-right"><a href="{{ route('receipts.show', $order) }}" class="{{ $link }}">View Receipt</a></td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="7" class="px-4 py-8 text-center text-woku-muted">No orders in this period.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @else
+            <div class="{{ $card }} overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
+                            <th class="px-4 py-3 font-medium">When</th>
+                            <th class="px-4 py-3 font-medium">Person</th>
+                            <th class="px-4 py-3 font-medium">{{ $tab === 'logins' ? 'Event' : 'Action' }}</th>
                             @if ($tab === 'activity')
-                                <td class="px-4 py-3 text-woku-muted">{{ $entry->description }}</td>
+                                <th class="px-4 py-3 font-medium">Details</th>
                             @endif
-                            <td class="px-4 py-3 text-xs text-woku-muted">{{ $entry->ip_address ?? '—' }}</td>
+                            <th class="px-4 py-3 font-medium">Device</th>
                         </tr>
-                    @empty
-                        <tr><td colspan="{{ $tab === 'activity' ? 5 : 4 }}" class="px-4 py-8 text-center text-woku-muted">Nothing recorded in this period.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    @endif
+                    </thead>
+                    <tbody>
+                        @forelse ($rows as $entry)
+                            <tr class="border-b border-black/5 dark:border-white/5 last:border-0">
+                                <td class="px-4 py-3 text-woku-muted whitespace-nowrap">{{ $entry->created_at->format('M j, g:i:s A') }}</td>
+                                <td class="px-4 py-3">
+                                    <span class="font-medium">{{ $entry->user->name ?? 'Unknown' }}</span>
+                                    <span class="text-xs text-woku-muted">{{ $roleLabels[$entry->user->role ?? ''] ?? '' }}</span>
+                                </td>
+                                <td class="px-4 py-3">
+                                    @if ($entry->action === 'auth.login')
+                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Logged in</span>
+                                    @elseif ($entry->action === 'auth.logout')
+                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-sand dark:bg-white/10 text-woku-muted">Logged out</span>
+                                    @else
+                                        {{ $entry->label() }}
+                                    @endif
+                                </td>
+                                @if ($tab === 'activity')
+                                    <td class="px-4 py-3 text-woku-muted">{{ $entry->description }}</td>
+                                @endif
+                                <td class="px-4 py-3 text-xs text-woku-muted">{{ $entry->ip_address ?? '—' }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="{{ $tab === 'activity' ? 5 : 4 }}" class="px-4 py-8 text-center text-woku-muted">Nothing recorded in this period.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        @endif
 
-    <div>{{ $rows->links() }}</div>
+        <div>{{ $rows->links() }}</div>
 
-    @if ($tab === 'logins')
-        <p class="text-xs text-woku-muted">A logout is recorded when someone signs out or is deactivated. A session that simply times out isn't recorded.</p>
-    @endif
+        @if ($tab === 'logins')
+            <p class="text-xs text-woku-muted">A logout is recorded when someone signs out or is deactivated. A session that simply times out isn't recorded.</p>
+        @endif
     </div>
 </x-app-layout>

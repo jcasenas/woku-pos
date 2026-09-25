@@ -31,20 +31,22 @@ class StoreOrderRequest extends FormRequest
                 'regex:/^[\p{L}\s\.\'\-]+$/u',
             ],
 
-            // Senior IDs vary by municipality. PWD IDs are supposed to follow
-            // RR-PPMM-BBB-NNNNNNN, but old cards and non-standard issuances
-            // still exist. We accept any plausible ID string rather than
-            // blocking the sale on a card the cashier can't reformat.
-            // The number gets printed on the receipt verbatim, which is what
-            // compliance actually needs.
-            'dc_id_number' => [
-                Rule::requiredIf($hasDiscount),
-                'nullable',
-                'string',
-                'max:50',
-                'min:4',
-                'regex:/^[A-Za-z0-9\-\s\.]+$/',
-            ],
+            // Senior/PWD ID: standard Philippine format RR-PPMM-BBB-NNNNNNN
+            // (2 digits, dash, 4 digits, dash, 3 digits, dash, 7 digits).
+            // Senior IDs are OSCA-issued and vary by LGU — accept any reasonable string.
+// PWD IDs follow the national RR-PPMM-BBB-NNNNNNN format.
+'dc_id_number' => [
+    Rule::requiredIf($hasDiscount),
+    'nullable',
+    'string',
+    'max:50',
+    Rule::when($hasDiscount && $discountType === 'pwd', [
+        'regex:/^\d{2}-\d{4}-\d{3}-\d{7}$/',
+    ]),
+    Rule::when($hasDiscount && $discountType === 'senior', [
+        'regex:/^[A-Za-z0-9\-\s\.\/]+$/',
+    ]),
+],
 
             'payment_method' => ['required', Rule::in(['cash', 'gcash'])],
             'amount_tendered' => [Rule::requiredIf($paymentMethod === 'cash'), 'nullable', 'numeric', 'min:0'],
@@ -90,8 +92,7 @@ class StoreOrderRequest extends FormRequest
             'dc_name.regex' => 'Cardholder name cannot contain numbers.',
 
             'dc_id_number.required' => 'Enter the cardholder\'s ID number for this discount.',
-            'dc_id_number.regex' => 'ID number can only contain letters, numbers, dashes, spaces, and dots.',
-            'dc_id_number.min' => 'ID number looks too short — enter the full ID from the card.',
+            'dc_id_number.regex' => 'ID number must be in the format RR-PPMM-BBB-NNNNNNN (e.g. 01-0203-000-0000001).',
 
             'gcash_trans_no.required' => 'Enter the GCash reference number.',
             'gcash_trans_no.digits' => 'GCash reference number must be exactly 13 digits.',

@@ -7,7 +7,6 @@
     <title>{{ config('app.name', 'WokuPOS') }}</title>
 
     <script>
-        // Apply the saved theme before first paint
         if (localStorage.getItem('woku-theme') === 'dark') document.documentElement.classList.add('dark');
     </script>
 
@@ -16,20 +15,16 @@
 <body class="font-sans antialiased bg-woku-cream text-woku-ink dark:bg-woku-black dark:text-woku-cream">
     <div class="flex h-screen overflow-hidden">
 
-        {{-- Sidebar --}}
         <aside class="hidden sm:flex sm:flex-col w-20 shrink-0 bg-woku-sand dark:bg-woku-black border-r border-black/5 dark:border-transparent items-center py-4 gap-1">
             <div class="mb-4 w-10 h-10 rounded-full overflow-hidden bg-woku-red flex items-center justify-center" title="Woku Asian Food">
-            <img src="{{ asset('images/Woku_Logo.png') }}" alt="Woku Asian Food" class="w-full h-full object-cover">
-        </div>
+                <img src="{{ asset('images/Woku_Logo.png') }}" alt="Woku Asian Food" class="w-full h-full object-cover">
+            </div>
 
             @php
-                // Role-aware sidebar. Cashiers get the counter flow (POS, Count, Receipts);
-                // admins get the business panels (Home, Audit, Inventory, Users). Reports is
-                // shared. Super admin never reaches this layout.
                 $navItems = [
                     ['route' => 'dashboard', 'label' => 'Home', 'roles' => ['admin']],
                     ['route' => 'pos.index', 'label' => 'POS', 'roles' => ['cashier']],
-                    ['route' => 'stock-count.create', 'label' => 'Count', 'roles' => ['cashier', 'admin'], 'match' => ['stock-count.*']],
+                    ['route' => 'stock-count.create', 'label' => 'Stock Count', 'roles' => ['cashier', 'admin'], 'match' => ['stock-count.*']],
                     ['route' => 'receipts.index', 'label' => 'Receipts', 'roles' => ['cashier']],
                     ['route' => 'audit.index', 'label' => 'Audit', 'roles' => ['admin']],
                     ['route' => 'inventory.index', 'label' => 'Inventory', 'roles' => ['admin'], 'match' => ['inventory.*', 'products.*']],
@@ -46,9 +41,9 @@
                     $active = request()->routeIs(...$patterns);
                 @endphp
                 <a href="{{ route($item['route']) }}"
-                   class="w-14 py-2.5 rounded-xl flex flex-col items-center gap-1 text-[11px] transition
+                   class="w-14 py-2.5 rounded-xl flex flex-col items-center gap-1 text-[10px] text-center leading-tight px-1 transition
                           {{ $active ? 'bg-woku-red text-woku-cream' : 'text-woku-ink/60 hover:text-woku-ink hover:bg-black/5 dark:text-woku-cream/60 dark:hover:text-woku-cream dark:hover:bg-white/5' }}">
-                    <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                         @if ($item['route'] === 'dashboard')
                             <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
                             <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
@@ -89,32 +84,28 @@
             </div>
         </aside>
 
-        {{-- Main column --}}
         <div class="flex-1 flex flex-col min-w-0">
-
-            {{-- Topbar --}}
             <header class="flex items-center justify-between px-6 py-4 border-b border-black/5 dark:border-white/5">
                 <div>
                     <h1 class="text-lg font-semibold">{{ $header ?? 'Dashboard' }}</h1>
                     <p class="text-sm text-woku-muted">{{ now()->format('l, F j, Y') }}</p>
                 </div>
                 <div class="flex items-center gap-3">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Online
-                    </span>
                     <div class="flex items-center gap-2 pl-3 border-l border-black/25 dark:border-white/30">
                         <div class="w-8 h-8 rounded-full bg-woku-red text-woku-cream flex items-center justify-center text-sm font-semibold">
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                         </div>
                         <div class="leading-tight">
                             <p class="text-sm font-medium">{{ auth()->user()->name }}</p>
-                            <p class="text-xs text-woku-muted capitalize">{{ auth()->user()->displayRole() }}</p>
+                            <p class="text-xs text-woku-muted">{{ auth()->user()->displayRole() }}</p>
                         </div>
                     </div>
                 </div>
             </header>
 
-            <main class="flex-1 overflow-y-auto p-6">
+            {{-- No top padding: sticky headers inside pages can pin flush against
+                 the topbar. Each page adds its own top spacing where needed. --}}
+            <main class="flex-1 overflow-y-auto px-6 pb-6">
                 {{ $slot }}
             </main>
         </div>

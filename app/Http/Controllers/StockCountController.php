@@ -13,6 +13,10 @@ use Illuminate\View\View;
  * view is deliberately the same for both — it never loads current_stock,
  * so nothing on the screen can tip the counter off to what the system
  * thinks is on the shelf.
+ *
+ * Observation only — the count records what was found but does NOT
+ * change stock. Stock is only ever corrected through the Inventory
+ * module (StockCountService::correct()).
  */
 class StockCountController extends Controller
 {
@@ -35,15 +39,14 @@ class StockCountController extends Controller
 
         $result = $stockCount->submit($data['counts'], $data['remarks'] ?? [], $request->user());
 
-        $message = "Stock count submitted: {$result['counted']} ingredients counted";
+        $message = "Count submitted: {$result['counted']} ingredients counted";
         $message .= $result['variances'] > 0
             ? ", {$result['variances']} with a variance."
             : ', all matched.';
 
-        // Both roles can land here. Cashiers return to the POS; admins
-        // return to Inventory.
-        return $request->user()->isCashier()
-            ? redirect()->route('pos.index')->with('status', $message)
-            : redirect()->route('inventory.index')->with('status', $message);
+        // Stay in the Count Correction module after submitting, for both
+        // roles, so the cashier or admin can keep counting the next section
+        // without being bounced to POS or Inventory.
+        return redirect()->route('stock-count.create')->with('status', $message);
     }
 }

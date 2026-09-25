@@ -15,8 +15,6 @@
         . 'border border-woku-red/40 hover:border-woku-red '
         . 'text-woku-red hover:bg-woku-red/5 '
         . 'transition';
-        $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
-                . 'bg-woku-red hover:bg-woku-red-dark text-woku-cream transition';
         $option = 'dark:bg-woku-black dark:text-woku-cream';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
         $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
@@ -77,7 +75,7 @@
             @unless ($isCashier)
                 <div class="min-w-[10rem] shrink-0">
                     <label class="{{ $label }}">Report</label>
-                    <select name="report" x-model="report" class="{{ $select }}">
+                    <select name="report" x-model="report" @change="$el.form.submit()" class="{{ $select }}">
                         @foreach ($reportOptions as $value => $text)
                             <option value="{{ $value }}" class="{{ $option }}">{{ $text }}</option>
                         @endforeach
@@ -86,7 +84,7 @@
 
                 <div x-show="report !== 'shift'" class="min-w-[8rem] shrink-0">
                     <label class="{{ $label }}">Period</label>
-                    <select name="period" x-model="period" class="{{ $select }}">
+                    <select name="period" x-model="period" @change="$el.form.submit()" class="{{ $select }}">
                         <option value="week" class="{{ $option }}">Weekly</option>
                         <option value="month" class="{{ $option }}">Monthly</option>
                     </select>
@@ -95,13 +93,13 @@
 
             <div class="shrink-0">
                 <label class="{{ $label }}">Date</label>
-                <input type="date" name="date" x-model="pickedDate" class="{{ $input }}">
+                <input type="date" name="date" x-model="pickedDate" @change="$el.form.submit()" class="{{ $input }}">
             </div>
 
             @unless ($isCashier)
                 <div x-show="report === 'shift'" class="min-w-[10rem] shrink-0">
                     <label class="{{ $label }}">Cashier</label>
-                    <select name="cashier_id" class="{{ $select }}">
+                    <select name="cashier_id" @change="$el.form.submit()" class="{{ $select }}">
                         <option value="" class="{{ $option }}">All Staff</option>
                         @foreach ($staff as $person)
                             <option value="{{ $person->user_id }}" class="{{ $option }}" {{ (int) $filters['cashier_id'] === $person->user_id ? 'selected' : '' }}>{{ $person->name }}</option>
@@ -109,9 +107,6 @@
                     </select>
                 </div>
             @endunless
-
-            {{-- Run Report right after the filters --}}
-            <button type="submit" class="{{ $primary }} shrink-0 ml-2">Run Report</button>
 
             {{-- Spacer pushes exports to the far right --}}
             <div class="flex-1 min-w-[1rem]"></div>
