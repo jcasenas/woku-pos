@@ -20,8 +20,10 @@
              Inactive icons sit at 80% white — 60% reads too faint
              against pure black next to a bright content area. --}}
         <aside class="hidden sm:flex sm:flex-col w-20 shrink-0 bg-woku-black border-r border-woku-border dark:border-woku-border-dark items-center py-4 gap-1">
-            <div class="mb-4 w-10 h-10 rounded-full overflow-hidden bg-woku-red flex items-center justify-center" title="Woku Asian Food">
-                <img src="{{ asset('images/Woku_Logo.png') }}" alt="Woku Asian Food" class="w-full h-full object-cover">
+            {{-- Logo: no container color. It sits directly on the black
+                 sidebar, so a red circle behind it would only show as a rim. --}}
+            <div class="mb-4 w-14 h-14 flex items-center justify-center" title="Woku Asian Food">
+                <img src="{{ asset('images/Woku_Logo.png') }}" alt="Woku Asian Food" class="w-full h-full object-contain">
             </div>
 
             @php
@@ -89,9 +91,6 @@
         </aside>
 
         <div class="flex-1 flex flex-col min-w-0">
-            {{-- Header uses the page background color so the top of the
-                 screen reads as one continuous surface. The border still
-                 separates it from the scrollable content beneath. --}}
             <header class="flex items-center justify-between px-6 py-4 border-b border-woku-border dark:border-woku-border-dark bg-woku-bg dark:bg-woku-bg-dark">
                 <div>
                     <h1 class="text-lg font-semibold">{{ $header ?? 'Dashboard' }}</h1>

@@ -72,8 +72,21 @@
     {{-- Sales & revenue chart --}}
     <div class="{{ $card }} p-5 mb-6">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div>
+            <div class="flex items-center gap-4">
                 <h2 class="font-semibold">Sales &amp; Revenue</h2>
+
+                {{-- Legend. Both swatches sized to read as the same visual
+                     weight: a 12px square and a 12px rounded line. --}}
+                <div class="hidden sm:flex items-center gap-4 text-xs text-woku-muted">
+                    <span class="flex items-center gap-1.5">
+                        <span class="inline-block w-3 h-3 rounded-sm" style="background-color: rgba(225, 56, 45, 0.85);"></span>
+                        Revenue
+                    </span>
+                    <span class="flex items-center gap-1.5">
+                        <span class="inline-block w-3 h-1 rounded-full bg-woku-ink dark:bg-white"></span>
+                        Orders
+                    </span>
+                </div>
             </div>
             <div class="flex gap-2">
                 @foreach ([7 => 'Last 7 Days', 30 => 'Last 30 Days'] as $days => $rangeLabel)
@@ -83,9 +96,20 @@
             </div>
         </div>
 
+        {{-- Axis legend: what the left and right vertical scales mean.
+             Kept outside the SVG so it never collides with the topmost
+             tick value. px-[3.5rem] roughly aligns it to the plot edges
+             ($chart['left'] = 56px); tweak if it doesn't line up. --}}
+        <div class="flex items-center justify-between text-[10px] uppercase tracking-wide text-woku-muted mb-1 px-[3.5rem]">
+            <span>Revenue (₱)</span>
+            <span>Orders</span>
+        </div>
+
         <div class="text-woku-muted">
             <svg viewBox="0 0 {{ $chart['width'] }} {{ $chart['height'] }}" class="w-full h-auto" role="img"
                  aria-label="Revenue per day as bars and orders per day as a line">
+
+                {{-- Horizontal gridlines + tick values --}}
                 @foreach ($chart['ticks'] as $tick)
                     <line x1="{{ $chart['left'] }}" x2="{{ $chart['right'] }}" y1="{{ $tick['y'] }}" y2="{{ $tick['y'] }}"
                           stroke="currentColor" stroke-opacity="0.15"/>
@@ -93,12 +117,22 @@
                     <text x="{{ $chart['right'] + 8 }}" y="{{ $tick['y'] + 4 }}" text-anchor="start" font-size="11" fill="currentColor">{{ $tick['orders'] }}</text>
                 @endforeach
 
+                {{-- Zero line. Slightly stronger than the gridlines so that
+                     a column with no bar reads as "zero sales" rather than
+                     as missing data. --}}
+                <line x1="{{ $chart['left'] }}" x2="{{ $chart['right'] }}"
+                      y1="{{ $chart['baseline'] }}" y2="{{ $chart['baseline'] }}"
+                      stroke="currentColor" stroke-opacity="0.35"/>
+
+                {{-- Revenue bars --}}
                 @foreach ($chart['bars'] as $bar)
                     <rect x="{{ $bar['x'] }}" y="{{ $bar['y'] }}" width="{{ $bar['w'] }}" height="{{ $bar['h'] }}" rx="2" fill="#E1382D" fill-opacity="0.85">
                         <title>{{ $bar['tip'] }}</title>
                     </rect>
                 @endforeach
 
+                {{-- Orders line + dots. Uses currentColor so the same
+                     class controls stroke and fill in one place. --}}
                 <g class="text-woku-ink dark:text-white">
                     <polyline points="{{ $chart['line'] }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
                     @foreach ($chart['dots'] as $dot)
@@ -106,24 +140,32 @@
                     @endforeach
                 </g>
 
+                {{-- X-axis date labels --}}
                 @foreach ($chart['x_labels'] as $xLabel)
                     <text x="{{ $xLabel['x'] }}" y="{{ $chart['baseline'] + 20 }}" text-anchor="middle" font-size="11" fill="currentColor">{{ $xLabel['text'] }}</text>
                 @endforeach
             </svg>
         </div>
 
+        {{-- Summary totals — label left, value right, matching the KPI cards --}}
         <div class="grid grid-cols-3 gap-3 mt-4">
             <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
-                <p class="text-xs text-woku-muted uppercase tracking-wide">Revenue</p>
-                <p class="text-lg font-semibold mt-0.5 tabular-nums">₱{{ number_format($chart['totals']['revenue'], 2) }}</p>
+                <div class="flex items-baseline justify-between gap-3">
+                    <p class="text-xs text-woku-muted uppercase tracking-wide">Revenue</p>
+                    <p class="text-lg font-semibold tabular-nums text-right">₱{{ number_format($chart['totals']['revenue'], 2) }}</p>
+                </div>
             </div>
             <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
-                <p class="text-xs text-woku-muted uppercase tracking-wide">Orders</p>
-                <p class="text-lg font-semibold mt-0.5 tabular-nums">{{ number_format($chart['totals']['orders']) }}</p>
+                <div class="flex items-baseline justify-between gap-3">
+                    <p class="text-xs text-woku-muted uppercase tracking-wide">Orders</p>
+                    <p class="text-lg font-semibold tabular-nums text-right">{{ number_format($chart['totals']['orders']) }}</p>
+                </div>
             </div>
             <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
-                <p class="text-xs text-woku-muted uppercase tracking-wide">Average Per Day</p>
-                <p class="text-lg font-semibold mt-0.5 tabular-nums">₱{{ number_format($chart['totals']['average'], 2) }}</p>
+                <div class="flex items-baseline justify-between gap-3">
+                    <p class="text-xs text-woku-muted uppercase tracking-wide">Average Per Day</p>
+                    <p class="text-lg font-semibold tabular-nums text-right">₱{{ number_format($chart['totals']['average'], 2) }}</p>
+                </div>
             </div>
         </div>
     </div>
