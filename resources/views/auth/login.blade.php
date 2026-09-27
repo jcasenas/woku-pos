@@ -14,14 +14,19 @@
          alt=""
          class="fixed inset-0 w-full h-full object-cover -z-20">
 
-    <div class="fixed inset-0 bg-black/20 -z-10"></div>
+    {{-- Slightly stronger dim so the frosted card always sits on a
+         consistent dark backdrop regardless of viewport shape. --}}
+    <div class="fixed inset-0 bg-black/30 -z-10"></div>
 
     <div class="relative min-h-screen flex items-center justify-center px-6 py-12">
 
         <div class="w-full max-w-2xl">
 
+            {{-- Frosted glass card. The subtle white border keeps the card
+                 edge visible even as the backdrop shifts behind it. --}}
             <div class="rounded-3xl shadow-2xl overflow-hidden
-                        bg-woku-cream dark:bg-woku-black
+                        bg-white/85 dark:bg-woku-surface-dark/90 backdrop-blur-md
+                        border border-white/20 dark:border-white/10
                         flex flex-col md:flex-row">
 
                 <div class="md:w-2/5 flex items-center justify-center p-8 md:p-10"
@@ -33,7 +38,7 @@
 
                 <div class="md:w-3/5 p-8 md:p-10 flex flex-col justify-center">
 
-                    <h1 class="text-woku-ink dark:text-woku-cream font-semibold text-2xl mb-1">Log in</h1>
+                    <h1 class="text-woku-ink dark:text-white font-semibold text-2xl mb-1">Log in</h1>
                     <p class="text-woku-muted text-sm mb-6">Use the account given to you by an owner.</p>
 
                     @if (session('status'))
@@ -42,16 +47,16 @@
                         </div>
                     @endif
 
-                    <form method="POST" action="{{ route('login') }}" class="space-y-4" autocomplete="off" x-data="{ showPassword: false }">
+                    <form method="POST" action="{{ route('login') }}" class="space-y-5" autocomplete="off" x-data="{ showPassword: false }">
                         @csrf
 
                         <div>
-                            <label for="username" class="block text-sm font-medium text-woku-ink dark:text-woku-cream mb-1.5">Username</label>
+                            <label for="username" class="block text-sm font-medium text-woku-ink dark:text-white mb-1.5">Username</label>
                             <input id="username" type="text" name="username" value="{{ old('username') }}" required autofocus
                                    autocomplete="off" autocapitalize="none" spellcheck="false"
                                    class="w-full rounded-lg border-2 @error('username') border-woku-red @else border-black/20 dark:border-white/25 @enderror
                                           bg-white dark:bg-white/5
-                                          text-woku-ink dark:text-woku-cream placeholder:text-woku-muted
+                                          text-woku-ink dark:text-white placeholder:text-woku-muted
                                           focus:border-woku-red focus:ring-woku-red text-sm px-3 py-2.5">
                             @error('username')
                                 <p class="mt-1.5 text-xs text-woku-red">{{ $message }}</p>
@@ -59,20 +64,20 @@
                         </div>
 
                         <div>
-                            <label for="password" class="block text-sm font-medium text-woku-ink dark:text-woku-cream mb-1.5">Password</label>
+                            <label for="password" class="block text-sm font-medium text-woku-ink dark:text-white mb-1.5">Password</label>
                             <div class="relative" style="position: relative;">
                                 <input id="password" :type="showPassword ? 'text' : 'password'" name="password" required
                                        autocomplete="new-password"
                                        class="w-full rounded-lg border-2 @error('password') border-woku-red @else border-black/20 dark:border-white/25 @enderror
                                               bg-white dark:bg-white/5
-                                              text-woku-ink dark:text-woku-cream placeholder:text-woku-muted
+                                              text-woku-ink dark:text-white placeholder:text-woku-muted
                                               focus:border-woku-red focus:ring-woku-red text-sm px-3 py-2.5 pr-10">
                                 <button type="button"
                                         @click="showPassword = !showPassword"
                                         style="position: absolute; top: 0; bottom: 0; right: 0; display: flex; align-items: center;"
                                         :aria-label="showPassword ? 'Hide password' : 'Show password'"
                                         :title="showPassword ? 'Hide password' : 'Show password'"
-                                        class="px-3 text-woku-muted hover:text-woku-ink dark:hover:text-woku-cream transition">
+                                        class="px-3 text-woku-muted hover:text-woku-ink dark:hover:text-white transition">
                                     <svg x-show="!showPassword" viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
                                         <circle cx="12" cy="12" r="3"/>
@@ -90,10 +95,12 @@
                             @enderror
                         </div>
 
-                        <button type="submit"
-                                class="w-full bg-woku-red hover:bg-woku-red-dark text-woku-cream font-medium text-sm rounded-lg py-2.5 transition mt-2">
-                            Log In
-                        </button>
+                        <div class="pt-2">
+                            <button type="submit"
+                                    class="w-full bg-woku-red hover:bg-woku-red-dark text-white font-medium text-sm rounded-lg py-2.5 transition">
+                                Log In
+                            </button>
+                        </div>
                     </form>
                 </div>
             </div>

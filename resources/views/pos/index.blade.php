@@ -40,7 +40,7 @@
                             class="pb-2 -mb-px text-sm font-medium border-b-2 whitespace-nowrap transition"
                             :class="activeCategory === tab.value
                                 ? 'border-woku-red text-woku-red'
-                                : 'border-transparent text-woku-muted hover:text-woku-ink dark:hover:text-woku-cream'"
+                                : 'border-transparent text-woku-muted hover:text-woku-ink dark:hover:text-white'"
                             x-text="tab.label"></button>
                 </template>
             </div>
@@ -50,8 +50,8 @@
                     <button type="button" @click="addItem(item)" :disabled="shortage(item)"
                             class="text-left rounded-2xl p-4 border transition"
                             :class="shortage(item)
-                                ? 'bg-woku-sand dark:bg-white/5 border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed'
-                                : 'bg-white dark:bg-woku-black/40 border-black/25 dark:border-white/25 shadow-sm hover:border-woku-red hover:shadow-md'">
+                                ? 'bg-woku-bg dark:bg-white/5 border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed'
+                                : 'bg-white dark:bg-woku-surface-dark border-black/25 dark:border-white/25 shadow-sm hover:border-woku-red hover:shadow-md'">
                         <p class="font-medium text-sm leading-snug" x-text="item.name"></p>
                         <p class="text-xs text-woku-muted mt-1">From ₱<span x-text="item.base_price.toFixed(2)"></span></p>
                         <template x-if="shortage(item)">
@@ -72,199 +72,214 @@
             </div>
         </div>
 
-        <form method="POST" action="{{ route('pos.store') }}"
-              class="bg-white dark:bg-woku-black/40 rounded-2xl border-2 border-black/20 dark:border-white/25 shadow-sm p-5 sticky top-6 h-[calc(100vh-6rem)] flex flex-col">
-            @csrf
+        <div>
+            <form method="POST" action="{{ route('pos.store') }}"
+                  class="bg-white dark:bg-woku-surface-dark rounded-2xl border-2 border-black/20 dark:border-white/25 shadow-sm p-5
+                         lg:h-[calc(100vh-6rem)] flex flex-col overflow-hidden">
+                @csrf
 
-            <div class="flex items-center justify-between pb-3 mb-3 border-b border-black/10 dark:border-white/15 shrink-0">
-                <span class="text-xs font-medium text-woku-muted uppercase tracking-wide">Order No.</span>
-                <span class="text-sm font-semibold">#{{ $nextOrderNumber }}</span>
-            </div>
+                <div class="flex items-center justify-between pb-3 mb-3 border-b border-black/10 dark:border-white/15 shrink-0">
+                    <span class="text-xs font-medium text-woku-muted uppercase tracking-wide">Order No.</span>
+                    <span class="text-sm font-semibold">#{{ $nextOrderNumber }}</span>
+                </div>
 
-            <div class="flex-1 min-h-0 overflow-y-auto -mx-1 px-1">
-                <template x-for="(line, index) in cart" :key="line.uid">
-                    <div class="py-3 border-b border-black/10 dark:border-white/15 last:border-0">
-                        <input type="hidden" :name="'items['+index+'][menu_item_id]'" :value="line.menu_item_id">
-                        <input type="hidden" :name="'items['+index+'][quantity]'" :value="line.quantity">
-                        <input type="hidden" :name="'items['+index+'][topping_ids][0]'" :value="line.base_topping_id ?? ''">
-                        <input type="hidden" :name="'items['+index+'][topping_ids][1]'" :value="line.extra_topping_id ?? ''">
+                <div class="flex-1 min-h-0 overflow-y-auto -mx-1 px-1">
+                    <template x-for="(line, index) in cart" :key="line.uid">
+                        <div class="py-3 border-b border-black/10 dark:border-white/15 last:border-0">
+                            <input type="hidden" :name="'items['+index+'][menu_item_id]'" :value="line.menu_item_id">
+                            <input type="hidden" :name="'items['+index+'][quantity]'" :value="line.quantity">
+                            <input type="hidden" :name="'items['+index+'][topping_ids][0]'" :value="line.base_topping_id ?? ''">
+                            <input type="hidden" :name="'items['+index+'][topping_ids][1]'" :value="line.extra_topping_id ?? ''">
 
-                        <div class="flex items-start justify-between gap-2">
-                            <p class="text-sm font-medium leading-snug" x-text="line.name"></p>
-                            <button type="button" @click="removeLine(index)" aria-label="Remove item" title="Remove"
-                                    class="shrink-0 w-7 h-7 -mt-1 -mr-1 flex items-center justify-center rounded-full text-woku-red hover:bg-red-50 dark:hover:bg-red-500/10">
-                                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-                            </button>
-                        </div>
-
-                        <template x-if="line.has_toppings">
-                            <div class="mt-2 space-y-1.5">
-                                <select x-model="line.base_topping_id" @change="recomputeLine(line)"
-                                    class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-black
-                                    text-woku-ink dark:text-woku-cream text-xs focus:border-woku-red focus:ring-woku-red dark:[color-scheme:dark]">
-                                    <option value="" class="dark:bg-woku-black dark:text-woku-cream">No base topping</option>
-                                    <template x-for="t in baseToppings" :key="t.id">
-                                        <option x-show="toppingFits(line, t)" :value="t.id"
-                                                x-text="t.name + ' (+₱' + t.price.toFixed(2) + ')'"
-                                                class="dark:bg-woku-black dark:text-woku-cream"></option>
-                                    </template>
-                                </select>
-
-                                <select x-model="line.extra_topping_id" @change="recomputeLine(line)"
-                                    class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-black
-                                    text-woku-ink dark:text-woku-cream text-xs focus:border-woku-red focus:ring-woku-red dark:[color-scheme:dark]">
-                                    <option value="" class="dark:bg-woku-black dark:text-woku-cream">No extra topping</option>
-                                    <template x-for="t in extraToppings" :key="t.id">
-                                        <option x-show="toppingFits(line, t)" :value="t.id"
-                                                x-text="t.name + ' (+₱' + t.price.toFixed(2) + ')'"
-                                                class="dark:bg-woku-black dark:text-woku-cream"></option>
-                                    </template>
-                                </select>
+                            <div class="flex items-start justify-between gap-2">
+                                <p class="text-sm font-medium leading-snug" x-text="line.name"></p>
+                                <button type="button" @click="removeLine(index)" aria-label="Remove item" title="Remove"
+                                        class="shrink-0 w-7 h-7 -mt-1 -mr-1 flex items-center justify-center rounded-full text-woku-red hover:bg-red-50 dark:hover:bg-red-500/10">
+                                    <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                                </button>
                             </div>
-                        </template>
 
-                        <div class="flex items-center justify-between mt-2">
-                            <div class="flex items-center gap-2">
-                                <span class="text-xs font-medium text-woku-muted uppercase tracking-wide mr-1">Qty</span>
-                                <button type="button" @click="changeQty(line, -1)" class="w-6 h-6 rounded-full bg-woku-sand dark:bg-white/10 text-sm">&minus;</button>
-                                <span class="text-sm w-5 text-center" x-text="line.quantity"></span>
-                                <button type="button" @click="changeQty(line, 1)" :disabled="!canAddCup(line)"
-                                        class="w-6 h-6 rounded-full bg-woku-sand dark:bg-white/10 text-sm disabled:opacity-40 disabled:cursor-not-allowed">+</button>
+                            <template x-if="line.has_toppings">
+                                <div class="mt-2 space-y-1.5">
+                                    <select x-model="line.base_topping_id" @change="recomputeLine(line)"
+                                        class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark
+                                        text-woku-ink dark:text-white text-xs focus:border-woku-red focus:ring-woku-red dark:[color-scheme:dark]">
+                                        <option value="" class="dark:bg-woku-surface-dark dark:text-white">No base topping</option>
+                                        <template x-for="t in baseToppings" :key="t.id">
+                                            <option x-show="toppingFits(line, t)" :value="t.id"
+                                                    x-text="t.name + ' (+₱' + t.price.toFixed(2) + ')'"
+                                                    class="dark:bg-woku-surface-dark dark:text-white"></option>
+                                        </template>
+                                    </select>
+
+                                    <select x-model="line.extra_topping_id" @change="recomputeLine(line)"
+                                        class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark
+                                        text-woku-ink dark:text-white text-xs focus:border-woku-red focus:ring-woku-red dark:[color-scheme:dark]">
+                                        <option value="" class="dark:bg-woku-surface-dark dark:text-white">No extra topping</option>
+                                        <template x-for="t in extraToppings" :key="t.id">
+                                            <option x-show="toppingFits(line, t)" :value="t.id"
+                                                    x-text="t.name + ' (+₱' + t.price.toFixed(2) + ')'"
+                                                    class="dark:bg-woku-surface-dark dark:text-white"></option>
+                                        </template>
+                                    </select>
+                                </div>
+                            </template>
+
+                            <div class="flex items-center justify-between mt-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-medium text-woku-muted uppercase tracking-wide mr-1">Qty</span>
+                                    <button type="button" @click="changeQty(line, -1)" class="w-6 h-6 rounded-full bg-woku-bg dark:bg-white/10 text-sm">&minus;</button>
+                                    <span class="text-sm w-5 text-center" x-text="line.quantity"></span>
+                                    <button type="button" @click="changeQty(line, 1)" :disabled="!canAddCup(line)"
+                                            class="w-6 h-6 rounded-full bg-woku-bg dark:bg-white/10 text-sm disabled:opacity-40 disabled:cursor-not-allowed">+</button>
+                                </div>
+                                <span class="text-sm font-medium">₱<span x-text="line.line_total.toFixed(2)"></span></span>
                             </div>
-                            <span class="text-sm font-medium">₱<span x-text="line.line_total.toFixed(2)"></span></span>
                         </div>
-                    </div>
-                </template>
+                    </template>
 
-                <template x-if="cart.length === 0">
-                    <p class="text-sm text-woku-muted text-center py-6">No items yet</p>
-                </template>
-            </div>
-
-            <div class="py-3 border-t border-black/10 dark:border-white/15 shrink-0">
-                <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5">Discount</p>
-                <div class="grid grid-cols-3 gap-1.5">
-                    <template x-for="opt in [['none','None'],['senior','Senior'],['pwd','PWD']]" :key="opt[0]">
-                        <button type="button" @click="discountType = opt[0]"
-                                class="py-1.5 rounded-lg text-xs font-medium border"
-                                :class="discountType === opt[0] ? 'bg-woku-red text-woku-cream border-woku-red' : 'border-black/25 dark:border-white/30 text-woku-muted'"
-                                x-text="opt[1]"></button>
+                    <template x-if="cart.length === 0">
+                        <p class="text-sm text-woku-muted text-center py-6">No items yet</p>
                     </template>
                 </div>
-                <input type="hidden" name="discount_type" x-model="discountType">
 
-                <template x-if="discountType !== 'none'">
-                    <div class="mt-2 space-y-1.5 max-h-[28vh] overflow-y-auto">
+                <div class="pt-3 border-t border-black/10 dark:border-white/15 shrink-0">
+                    <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5">Discount</p>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <template x-for="opt in [['none','None'],['senior','Senior'],['pwd','PWD']]" :key="opt[0]">
+                            <button type="button" @click="discountType = opt[0]"
+                                    class="py-1.5 rounded-lg text-xs font-medium border"
+                                    :class="discountType === opt[0] ? 'bg-woku-red text-white border-woku-red' : 'border-black/25 dark:border-white/30 text-woku-muted'"
+                                    x-text="opt[1]"></button>
+                        </template>
+                    </div>
+                    <input type="hidden" name="discount_type" x-model="discountType">
+
+                    <template x-if="discountType !== 'none'">
+                        <div class="mt-2 space-y-1.5">
+                            <div>
+                                <input type="text" name="dc_name" x-model="dcName" maxlength="100" placeholder="Cardholder name"
+                                    autocomplete="new-password" autocorrect="off" autocapitalize="words" spellcheck="false"
+                                    data-lpignore="true" data-form-type="other" readonly
+                                    @focus="$el.removeAttribute('readonly')"
+                                    class="w-full rounded-lg border text-xs
+                                            bg-white dark:bg-white/5
+                                            text-woku-ink dark:text-white placeholder:text-woku-muted
+                                            focus:ring-woku-red"
+                                    :class="{
+                                        'border-woku-red focus:border-woku-red': dcName.trim().length > 0 && dcName.trim().length < 3,
+                                        'border-black/25 dark:border-white/30 focus:border-woku-red': ! (dcName.trim().length > 0 && dcName.trim().length < 3),
+                                    }"
+                                    @input="dcName = titleCase($event.target.value)">
+                                <p x-show="! dcName.trim()"
+                                   class="text-xs text-amber-600 mt-1">Required for this discount.</p>
+                                <p x-show="dcName.trim().length > 0 && dcName.trim().length < 3"
+                                   class="text-xs text-amber-600 mt-1">Name looks too short — enter the full name.</p>
+                            </div>
+
+                            <div>
+                                <input type="text" name="dc_id_number" x-model="dcIdNumber"
+                                    :maxlength="discountType === 'pwd' ? 19 : 50"
+                                    :placeholder="discountType === 'pwd' ? '01-0203-000-0000001' : 'Senior Citizen ID number'"
+                                    :inputmode="discountType === 'pwd' ? 'numeric' : 'text'"
+                                    autocomplete="new-password" autocorrect="off" autocapitalize="characters" spellcheck="false"
+                                    data-lpignore="true" data-form-type="other" readonly
+                                    @focus="$el.removeAttribute('readonly')"
+                                    class="w-full rounded-lg border text-xs
+                                            bg-white dark:bg-white/5
+                                            text-woku-ink dark:text-white placeholder:text-woku-muted
+                                            focus:ring-woku-red"
+                                    :class="{
+                                        'font-mono tracking-wider': discountType === 'pwd',
+                                        'border-woku-red focus:border-woku-red': ! dcIdValid,
+                                        'border-black/25 dark:border-white/30 focus:border-woku-red': dcIdValid,
+                                    }"
+                                    @keydown="discountType === 'pwd' ? blockIdKeys($event) : null"
+                                    @paste="discountType === 'pwd' ? pasteId($event) : null"
+                                    @input="discountType === 'pwd' ? formatId() : forceUpperId()">
+                                <p x-show="! dcIdNumber.trim()"
+                                   class="text-xs text-amber-600 mt-1">Required for this discount.</p>
+
+                                <template x-if="dcIdNumber.trim() && dcIdNumber.trim().length < 4">
+                                    <p class="text-xs text-amber-600 mt-1">ID number looks too short — enter the full ID from the card.</p>
+                                </template>
+
+                                <template x-if="discountType === 'pwd' && dcIdNumber.trim().length >= 4 && ! dcIdValid">
+                                    <p class="text-xs text-amber-600 mt-1">
+                                        Format should be <span class="font-mono">RR-PPMM-BBB-NNNNNNN</span>
+                                        (e.g. 01-0203-000-0000001).
+                                    </p>
+                                </template>
+                                <template x-if="discountType === 'pwd' && dcIdValid">
+                                    <p class="text-xs text-emerald-600 mt-1">PWD ID format valid.</p>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <div class="py-3 space-y-1 text-sm border-t border-black/10 dark:border-white/15 shrink-0">
+                    <div class="flex justify-between text-woku-muted">
+                        <span>Subtotal</span><span>₱<span x-text="subtotal.toFixed(2)"></span></span>
+                    </div>
+                    <div class="flex justify-between text-woku-muted" x-show="discountType !== 'none'">
+                        <span>Discount</span><span>&minus;₱<span x-text="discountAmount.toFixed(2)"></span></span>
+                    </div>
+                    <div class="flex justify-between font-semibold text-base pt-1">
+                        <span>Total</span><span>₱<span x-text="total.toFixed(2)"></span></span>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-black/10 dark:border-white/15 shrink-0">
+                    <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5">Payment</p>
+                    <div class="grid grid-cols-2 gap-1.5 mb-2">
+                        <button type="button" @click="paymentMethod = 'cash'"
+                                class="py-1.5 rounded-lg text-xs font-medium border"
+                                :class="paymentMethod === 'cash' ? 'bg-woku-red text-white border-woku-red' : 'border-black/25 dark:border-white/30 text-woku-muted'">Cash</button>
+                        <button type="button" @click="paymentMethod = 'gcash'"
+                                class="py-1.5 rounded-lg text-xs font-medium border"
+                                :class="paymentMethod === 'gcash' ? 'bg-woku-red text-white border-woku-red' : 'border-black/25 dark:border-white/30 text-woku-muted'">GCash</button>
+                    </div>
+                    <input type="hidden" name="payment_method" x-model="paymentMethod">
+
+                    <template x-if="paymentMethod === 'cash'">
                         <div>
-                            <input type="text" name="dc_name" x-model="dcName" maxlength="100" placeholder="Cardholder name"
+                            <input type="number" step="0.01" min="0" name="amount_tendered" x-model.number="amountTendered"
+                                placeholder="Amount tendered"
+                                class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
+                                        text-woku-ink dark:text-white placeholder:text-woku-muted text-sm
+                                        focus:border-woku-red focus:ring-woku-red">
+                            <p class="text-xs text-woku-muted mt-1">Change: ₱<span x-text="change.toFixed(2)"></span></p>
+                            <p class="text-xs text-woku-red mt-1" x-show="amountTendered && tenderShort">Amount tendered is less than the total due.</p>
+                        </div>
+                    </template>
+
+                    <template x-if="paymentMethod === 'gcash'">
+                        <div>
+                            <input type="text" name="gcash_trans_no" x-model="gcashTransNo" maxlength="13" inputmode="numeric"
+                                placeholder="13-digit GCash reference"
                                 autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false"
                                 data-lpignore="true" data-form-type="other" readonly
                                 @focus="$el.removeAttribute('readonly')"
                                 class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
-                                        text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-xs
+                                        text-woku-ink dark:text-white placeholder:text-woku-muted text-sm
                                         focus:border-woku-red focus:ring-woku-red"
-                                @input="dcName = dcName.replace(/[0-9]/g, '')">
-                            <p x-show="! dcName.trim()"
-                               class="text-xs text-amber-600 mt-1">Required for this discount.</p>
+                                @keydown="blockNonNumeric($event)"
+                                @paste="sanitizeNumberPaste($event)"
+                                @input="gcashTransNo = gcashTransNo.replace(/\D/g, '').slice(0, 13)">
+                            <p class="text-xs text-woku-muted mt-1">
+                                <span x-text="gcashTransNo.length"></span>/13 digits
+                            </p>
                         </div>
-                        <div>
-                            <input type="text" name="dc_id_number" x-model="dcIdNumber"
-                                :maxlength="discountType === 'pwd' ? 19 : 50"
-                                :placeholder="discountType === 'pwd' ? '01-0203-000-0000001' : 'Senior Citizen ID number'"
-                                :inputmode="discountType === 'pwd' ? 'numeric' : 'text'"
-                                autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false"
-                                data-lpignore="true" data-form-type="other" readonly
-                                @focus="$el.removeAttribute('readonly')"
-                                class="w-full rounded-lg border text-xs
-                                        bg-white dark:bg-white/5
-                                        text-woku-ink dark:text-woku-cream placeholder:text-woku-muted
-                                        focus:ring-woku-red"
-                                :class="{
-                                    'font-mono tracking-wider': discountType === 'pwd',
-                                    'border-woku-red focus:border-woku-red': ! dcIdValid,
-                                    'border-black/25 dark:border-white/30 focus:border-woku-red': dcIdValid,
-                                }"
-                                @keydown="discountType === 'pwd' ? blockIdKeys($event) : null"
-                                @paste="discountType === 'pwd' ? pasteId($event) : null"
-                                @input="discountType === 'pwd' ? formatId() : null">
-                            <p x-show="! dcIdNumber.trim()"
-                               class="text-xs text-amber-600 mt-1">Required for this discount.</p>
-
-                            <template x-if="discountType === 'pwd' && dcIdNumber.trim() && ! dcIdValid">
-                                <p class="text-xs text-amber-600 mt-1">
-                                    Format should be <span class="font-mono">RR-PPMM-BBB-NNNNNNN</span>
-                                    (e.g. 01-0203-000-0000001).
-                                </p>
-                            </template>
-                            <template x-if="discountType === 'pwd' && dcIdValid">
-                                <p class="text-xs text-emerald-600 mt-1">PWD ID format valid.</p>
-                            </template>
-                        </div>
-                    </div>
-                </template>
-            </div>
-
-            <div class="py-3 space-y-1 text-sm border-t border-black/10 dark:border-white/15 shrink-0">
-                <div class="flex justify-between text-woku-muted">
-                    <span>Subtotal</span><span>₱<span x-text="subtotal.toFixed(2)"></span></span>
+                    </template>
                 </div>
-                <div class="flex justify-between text-woku-muted" x-show="discountType !== 'none'">
-                    <span>Discount</span><span>&minus;₱<span x-text="discountAmount.toFixed(2)"></span></span>
-                </div>
-                <div class="flex justify-between font-semibold text-base pt-1">
-                    <span>Total</span><span>₱<span x-text="total.toFixed(2)"></span></span>
-                </div>
-            </div>
 
-            <div class="pt-3 border-t border-black/10 dark:border-white/15 shrink-0">
-                <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5">Payment</p>
-                <div class="grid grid-cols-2 gap-1.5 mb-2">
-                    <button type="button" @click="paymentMethod = 'cash'"
-                            class="py-1.5 rounded-lg text-xs font-medium border"
-                            :class="paymentMethod === 'cash' ? 'bg-woku-red text-woku-cream border-woku-red' : 'border-black/25 dark:border-white/30 text-woku-muted'">Cash</button>
-                    <button type="button" @click="paymentMethod = 'gcash'"
-                            class="py-1.5 rounded-lg text-xs font-medium border"
-                            :class="paymentMethod === 'gcash' ? 'bg-woku-red text-woku-cream border-woku-red' : 'border-black/25 dark:border-white/30 text-woku-muted'">GCash</button>
-                </div>
-                <input type="hidden" name="payment_method" x-model="paymentMethod">
-
-                <template x-if="paymentMethod === 'cash'">
-                    <div>
-                        <input type="number" step="0.01" min="0" name="amount_tendered" x-model.number="amountTendered"
-                            placeholder="Amount tendered"
-                            class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
-                                    text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm
-                                    focus:border-woku-red focus:ring-woku-red">
-                        <p class="text-xs text-woku-muted mt-1">Change: ₱<span x-text="change.toFixed(2)"></span></p>
-                        <p class="text-xs text-woku-red mt-1" x-show="amountTendered && tenderShort">Amount tendered is less than the total due.</p>
-                    </div>
-                </template>
-
-                <template x-if="paymentMethod === 'gcash'">
-                    <div>
-                        <input type="text" name="gcash_trans_no" x-model="gcashTransNo" maxlength="13" inputmode="numeric"
-                            placeholder="13-digit GCash reference"
-                            autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false"
-                            data-lpignore="true" data-form-type="other" readonly
-                            @focus="$el.removeAttribute('readonly')"
-                            class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
-                                    text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm
-                                    focus:border-woku-red focus:ring-woku-red"
-                            @keydown="blockNonNumeric($event)"
-                            @paste="sanitizeNumberPaste($event)"
-                            @input="gcashTransNo = gcashTransNo.replace(/\D/g, '').slice(0, 13)">
-                        <p class="text-xs text-woku-muted mt-1">
-                            <span x-text="gcashTransNo.length"></span>/13 digits
-                        </p>
-                    </div>
-                </template>
-            </div>
-
-            <button type="submit" :disabled="confirmDisabled"
-                    class="w-full mt-3 bg-woku-red hover:bg-woku-red-dark disabled:opacity-40 disabled:cursor-not-allowed text-woku-cream font-medium text-sm rounded-lg py-2.5 transition shrink-0">
-                Confirm Order
-            </button>
-        </form>
+                <button type="submit" :disabled="confirmDisabled"
+                        class="w-full mt-3 bg-woku-red hover:bg-woku-red-dark disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium text-sm rounded-lg py-2.5 transition shrink-0">
+                    Confirm Order
+                </button>
+            </form>
+        </div>
 
         {{-- Hidden iframe target for printing the receipt without leaving the POS --}}
         <iframe x-ref="printFrame" style="position: fixed; width: 0; height: 0; border: 0; visibility: hidden;" aria-hidden="true"></iframe>
@@ -277,7 +292,7 @@
                  class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
                  @click.self="closeSummary()"
                  @keydown.escape.window="closeSummary()">
-                <div class="bg-white dark:bg-woku-black rounded-2xl border border-black/5 dark:border-white/10 shadow-xl w-full max-w-sm overflow-hidden">
+                <div class="bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl w-full max-w-sm overflow-hidden">
                     <div class="p-5 pb-3">
                         <p class="text-xs font-medium uppercase tracking-wide text-emerald-600">Order Completed</p>
                         <h3 class="text-lg font-semibold">Order #{{ $completedReceipt->order_number }}</h3>
@@ -335,7 +350,7 @@
 
                     <div class="px-5 pb-4">
                         <button type="button" @click="printReceipt('{{ $receiptUrl }}')"
-                                class="w-full inline-flex items-center justify-center py-2.5 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">
+                                class="w-full inline-flex items-center justify-center py-2.5 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
                             Print Receipt
                         </button>
                     </div>
@@ -375,25 +390,15 @@
                     this.summaryOpen = false;
                 },
 
-                /**
-                 * Print the receipt without navigating away from the POS.
-                 *
-                 * Loads the receipt URL into a hidden iframe, waits for it to
-                 * finish rendering, then calls print() on the iframe's window.
-                 * The parent page never unloads, so the cashier stays on the
-                 * POS with a fresh order form.
-                 */
                 printReceipt(url) {
                     const frame = this.$refs.printFrame;
 
-                    // One-shot load handler — remove after firing
                     const onLoad = () => {
                         frame.removeEventListener('load', onLoad);
                         try {
                             frame.contentWindow.focus();
                             frame.contentWindow.print();
                         } catch (e) {
-                            // Fallback: open in a new tab if iframe printing is blocked
                             window.open(url, '_blank');
                         }
                     };
@@ -401,9 +406,23 @@
                     frame.addEventListener('load', onLoad);
                     frame.src = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
 
-                    // Dismiss the modal immediately — the print dialog is now
-                    // controlled by the OS/browser, not the page.
                     this.closeSummary();
+                },
+
+                titleCase(value) {
+                    if (! value) return '';
+                    return value
+                        .replace(/\s+/g, ' ')
+                        .split(' ')
+                        .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+                        .join(' ')
+                        .replace(/(['\-])(\p{L})/gu, (m, sep, letter) => sep + letter.toUpperCase());
+                },
+
+                forceUpperId() {
+                    if (this.discountType === 'senior') {
+                        this.dcIdNumber = String(this.dcIdNumber ?? '').toUpperCase();
+                    }
                 },
 
                 formatId() {
@@ -438,7 +457,7 @@
 
                 get dcIdValid() {
                     if (this.discountType === 'senior') {
-                        return this.dcIdNumber.trim().length > 0;
+                        return this.dcIdNumber.trim().length >= 4;
                     }
                     if (this.discountType === 'pwd') {
                         const digits = String(this.dcIdNumber ?? '').replace(/\D/g, '');
@@ -477,7 +496,7 @@
                     if (this.paymentMethod === 'cash' && this.tenderShort) return true;
                     if (this.paymentMethod === 'gcash' && this.gcashTransNo.length !== 13) return true;
                     if (this.discountType !== 'none') {
-                        if (! this.dcName.trim()) return true;
+                        if (this.dcName.trim().length < 3) return true;
                         if (! this.dcIdValid) return true;
                     }
                     return false;

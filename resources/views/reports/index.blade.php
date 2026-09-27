@@ -5,19 +5,19 @@
         $isCashier = auth()->user()->isCashier();
 
         $input = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
-                . 'text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm '
+                . 'text-woku-ink dark:text-white placeholder:text-woku-muted text-sm '
                 . 'focus:border-woku-red focus:ring-woku-red';
-        $select = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-black '
-                . 'text-woku-ink dark:text-woku-cream text-sm focus:border-woku-red focus:ring-woku-red '
+        $select = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark '
+                . 'text-woku-ink dark:text-white text-sm focus:border-woku-red focus:ring-woku-red '
                 . 'dark:[color-scheme:dark]';
         $button = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
         . 'bg-white dark:bg-white/5 '
         . 'border border-woku-red/40 hover:border-woku-red '
         . 'text-woku-red hover:bg-woku-red/5 '
         . 'transition';
-        $option = 'dark:bg-woku-black dark:text-woku-cream';
+        $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
-        $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
+        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
 
         $reportOptions = [
             'sales' => 'Sales',
@@ -141,7 +141,7 @@
     <div class="{{ $card }} mt-5 overflow-hidden">
 
         {{-- Header strip --}}
-        <div class="px-5 py-3 border-b border-black/10 dark:border-white/10 bg-woku-sand-dark dark:bg-white/5 flex items-center justify-between">
+        <div class="px-5 py-3 border-b border-black/10 dark:border-white/10 bg-woku-bg dark:bg-white/5 flex items-center justify-between">
             <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Recent Exports</p>
             <p class="text-xs text-woku-muted">{{ $history->count() }} {{ \Illuminate\Support\Str::plural('entry', $history->count()) }}</p>
         </div>
@@ -163,7 +163,7 @@
                         </p>
                     </div>
                     <a href="{{ route('reports.download', $item) }}"
-                       class="shrink-0 text-xs font-medium text-woku-muted dark:text-woku-cream/70 hover:text-woku-red transition">
+                       class="shrink-0 text-xs font-medium text-woku-muted dark:text-white/70 hover:text-woku-red transition">
                         Download &rarr;
                     </a>
                 </div>

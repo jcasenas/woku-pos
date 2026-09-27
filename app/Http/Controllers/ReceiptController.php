@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Order;
 use App\Services\ReceiptService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -28,6 +29,33 @@ class ReceiptController extends Controller
             'orders' => $orders,
             'date' => $date,
             'search' => $search,
+        ]);
+    }
+
+    /**
+     * Live-search endpoint for the Receipts list. Returns just the table
+     * body and pagination as HTML so the Alpine app can swap them in
+     * without a full page reload. Same filters as index(), same
+     * pagination size, same query string preservation.
+     */
+    public function search(Request $request, ReceiptService $receipts): JsonResponse
+    {
+        $user = $request->user();
+
+        [$date, $search] = $this->filters($request);
+
+        $orders = $receipts
+            ->orders($date, $search, $user->isCashier() ? $user->user_id : null)
+            ->paginate(15)
+            ->withQueryString();
+
+        return response()->json([
+            'rows' => view('receipts._rows', [
+                'orders' => $orders,
+                'search' => $search,
+            ])->render(),
+            'pagination' => $orders->links()->toHtml(),
+            'total' => $orders->total(),
         ]);
     }
 

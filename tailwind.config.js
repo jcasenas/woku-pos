@@ -18,14 +18,23 @@ export default {
             },
             colors: {
                 woku: {
-                    black: '#121211',
-                    ink: '#201F1C',
-                    red: '#E1382D',
+                    black: '#111111',
+                    ink:   '#1F1F1F',
+                    red:   '#E1382D',
                     'red-dark': '#B32A21',
-                    cream: '#FAF9F6',
-                    sand: '#F1F0EC',
-                    'sand-dark': '#F1F0EC', 
-                    muted: '#6B6963',
+                    muted: '#6B7280',
+
+                    // Light surfaces
+                    bg:      '#F3F3F5',
+                    surface: '#FAFAFB',
+                    band:    '#E8E8EC',
+                    border:  '#EAEAEC',
+
+                    // Dark surfaces
+                    'bg-dark':      '#111111',
+                    'surface-dark': '#1A1A1A',
+                    'band-dark':    '#1F1F1F',
+                    'border-dark':  '#2A2A2A',
                 },
             },
         },

@@ -20,8 +20,11 @@ class ReceiptService
     private const DISCOUNTS = ['senior' => 'Senior Citizen', 'pwd' => 'PWD'];
 
     /**
-     * Orders for the Receipts list: one day, or every day when searching by
-     * number. Cashiers only ever see their own (enforced by the caller).
+     * Orders for the Receipts list. Both filters apply together: the date
+     * restricts to that day, and a search narrows by order number within it.
+     * Because order numbers are date-prefixed (YYYYMMDD-####), a search is
+     * only meaningful inside a date, so both are always in play.
+     * Cashiers only ever see their own (enforced by the caller).
      */
     public function orders(?string $date, ?string $search, ?int $cashierId): Builder
     {
@@ -29,7 +32,7 @@ class ReceiptService
             ->withSum('items', 'quantity')
             ->when($cashierId, fn ($query) => $query->where('cashier_id', $cashierId))
             ->when(filled($search), fn ($query) => $query->where('order_number', 'like', '%'.trim($search).'%'))
-            ->when(blank($search) && filled($date), fn ($query) => $query->whereDate('created_at', $date))
+            ->when(filled($date), fn ($query) => $query->whereDate('created_at', $date))
             ->latest('order_id');
     }
 
@@ -45,7 +48,6 @@ class ReceiptService
             'total' => (float) $item->line_total,
         ])->all();
 
-        // Totals: label, value, type ('money' always here)
         $totals = [
             ['Subtotal', (float) $order->subtotal, 'money'],
         ];
@@ -57,8 +59,6 @@ class ReceiptService
 
         $totals[] = ['TOTAL', (float) $order->total, 'money'];
 
-        // Payment block: mix of money values and a text reference number.
-        // The `type` tells the view not to put a peso sign on the ref.
         $payment = $order->isCash()
             ? [
                 ['Cash', (float) $order->amount_tendered, 'money'],
@@ -69,8 +69,6 @@ class ReceiptService
                 ['Ref. No.', $order->gcash_trans_no, 'text'],
             ];
 
-        // Discount metadata: only present if a discount was applied.
-        // Split into three lines so the receipt is easy to audit.
         $discount = $order->hasDiscount()
             ? [
                 ['Discount', self::DISCOUNTS[$order->discount_type] ?? 'Discount', 'text'],

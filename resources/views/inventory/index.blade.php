@@ -5,18 +5,18 @@
         $fmt = fn ($n) => rtrim(rtrim(number_format((float) $n, 2), '0'), '.');
 
         $input = 'w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
-               . 'text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm '
+               . 'text-woku-ink dark:text-white placeholder:text-woku-muted text-sm '
                . 'focus:border-woku-red focus:ring-woku-red';
-        $select = 'w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-black '
-                . 'text-woku-ink dark:text-woku-cream text-sm focus:border-woku-red focus:ring-woku-red '
+        $select = 'w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark '
+                . 'text-woku-ink dark:text-white text-sm focus:border-woku-red focus:ring-woku-red '
                 . 'dark:[color-scheme:dark]';
-        $option = 'dark:bg-woku-black dark:text-woku-cream';
+        $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
-        $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
-        $modal = 'bg-white dark:bg-woku-black rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
+        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
+        $modal = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
                . 'w-full max-w-lg p-5 max-h-[90vh] overflow-y-auto';
-        $pillOn = 'bg-woku-red text-woku-cream';
-        $pillOff = 'bg-white dark:bg-woku-black/40 text-woku-muted border border-black/5 dark:border-white/5';
+        $pillOn = 'bg-woku-red text-white';
+        $pillOff = 'bg-white dark:bg-woku-surface-dark text-woku-muted border border-black/5 dark:border-white/5';
 
         // Matches the ingredients.category enum, plural
         $tabs = ['' => 'All', 'condiments' => 'Condiments', 'raw' => 'Raw', 'disposables' => 'Disposables'];
@@ -87,14 +87,14 @@
 
                 <a href="{{ route('inventory.index', array_filter(['category' => $category, 'archived' => $showArchived ? 1 : null, 'stock' => $lowOnly ? null : 'low'])) }}"
                    aria-pressed="{{ $lowOnly ? 'true' : 'false' }}"
-                   class="inv-chip border border-black/25 dark:border-white/30 text-woku-muted dark:text-woku-cream/70 hover:text-woku-red {{ $lowOnly ? 'is-on' : '' }}">
+                   class="inv-chip border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red {{ $lowOnly ? 'is-on' : '' }}">
                     <span class="inv-check">@if ($lowOnly)<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>@endif</span>
                     Low Stock Only
                 </a>
 
                 <a href="{{ route('inventory.index', array_filter(['category' => $category, 'archived' => $showArchived ? null : 1, 'stock' => $lowOnly ? 'low' : null])) }}"
                    aria-pressed="{{ $showArchived ? 'true' : 'false' }}"
-                   class="inv-chip border border-black/25 dark:border-white/30 text-woku-muted dark:text-woku-cream/70 hover:text-woku-red {{ $showArchived ? 'is-on' : '' }}">
+                   class="inv-chip border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red {{ $showArchived ? 'is-on' : '' }}">
                     <span class="inv-check">@if ($showArchived)<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>@endif</span>
                     Archived
                 </a>
@@ -102,11 +102,11 @@
 
             <div class="inv-actions">
                 <button type="button" @click="openAdd()"
-                        class="px-4 py-2 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">
+                        class="px-4 py-2 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red">
                     + Add Ingredient
                 </button>
                 <a href="{{ route('inventory.restock') }}"
-                   class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">
+                   class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
                     Record Restock
                 </a>
             </div>
@@ -147,15 +147,15 @@
                                     <form method="POST" action="{{ route('inventory.unarchive', $i) }}" class="inline">
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Restore</button>
+                                        <button type="submit" class="text-xs text-woku-muted dark:text-white/70 hover:text-woku-red">Restore</button>
                                     </form>
                                 @else
-                                    <button type="button" @click="openEdit({{ $i->ingredient_id }})" class="text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red mr-3">Edit</button>
+                                    <button type="button" @click="openEdit({{ $i->ingredient_id }})" class="text-xs text-woku-muted dark:text-white/70 hover:text-woku-red mr-3">Edit</button>
                                     <form method="POST" action="{{ route('inventory.archive', $i) }}" class="inline"
                                           onsubmit="return confirm('Archive this ingredient?')">
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Archive</button>
+                                        <button type="submit" class="text-xs text-woku-muted dark:text-white/70 hover:text-woku-red">Archive</button>
                                     </form>
                                 @endif
                             </td>
@@ -174,7 +174,7 @@
             <div class="{{ $card }} p-5 mt-5">
                 <div class="flex items-center justify-between mb-3">
                     <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Drinks Running Low</p>
-                    <a href="{{ route('products.index', ['category' => 'canned_drink']) }}" class="text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">Open Products</a>
+                    <a href="{{ route('products.index', ['category' => 'canned_drink']) }}" class="text-xs text-woku-muted dark:text-white/70 hover:text-woku-red">Open Products</a>
                 </div>
                 <div class="space-y-2 text-sm">
                     @foreach ($lowCans as $drink)
@@ -306,7 +306,7 @@
                     <button type="button" @click="open = false"
                             class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
                     <button type="submit"
-                            class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">Save</button>
+                            class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">Save</button>
                 </div>
             </form>
         </div>

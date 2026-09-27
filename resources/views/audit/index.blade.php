@@ -3,17 +3,17 @@
 
     @php
         $input = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
-               . 'text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm '
+               . 'text-woku-ink dark:text-white placeholder:text-woku-muted text-sm '
                . 'focus:border-woku-red focus:ring-woku-red';
-        $select = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-black '
-                . 'text-woku-ink dark:text-woku-cream text-sm focus:border-woku-red focus:ring-woku-red '
+        $select = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark '
+                . 'text-woku-ink dark:text-white text-sm focus:border-woku-red focus:ring-woku-red '
                 . 'dark:[color-scheme:dark]';
-        $option = 'dark:bg-woku-black dark:text-woku-cream';
+        $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
-        $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
+        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
-                 . 'bg-woku-red hover:bg-woku-red-dark text-woku-cream transition';
-        $link = 'text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red';
+                 . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
+        $link = 'text-xs text-woku-muted dark:text-white/70 hover:text-woku-red';
 
         $tabs = ['orders' => 'Orders', 'logins' => 'Logins', 'activity' => 'Activity'];
         $roleLabels = ['super_admin' => 'Super Admin', 'admin' => 'Admin', 'cashier' => 'Cashier'];
@@ -27,7 +27,7 @@
         <div class="flex gap-6 border-b border-black/10 dark:border-white/10">
             @foreach ($tabs as $key => $tabLabel)
                 <a href="{{ route('audit.index', ['tab' => $key] + $keep) }}"
-                   class="pb-2 -mb-px text-sm font-medium border-b-2 {{ $tab === $key ? 'border-woku-red text-woku-red' : 'border-transparent text-woku-muted hover:text-woku-ink dark:hover:text-woku-cream' }}">
+                   class="pb-2 -mb-px text-sm font-medium border-b-2 {{ $tab === $key ? 'border-woku-red text-woku-red' : 'border-transparent text-woku-muted hover:text-woku-ink dark:hover:text-white' }}">
                     {{ $tabLabel }}
                 </a>
             @endforeach
@@ -79,18 +79,25 @@
         </form>
 
         @if ($tab === 'orders')
+            {{-- Stat cards: recessed band, label left, number right-aligned. --}}
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div class="rounded-xl bg-woku-sand dark:bg-white/5 px-4 py-3">
-                    <p class="text-xs text-woku-muted uppercase tracking-wide">Orders</p>
-                    <p class="text-lg font-semibold mt-0.5">{{ number_format($totalOrders) }}</p>
+                <div class="rounded-xl bg-woku-band dark:bg-woku-band-dark px-4 py-3">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Orders</p>
+                        <p class="text-lg font-semibold tabular-nums text-right">{{ number_format($totalOrders) }}</p>
+                    </div>
                 </div>
-                <div class="rounded-xl bg-woku-sand dark:bg-white/5 px-4 py-3">
-                    <p class="text-xs text-woku-muted uppercase tracking-wide">Net Sales</p>
-                    <p class="text-lg font-semibold mt-0.5">₱{{ number_format($totalSales, 2) }}</p>
+                <div class="rounded-xl bg-woku-band dark:bg-woku-band-dark px-4 py-3">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Net Sales</p>
+                        <p class="text-lg font-semibold tabular-nums text-right">₱{{ number_format($totalSales, 2) }}</p>
+                    </div>
                 </div>
-                <div class="rounded-xl bg-woku-sand dark:bg-white/5 px-4 py-3">
-                    <p class="text-xs text-woku-muted uppercase tracking-wide">Voided</p>
-                    <p class="text-lg font-semibold mt-0.5">{{ number_format($voided) }}</p>
+                <div class="rounded-xl bg-woku-band dark:bg-woku-band-dark px-4 py-3">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Voided</p>
+                        <p class="text-lg font-semibold tabular-nums text-right">{{ number_format($voided) }}</p>
+                    </div>
                 </div>
             </div>
 
@@ -186,7 +193,7 @@
                                     @if ($entry->action === 'auth.login')
                                         <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Logged in</span>
                                     @elseif ($entry->action === 'auth.logout')
-                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-sand dark:bg-white/10 text-woku-muted">Logged out</span>
+                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Logged out</span>
                                     @else
                                         {{ $entry->label() }}
                                     @endif

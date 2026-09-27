@@ -5,14 +5,14 @@
         $fmt = fn ($n) => rtrim(rtrim(number_format((float) $n, 2), '0'), '.');
 
         $input = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
-               . 'text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm '
+               . 'text-woku-ink dark:text-white placeholder:text-woku-muted text-sm '
                . 'focus:border-woku-red focus:ring-woku-red';
-        $select = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-black '
-                . 'text-woku-ink dark:text-woku-cream text-sm focus:border-woku-red focus:ring-woku-red '
+        $select = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark '
+                . 'text-woku-ink dark:text-white text-sm focus:border-woku-red focus:ring-woku-red '
                 . 'dark:[color-scheme:dark]';
-        $option = 'dark:bg-woku-black dark:text-woku-cream';
+        $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
-        $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
+        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
 
         $categoryLabels = ['raw' => 'Raw', 'condiments' => 'Condiments', 'disposables' => 'Disposables'];
 
@@ -34,7 +34,7 @@
     @endif
 
     <div class="mb-5">
-        <a href="{{ route('inventory.index') }}" class="text-sm text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">&larr; Back to Inventory</a>
+        <a href="{{ route('inventory.index') }}" class="text-sm text-woku-muted dark:text-white/70 hover:text-woku-red">&larr; Back to Inventory</a>
     </div>
 
     <div x-data="restockApp()" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
@@ -76,7 +76,7 @@
                 </div>
                 <div>
                     <label class="{{ $label }}">Total Cost</label>
-                    <div class="h-10 flex items-center px-3 rounded-lg bg-woku-sand dark:bg-white/5 text-sm font-medium"
+                    <div class="h-10 flex items-center px-3 rounded-lg bg-woku-bg dark:bg-white/5 text-sm font-medium"
                          x-text="'₱' + total.toFixed(2)"></div>
                 </div>
             </div>
@@ -98,7 +98,7 @@
             </div>
 
             <button type="submit"
-                    class="w-full h-10 bg-woku-red hover:bg-woku-red-dark text-woku-cream font-medium text-sm rounded-lg transition">
+                    class="w-full h-10 bg-woku-red hover:bg-woku-red-dark text-white font-medium text-sm rounded-lg transition">
                 Record Restock
             </button>
         </form>

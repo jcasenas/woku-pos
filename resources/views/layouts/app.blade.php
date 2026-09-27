@@ -12,10 +12,14 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="font-sans antialiased bg-woku-cream text-woku-ink dark:bg-woku-black dark:text-woku-cream">
+<body class="font-sans antialiased bg-woku-bg text-woku-ink dark:bg-woku-bg-dark dark:text-white">
     <div class="flex h-screen overflow-hidden">
 
-        <aside class="hidden sm:flex sm:flex-col w-20 shrink-0 bg-woku-sand dark:bg-woku-black border-r border-black/5 dark:border-transparent items-center py-4 gap-1">
+        {{-- Sidebar: black chrome in both themes. Red is reserved for
+             the active state and brand accents, never a large surface.
+             Inactive icons sit at 80% white — 60% reads too faint
+             against pure black next to a bright content area. --}}
+        <aside class="hidden sm:flex sm:flex-col w-20 shrink-0 bg-woku-black border-r border-woku-border dark:border-woku-border-dark items-center py-4 gap-1">
             <div class="mb-4 w-10 h-10 rounded-full overflow-hidden bg-woku-red flex items-center justify-center" title="Woku Asian Food">
                 <img src="{{ asset('images/Woku_Logo.png') }}" alt="Woku Asian Food" class="w-full h-full object-cover">
             </div>
@@ -41,8 +45,8 @@
                     $active = request()->routeIs(...$patterns);
                 @endphp
                 <a href="{{ route($item['route']) }}"
-                   class="w-14 py-2.5 rounded-xl flex flex-col items-center gap-1 text-[10px] text-center leading-tight px-1 transition
-                          {{ $active ? 'bg-woku-red text-woku-cream' : 'text-woku-ink/60 hover:text-woku-ink hover:bg-black/5 dark:text-woku-cream/60 dark:hover:text-woku-cream dark:hover:bg-white/5' }}">
+                   class="w-14 py-2.5 rounded-xl flex flex-col items-center gap-1 text-[10px] font-medium text-center leading-tight px-1 transition
+                          {{ $active ? 'bg-woku-red text-white' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
                     <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                         @if ($item['route'] === 'dashboard')
                             <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
@@ -68,16 +72,16 @@
             @endforeach
 
             <div class="mt-auto flex flex-col items-center gap-2">
-                <button @click="dark = !dark" class="w-10 h-10 rounded-full flex items-center justify-center text-woku-ink/70 hover:text-woku-ink hover:bg-black/5 dark:text-woku-cream/70 dark:hover:text-woku-cream dark:hover:bg-white/5" title="Toggle theme">
+                <button @click="dark = !dark" class="w-10 h-10 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10" title="Toggle theme">
                     <svg x-show="!dark" viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>
                     <svg x-show="dark" viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
                 </button>
-                <a href="{{ route('profile.edit') }}" class="w-10 h-10 rounded-full flex items-center justify-center text-woku-ink/70 hover:text-woku-ink hover:bg-black/5 dark:text-woku-cream/70 dark:hover:text-woku-cream dark:hover:bg-white/5" title="Profile">
+                <a href="{{ route('profile.edit') }}" class="w-10 h-10 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10" title="Profile">
                     <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.5-3.5 4.5-5 7-5s5.5 1.5 7 5"/></svg>
                 </a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="w-10 h-10 rounded-full flex items-center justify-center text-woku-ink/70 hover:text-woku-red hover:bg-black/5 dark:text-woku-cream/70 dark:hover:bg-white/5" title="Log out">
+                    <button type="submit" class="w-10 h-10 rounded-full flex items-center justify-center text-white/80 hover:text-woku-red hover:bg-white/10" title="Log out">
                         <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
                     </button>
                 </form>
@@ -85,27 +89,30 @@
         </aside>
 
         <div class="flex-1 flex flex-col min-w-0">
-            <header class="flex items-center justify-between px-6 py-4 border-b border-black/5 dark:border-white/5">
+            {{-- Header uses the page background color so the top of the
+                 screen reads as one continuous surface. The border still
+                 separates it from the scrollable content beneath. --}}
+            <header class="flex items-center justify-between px-6 py-4 border-b border-woku-border dark:border-woku-border-dark bg-woku-bg dark:bg-woku-bg-dark">
                 <div>
                     <h1 class="text-lg font-semibold">{{ $header ?? 'Dashboard' }}</h1>
                     <p class="text-sm text-woku-muted">{{ now()->format('l, F j, Y') }}</p>
                 </div>
                 <div class="flex items-center gap-3">
-                    <div class="flex items-center gap-2 pl-3 border-l border-black/25 dark:border-white/30">
-                        <div class="w-8 h-8 rounded-full bg-woku-red text-woku-cream flex items-center justify-center text-sm font-semibold">
+                    <a href="{{ route('profile.edit') }}"
+                       title="View profile"
+                       class="flex items-center gap-2 pl-3 border-l border-woku-border dark:border-woku-border-dark">
+                        <div class="w-8 h-8 rounded-full bg-woku-red text-white flex items-center justify-center text-sm font-semibold">
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                         </div>
                         <div class="leading-tight">
                             <p class="text-sm font-medium">{{ auth()->user()->name }}</p>
                             <p class="text-xs text-woku-muted">{{ auth()->user()->displayRole() }}</p>
                         </div>
-                    </div>
+                    </a>
                 </div>
             </header>
 
-            {{-- No top padding: sticky headers inside pages can pin flush against
-                 the topbar. Each page adds its own top spacing where needed. --}}
-            <main class="flex-1 overflow-y-auto px-6 pb-6">
+            <main class="flex-1 overflow-y-auto px-6 pb-6 bg-woku-bg dark:bg-woku-bg-dark">
                 {{ $slot }}
             </main>
         </div>

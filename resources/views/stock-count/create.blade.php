@@ -3,9 +3,9 @@
 
     @php
         $input = 'w-full h-9 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
-               . 'text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm '
+               . 'text-woku-ink dark:text-white placeholder:text-woku-muted text-sm '
                . 'focus:border-woku-red focus:ring-woku-red';
-        $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
+        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
 
         $categoryLabels = [
             'raw' => 'Raw',
@@ -32,13 +32,13 @@
              this whole wrapper up into <main>'s top padding.
              pt-6 restores the visual spacing at the top. --}}
         <div class="sticky top-0 z-30 px-6 pt-6 pb-4
-                    bg-[#FAF9F6] dark:bg-[#121211]
+                    bg-woku-bg dark:bg-woku-bg-dark
                     border-b-2 border-black/10 dark:border-white/15
                     shadow-[0_4px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.4)]">
             <div class="flex items-center justify-between gap-3 mb-2">
                 <p class="text-sm font-medium">Filter Ingredients</p>
                 <div class="text-sm text-woku-muted whitespace-nowrap">
-                    <span class="font-semibold text-woku-ink dark:text-woku-cream" x-text="countedCount"></span>
+                    <span class="font-semibold text-woku-ink dark:text-white" x-text="countedCount"></span>
                     of {{ $totalCount }} counted
                 </div>
             </div>
@@ -148,7 +148,7 @@
                                         <div class="col-span-1 flex items-center justify-end gap-1">
                                             <button type="button"
                                                     @click="toggleRemark({{ $ingredient->ingredient_id }})"
-                                                    class="w-6 h-6 flex items-center justify-center rounded text-woku-muted dark:text-woku-cream/70 hover:text-woku-red"
+                                                    class="w-6 h-6 flex items-center justify-center rounded text-woku-muted dark:text-white/70 hover:text-woku-red"
                                                     :class="remarksOpen[{{ $ingredient->ingredient_id }}] || remarks[{{ $ingredient->ingredient_id }}] ? 'text-woku-red' : ''"
                                                     title="Add note">
                                                 <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -158,7 +158,7 @@
                                             <button type="button"
                                                     @click="counts[{{ $ingredient->ingredient_id }}] = ''"
                                                     x-show="counts[{{ $ingredient->ingredient_id }}] !== '' && counts[{{ $ingredient->ingredient_id }}] !== null"
-                                                    class="w-6 h-6 flex items-center justify-center rounded text-woku-muted dark:text-woku-cream/70 hover:text-woku-red"
+                                                    class="w-6 h-6 flex items-center justify-center rounded text-woku-muted dark:text-white/70 hover:text-woku-red"
                                                     title="Clear count">
                                                 <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
                                                     <path d="M6 6l12 12M18 6L6 18"/>
@@ -186,16 +186,16 @@
                 @endforeach
 
                 <div x-show="visibleCount === 0" class="{{ $card }} p-8 text-center text-woku-muted">
-                    No ingredients match "<span x-text="query" class="font-medium text-woku-ink dark:text-woku-cream"></span>".
+                    No ingredients match "<span x-text="query" class="font-medium text-woku-ink dark:text-white"></span>".
                 </div>
 
                 <div class="sticky bottom-0 z-20 -mx-6 px-6 py-4 mt-4
-                            bg-[#FAF9F6] dark:bg-[#121211]
+                            bg-woku-bg dark:bg-woku-bg-dark
                             border-t-2 border-black/25 dark:border-white/30
                             shadow-[0_-4px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_12px_rgba(0,0,0,0.4)]">
                     <div class="flex items-center justify-between gap-4">
                         <p class="text-sm text-woku-muted">
-                            <span class="font-semibold text-woku-ink dark:text-woku-cream" x-text="countedCount"></span>
+                            <span class="font-semibold text-woku-ink dark:text-white" x-text="countedCount"></span>
                             of {{ $totalCount }} counted
                             <span x-show="countedCount < {{ $totalCount }}" class="text-woku-muted">
                                 &middot; <span x-text="{{ $totalCount }} - countedCount"></span> skipped
@@ -208,7 +208,7 @@
                             </a>
                             <button type="submit"
                                     :disabled="countedCount === 0"
-                                    class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition disabled:opacity-40 disabled:cursor-not-allowed">
+                                    class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition disabled:opacity-40 disabled:cursor-not-allowed">
                                 Submit Count
                             </button>
                         </div>

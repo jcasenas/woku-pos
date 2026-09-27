@@ -3,21 +3,21 @@
 
     @php
         $input = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
-               . 'text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm '
+               . 'text-woku-ink dark:text-white placeholder:text-woku-muted text-sm '
                . 'focus:border-woku-red focus:ring-woku-red';
-        $select = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-black '
-                . 'text-woku-ink dark:text-woku-cream text-sm focus:border-woku-red focus:ring-woku-red '
+        $select = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark '
+                . 'text-woku-ink dark:text-white text-sm focus:border-woku-red focus:ring-woku-red '
                 . 'dark:[color-scheme:dark]';
-        $option = 'dark:bg-woku-black dark:text-woku-cream';
+        $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
-        $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
-        $modal = 'bg-white dark:bg-woku-black rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
+        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
+        $modal = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
                . 'w-full max-w-lg p-5 max-h-[90vh] overflow-y-auto';
-        $pillOn = 'bg-woku-red text-woku-cream';
-        $pillOff = 'bg-white dark:bg-woku-black/40 text-woku-muted border border-black/5 dark:border-white/5';
-        $toggle = 'text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red';
+        $pillOn = 'bg-woku-red text-white';
+        $pillOff = 'bg-white dark:bg-woku-surface-dark text-woku-muted border border-black/5 dark:border-white/5';
+        $toggle = 'text-xs text-woku-muted dark:text-white/70 hover:text-woku-red';
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
-                 . 'bg-woku-red hover:bg-woku-red-dark text-woku-cream transition';
+                 . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
 
         $categoryLabels = ['woku_fan' => 'Woku Fans', 'fruit_soda' => 'Fruit Sodas', 'canned_drink' => 'Drinks'];
         $tabs = ['' => 'All', 'woku_fan' => 'Woku Fans', 'fruit_soda' => 'Fruit Sodas', 'canned_drink' => 'Drinks', 'toppings' => 'Toppings'];
@@ -121,7 +121,7 @@
                                     @if ($item->is_active)
                                         <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Enabled</span>
                                     @else
-                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-sand dark:bg-white/10 text-woku-muted">Disabled</span>
+                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Disabled</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-right whitespace-nowrap">
@@ -179,7 +179,7 @@
                                     @if ($topping->is_active)
                                         <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Enabled</span>
                                     @else
-                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-sand dark:bg-white/10 text-woku-muted">Disabled</span>
+                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Disabled</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-right">
@@ -218,7 +218,7 @@
                     <button type="button" @click="priceOpen = false"
                             class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
                     <button type="submit"
-                            class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">Save</button>
+                            class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">Save</button>
                 </div>
             </form>
         </div>
@@ -283,7 +283,7 @@
                             </template>
                         </div>
                         <button type="button" @click="add.recipe.push({ ingredient_id: '', quantity: '' })"
-                                class="mt-2 text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red">+ Add Ingredient</button>
+                                class="mt-2 text-xs text-woku-muted dark:text-white/70 hover:text-woku-red">+ Add Ingredient</button>
                         <p class="text-xs text-woku-muted mt-2">
                             How much of each ingredient one cup uses. Canned drinks are 1:1 with their can — pick the can ingredient and quantity 1.
                         </p>
@@ -294,7 +294,7 @@
                     <button type="button" @click="addOpen = false"
                             class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
                     <button type="submit"
-                            class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">Save</button>
+                            class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">Save</button>
                 </div>
             </form>
         </div>

@@ -3,19 +3,19 @@
 
     @php
         $input = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
-               . 'text-woku-ink dark:text-woku-cream placeholder:text-woku-muted text-sm '
+               . 'text-woku-ink dark:text-white placeholder:text-woku-muted text-sm '
                . 'focus:border-woku-red focus:ring-woku-red';
-        $select = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-black '
-                . 'text-woku-ink dark:text-woku-cream text-sm focus:border-woku-red focus:ring-woku-red '
+        $select = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark '
+                . 'text-woku-ink dark:text-white text-sm focus:border-woku-red focus:ring-woku-red '
                 . 'dark:[color-scheme:dark]';
-        $option = 'dark:bg-woku-black dark:text-woku-cream';
+        $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
-        $card = 'bg-white dark:bg-woku-black/40 rounded-2xl border border-black/5 dark:border-white/5';
-        $modal = 'bg-white dark:bg-woku-black rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
+        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
+        $modal = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
                . 'w-full max-w-md p-5 max-h-[90vh] overflow-y-auto';
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
-                 . 'bg-woku-red hover:bg-woku-red-dark text-woku-cream transition';
-        $link = 'text-xs text-woku-muted dark:text-woku-cream/70 hover:text-woku-red';
+                 . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
+        $link = 'text-xs text-woku-muted dark:text-white/70 hover:text-woku-red';
 
         $roleLabels = ['super_admin' => 'Super Admin', 'admin' => 'Admin', 'cashier' => 'Cashier'];
         $tabs = ['' => 'All', 'admin' => 'Admins', 'cashier' => 'Cashiers'];
@@ -73,7 +73,7 @@
         <div class="flex gap-6 border-b border-black/10 dark:border-white/10 mb-5">
             @foreach ($tabs as $key => $tabLabel)
                 <a href="{{ route('users.index', array_filter(['role' => $key, 'q' => $search])) }}"
-                   class="pb-2 -mb-px text-sm font-medium border-b-2 {{ ($role ?? '') === $key ? 'border-woku-red text-woku-red' : 'border-transparent text-woku-muted hover:text-woku-ink dark:hover:text-woku-cream' }}">
+                   class="pb-2 -mb-px text-sm font-medium border-b-2 {{ ($role ?? '') === $key ? 'border-woku-red text-woku-red' : 'border-transparent text-woku-muted hover:text-woku-ink dark:hover:text-white' }}">
                     {{ $tabLabel }}
                 </a>
             @endforeach
@@ -114,7 +114,7 @@
                             <td class="px-4 py-3 font-medium">
                                 <span x-text="person.name"></span>
                                 <template x-if="person.id === {{ auth()->id() }}">
-                                    <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-sand dark:bg-white/10 text-woku-muted">You</span>
+                                    <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">You</span>
                                 </template>
                                 <template x-if="person.is_lead_admin">
                                     <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-red/10 text-woku-red">Owner</span>
@@ -128,7 +128,7 @@
                                     <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Active</span>
                                 </template>
                                 <template x-if="!person.is_active">
-                                    <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-sand dark:bg-white/10 text-woku-muted">Inactive</span>
+                                    <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Inactive</span>
                                 </template>
                             </td>
                             <td class="px-4 py-3 text-right whitespace-nowrap">
@@ -231,7 +231,7 @@
                 <div class="flex justify-end gap-2 mt-5">
                     <button type="button" @click="formOpen = false"
                             class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
-                    <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">Save</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">Save</button>
                 </div>
             </form>
         </div>
@@ -261,7 +261,7 @@
                 <div class="flex justify-end gap-2 mt-5">
                     <button type="button" @click="resetOpen = false"
                             class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
-                    <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-woku-cream transition">Reset Password</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">Reset Password</button>
                 </div>
             </form>
         </div>

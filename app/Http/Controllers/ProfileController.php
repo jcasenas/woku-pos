@@ -6,13 +6,32 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use App\Models\Order;
 
 class ProfileController extends Controller
 {
     public function edit(Request $request): View
     {
+        $user = $request->user();
+
+        // Cashiers see their own numbers for today, and only their own.
+        $myShift = null;
+
+        if ($user->isCashier()) {
+            $todaysOrders = Order::query()
+                ->where('cashier_id', $user->user_id)
+                ->completed()
+                ->forDate(today());
+
+            $myShift = [
+                'orders' => (clone $todaysOrders)->count(),
+                'sales'  => (float) (clone $todaysOrders)->sum('total'),
+            ];
+        }
+
         return view('profile.edit', [
-            'user' => $request->user(),
+            'user'    => $user,
+            'myShift' => $myShift,
         ]);
     }
 

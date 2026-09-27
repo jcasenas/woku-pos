@@ -62,6 +62,7 @@ Route::middleware(['auth', 'role:cashier'])->group(function () {
     Route::post('/pos', [PosController::class, 'store'])->name('pos.store');
 
     Route::get('/receipts', [ReceiptController::class, 'index'])->name('receipts.index');
+    Route::get('/receipts/search', [ReceiptController::class, 'search'])->name('receipts.search');
     Route::get('/receipts/print', [ReceiptController::class, 'printAll'])->name('receipts.print');
 });
 
