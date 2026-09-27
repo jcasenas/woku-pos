@@ -30,7 +30,30 @@
             </svg>
             Print Receipt
         </button>
+
+        {{-- Void: admins only, and only on still-completed orders. --}}
+        @if (auth()->user()->isAdmin() && $order->order_status === 'completed')
+            <button type="button"
+                    @click="$dispatch('open-void', {
+                        id: {{ $order->order_id }},
+                        number: '{{ $order->order_number }}',
+                        total: '₱{{ number_format((float) $order->total, 2) }}',
+                    })"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium border border-woku-red/40 hover:border-woku-red text-woku-red hover:bg-woku-red/5 transition">
+                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M9 9l6 6M15 9l-6 6"/>
+                </svg>
+                Void Order
+            </button>
+        @endif
     </div>
+
+    @if (session('status'))
+        <div class="no-print mb-5 text-sm text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 rounded-lg px-4 py-2.5 border border-emerald-200 dark:border-emerald-500/20">
+            {{ session('status') }}
+        </div>
+    @endif
 
     <div class="receipt-sheet">
         @include('receipts._receipt')
@@ -42,4 +65,6 @@
     @if ($autoPrint && ! request()->boolean('embedded'))
         <script>window.addEventListener('load', () => window.print());</script>
     @endif
+
+    @include('partials.void-modal')
 </x-app-layout>

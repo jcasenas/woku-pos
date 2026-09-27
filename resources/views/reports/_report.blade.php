@@ -15,14 +15,18 @@
         <p class="text-sm text-woku-ink/70 dark:text-white/70 mt-0.5">{{ $report['subtitle'] }}</p>
     </div>
 
-    {{-- Summary tiles --}}
+    {{-- Summary tiles — label left, value right, matching the KPI cards
+         on the dashboard and the stat cards on the Audit page. The label
+         truncates if space gets tight so the value never gets squeezed. --}}
     <div class="p-5">
         <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide mb-3">Summary</p>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
             @foreach ($report['summary'] as [$label, $value, $type])
                 <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
-                    <p class="text-xs font-semibold text-woku-ink/80 dark:text-white/70 uppercase tracking-wide">{{ $label }}</p>
-                    <p class="text-lg font-semibold mt-0.5">{{ $fmt($value, $type) }}</p>
+                    <div class="flex items-baseline justify-between gap-3">
+                        <p class="text-xs font-semibold text-woku-ink/80 dark:text-white/70 uppercase tracking-wide min-w-0 truncate">{{ $label }}</p>
+                        <p class="text-lg font-semibold tabular-nums text-right shrink-0">{{ $fmt($value, $type) }}</p>
+                    </div>
                 </div>
             @endforeach
         </div>

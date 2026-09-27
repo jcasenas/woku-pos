@@ -135,4 +135,5 @@
             }));
         });
     </script>
+    @include('partials.void-modal')
 </x-app-layout>

@@ -80,7 +80,7 @@
 
         @if ($tab === 'orders')
             {{-- Stat cards: recessed band, label left, number right-aligned. --}}
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div class="rounded-xl bg-woku-band dark:bg-woku-band-dark px-4 py-3">
                     <div class="flex items-baseline justify-between gap-3">
                         <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Orders</p>
@@ -97,6 +97,12 @@
                     <div class="flex items-baseline justify-between gap-3">
                         <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Voided</p>
                         <p class="text-lg font-semibold tabular-nums text-right">{{ number_format($voided) }}</p>
+                    </div>
+                </div>
+                <div class="rounded-xl bg-woku-band dark:bg-woku-band-dark px-4 py-3">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Voided Amount</p>
+                        <p class="text-lg font-semibold tabular-nums text-right">₱{{ number_format($voidedSales, 2) }}</p>
                     </div>
                 </div>
             </div>
@@ -158,7 +164,20 @@
                                     <td class="px-4 py-3 text-right">{{ (int) $order->items_sum_quantity }}</td>
                                     <td class="px-4 py-3 text-woku-muted">{{ $methods[$order->payment_method] ?? $order->payment_method }}</td>
                                     <td class="px-4 py-3 text-right font-medium">₱{{ number_format($order->total, 2) }}</td>
-                                    <td class="px-4 py-3 text-right"><a href="{{ route('receipts.show', $order) }}" class="{{ $link }}">View Receipt</a></td>
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                                        <a href="{{ route('receipts.show', $order) }}" class="{{ $link }} mr-3">View Receipt</a>
+                                        @if ($order->order_status === 'completed')
+                                            <button type="button"
+                                                    @click="$dispatch('open-void', {
+                                                        id: {{ $order->order_id }},
+                                                        number: '{{ $order->order_number }}',
+                                                        total: '₱{{ number_format((float) $order->total, 2) }}',
+                                                    })"
+                                                    class="{{ $link }}">
+                                                Void
+                                            </button>
+                                        @endif
+                                    </td>
                                 </tr>
                             @empty
                                 <tr><td colspan="7" class="px-4 py-8 text-center text-woku-muted">No orders in this period.</td></tr>
@@ -217,4 +236,6 @@
             <p class="text-xs text-woku-muted">A logout is recorded when someone signs out or is deactivated. A session that simply times out isn't recorded.</p>
         @endif
     </div>
+
+    @include('partials.void-modal')
 </x-app-layout>

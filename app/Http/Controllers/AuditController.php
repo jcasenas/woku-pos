@@ -75,6 +75,7 @@ class AuditController extends Controller
                 'totalOrders' => $completed->count(),
                 'totalSales' => (float) $completed->sum('total'),
                 'voided' => (clone $orders)->voided()->count(),
+                'voidedSales' => (float) (clone $orders)->voided()->sum('total'),
             ];
         } else {
             $data['rows'] = AuditLog::with('user')

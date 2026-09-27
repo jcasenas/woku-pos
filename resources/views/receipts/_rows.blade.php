@@ -33,6 +33,24 @@
                         <path d="M6 14h12v8H6z"/>
                     </svg>
                 </a>
+
+                {{-- Void: cashiers see this on their own completed orders.
+                     Requires admin credentials to actually go through. --}}
+                @if ($order->order_status === 'completed' && auth()->id() === $order->cashier_id)
+                    <button type="button"
+                            @click="$dispatch('open-void', {
+                                id: {{ $order->order_id }},
+                                number: '{{ $order->order_number }}',
+                                total: '₱{{ number_format((float) $order->total, 2) }}',
+                            })"
+                            class="{{ $iconLink }} ml-1"
+                            title="Void order" aria-label="Void order">
+                        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"/>
+                            <path d="M9 9l6 6M15 9l-6 6"/>
+                        </svg>
+                    </button>
+                @endif
             </td>
         </tr>
     @empty

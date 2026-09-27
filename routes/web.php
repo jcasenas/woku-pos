@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
@@ -78,6 +79,10 @@ Route::middleware(['auth', 'role:cashier,admin'])->group(function () {
     Route::get('/receipts/{order}', [ReceiptController::class, 'show'])
         ->whereNumber('order')
         ->name('receipts.show');
+
+    // Void — reachable by both roles, but requires admin credentials to
+    // actually go through. See OrderController::void().
+    Route::patch('/orders/{order}/void', [OrderController::class, 'void'])->name('orders.void');
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export/{format}', [ReportController::class, 'export'])
