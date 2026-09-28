@@ -22,15 +22,8 @@
         ])->values();
     @endphp
 
-    {{-- -mx-6 -mt-6 pulls this page's content out of <main>'s p-6 padding.
-         The sticky filter bar inside then pins flush to the topbar with top-0.
-         Content below gets its padding back via the inner px-6 py-6 wrapper. --}}
     <div x-data="stockCountApp()" class="-mx-6 -mt-6">
 
-        {{-- Sticky filter bar.
-             top-0 pins flush to the topbar because the parent's -mt-6 moved
-             this whole wrapper up into <main>'s top padding.
-             pt-6 restores the visual spacing at the top. --}}
         <div class="sticky top-0 z-30 px-6 pt-6 pb-4
                     bg-woku-bg dark:bg-woku-bg-dark
                     border-b-2 border-black/10 dark:border-white/15
@@ -59,8 +52,6 @@
             </div>
         </div>
 
-        {{-- Rest of the page — padding restored here so the ingredient cards
-             line up with the rest of the app. --}}
         <div class="px-6 py-6">
 
             @if (session('status'))
@@ -126,7 +117,7 @@
 
                                         <div class="col-span-7 min-w-0">
                                             <p class="text-sm font-medium leading-tight truncate">{{ $ingredient->ingredient_name }}</p>
-                                            <p class="text-xs text-woku-muted leading-tight">in {{ $ingredient->unit }}</p>
+                                            <p class="text-xs text-woku-muted leading-tight">in {{ $ingredient->countUnit() }}</p>
                                         </div>
 
                                         <div class="col-span-4">

@@ -9,21 +9,6 @@ use Illuminate\Support\Facades\DB;
 
 class MenuItemIngredientSeeder extends Seeder
 {
-    /**
-     * Base recipe for auto-decrement, sourced from the Proportioning
-     * Report §7. All values are in the linked ingredient's own unit.
-     *
-     * Report values in grams (250 g, 40 g, 25 g) are stored as decimal
-     * kg (0.25, 0.04, 0.025) because Rice / Chicken / Beef / Cooking Oil
-     * are seeded with unit = 'kg'.
-     *
-     * Cooking oil, soy sauce, calamansi, sweet chili, vinegar are bulk
-     * condiments and intentionally NOT linked here (report §6.4). The
-     * only exception is cooking oil, which the report gives a per-cup
-     * figure for — included below.
-     *
-     * Nasi Goreng Ikan Bilis omits Salt (report §7, "skip for Nasi Goreng").
-     */
     public function run(): void
     {
         // Shared base recipe for every Woku Fan
@@ -39,15 +24,14 @@ class MenuItemIngredientSeeder extends Seeder
             'Salt'               => 0.2,    // 0.2 tbsp (omitted for Nasi Goreng)
             'Chicken Seasoning'  => 0.4,    // 0.4 tsp
             'Egg'                => 0.6,    // 0.6 pc mixed into rice
-            'Cooking Oil'        => 0.025,  // 25 g — derived estimate ⚠
+            'Cooking Oil'        => 0.025,  // 25 g
         ];
 
-        // Disposables included in every cup
+        // Packaging consumed with every rice dish: the container it goes
+        // in (Food Cup) and the utensil handed over with it (Spork).
         $disposables = [
-            'Plastic Cup (16oz)' => 1,
-            'Cup Lid'            => 1,
-            'Plastic Spoon'      => 1,
-            'Paper Bag'          => 1,   // 1 packaging per order
+            'Food Cup' => 1,
+            'Spork'    => 1,
         ];
 
         // Per-item protein
@@ -56,7 +40,7 @@ class MenuItemIngredientSeeder extends Seeder
             'Beef Woku Fan'          => ['Beef'         => 0.04],  // 40 g ⚠ derived (range 30-50)
             'Ham Woku Fan'           => ['Ham'          => 20],    // 20 pc
             'Nasi Goreng Ikan Bilis' => ['Salted Fish'  => 1],     // 1 tbsp
-            'Egg Fried Rice'         => ['Egg'          => 2],     // 2 pc ⚠ pending confirmation
+            'Egg Fried Rice'         => ['Egg'          => 2],     // 2 pc
         ];
 
         foreach ($proteins as $menuName => $proteinRow) {
@@ -103,7 +87,8 @@ class MenuItemIngredientSeeder extends Seeder
         }
 
         // ----------------------------------------------------------
-        // Fruit sodas — 1:1 with their syrup, plus cup + lid
+        // Fruit sodas — 1:1 with their syrup, served in a Plastic Cup.
+        // No spork, no food cup.
         // ----------------------------------------------------------
         $sodas = [
             'Lychee Soda'      => 'Lychee Syrup',
@@ -117,17 +102,15 @@ class MenuItemIngredientSeeder extends Seeder
         foreach ($sodas as $menuName => $syrupName) {
             $menuItem = MenuItem::where('menu_name', $menuName)->first();
             $syrup    = Ingredient::where('ingredient_name', $syrupName)->first();
-            $cup      = Ingredient::where('ingredient_name', 'Plastic Cup (16oz)')->first();
-            $lid      = Ingredient::where('ingredient_name', 'Cup Lid')->first();
+            $cup      = Ingredient::where('ingredient_name', 'Plastic Cup')->first();
 
             if (! $menuItem) {
                 continue;
             }
 
             $rows = [];
-            if ($syrup) $rows[$syrup->ingredient_id] = 1;   // 1 tbsp syrup per 52oz cup
+            if ($syrup) $rows[$syrup->ingredient_id] = 1;   // 1 tbsp syrup per cup
             if ($cup)   $rows[$cup->ingredient_id]   = 1;
-            if ($lid)   $rows[$lid->ingredient_id]   = 1;
 
             foreach ($rows as $ingredientId => $portion) {
                 DB::table('menu_item_ingredients')->updateOrInsert(
@@ -141,7 +124,8 @@ class MenuItemIngredientSeeder extends Seeder
         }
 
         // ----------------------------------------------------------
-        // Canned drinks — 1:1 with their own ingredient
+        // Canned drinks — 1:1 with their own ingredient. Served as the
+        // can. No cup, no spork, no transfer.
         // ----------------------------------------------------------
         $canned = [
             'Canned Coke'   => 'Canned Coke',

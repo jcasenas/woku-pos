@@ -25,7 +25,7 @@ class StockCountController extends Controller
         $ingredients = Ingredient::where('is_active', true)
             ->orderBy('category')
             ->orderBy('ingredient_name')
-            ->get(['ingredient_id', 'ingredient_name', 'category', 'unit']);
+            ->get(['ingredient_id', 'ingredient_name', 'category', 'unit', 'stock_unit']);
 
         return view('stock-count.create', [
             'ingredients' => $ingredients,

@@ -18,26 +18,28 @@
         $pillOn = 'bg-woku-red text-white';
         $pillOff = 'bg-white dark:bg-woku-surface-dark text-woku-muted border border-black/5 dark:border-white/5';
 
-        // Matches the ingredients.category enum, plural
         $tabs = ['' => 'All', 'condiments' => 'Condiments', 'raw' => 'Raw', 'disposables' => 'Disposables'];
+        $units = ['g', 'kg', 'ml', 'l', 'pc', 'tbsp', 'tsp', 'pack', 'bundle'];
 
-        // Precomputed for Alpine — keyed by ingredient_id
         $ingredientsForJs = $ingredients->mapWithKeys(fn ($i) => [$i->ingredient_id => [
             'id' => $i->ingredient_id,
             'name' => $i->ingredient_name,
             'category' => $i->category,
             'unit' => $i->unit,
+            'stock_unit' => $i->stock_unit,
+            'stock_unit_factor' => (float) $i->stock_unit_factor,
             'current_stock' => (float) $i->current_stock,
             'stock_threshold' => (float) $i->stock_threshold,
         ]]);
 
-        // After a failed save, reopen the modal with what the admin typed
         $reopenModal = old('ingredient_name') !== null;
         $formState = [
             'id' => old('editing_id') ?: null,
             'name' => old('ingredient_name', ''),
             'category' => old('category', 'raw'),
             'unit' => old('unit', 'pc'),
+            'stock_unit' => old('stock_unit', ''),
+            'stock_unit_factor' => old('stock_unit_factor', 1),
             'current_stock' => old('current_stock', 0),
             'original_quantity' => old('original_quantity', 0),
             'stock_threshold' => old('stock_threshold', 0),
@@ -107,12 +109,11 @@
                 </button>
                 <a href="{{ route('inventory.restock') }}"
                    class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
-                    Record Restock
+                    Restock
                 </a>
             </div>
         </div>
 
-        {{-- Ingredient table --}}
         <div class="{{ $card }} overflow-x-auto">
             <table class="w-full text-sm">
                 <thead>
@@ -169,7 +170,6 @@
             </table>
         </div>
 
-        {{-- Canned drinks running low (low-stock view only) --}}
         @if ($lowOnly && $lowCans->isNotEmpty())
             <div class="{{ $card }} p-5 mt-5">
                 <div class="flex items-center justify-between mb-3">
@@ -189,7 +189,6 @@
             </div>
         @endif
 
-        {{-- Recent movements --}}
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-5">
             <div class="{{ $card }} p-5">
                 <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent restocks</p>
@@ -240,7 +239,6 @@
             </div>
         </div>
 
-        {{-- Add / edit modal --}}
         <div x-show="open" style="display: none;"
              class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
              @click.self="open = false" @keydown.escape.window="open = false">
@@ -276,22 +274,46 @@
                     </div>
 
                     <div>
-                        <label class="{{ $label }}">Unit</label>
+                        <label class="{{ $label }}">Recipe unit</label>
                         <select name="unit" x-model="form.unit" class="{{ $select }}">
-                            @foreach (['g', 'kg', 'ml', 'l', 'pc', 'tbsp', 'tsp', 'pack'] as $unit)
-                                <option value="{{ $unit }}" class="{{ $option }}">{{ $unit }}</option>
+                            @foreach ($units as $u)
+                                <option value="{{ $u }}" class="{{ $option }}">{{ $u }}</option>
                             @endforeach
                         </select>
+                        <p class="text-xs text-woku-muted mt-1">How recipes measure this ingredient.</p>
+                    </div>
+
+                    <div>
+                        <label class="{{ $label }}">Count unit</label>
+                        <select name="stock_unit" x-model="form.stock_unit" class="{{ $select }}">
+                            <option value="" class="{{ $option }}">Same as recipe unit</option>
+                            @foreach ($units as $u)
+                                <option value="{{ $u }}" class="{{ $option }}">{{ $u }}</option>
+                            @endforeach
+                        </select>
+                        <p class="text-xs text-woku-muted mt-1">How the cashier counts it on the shelf.</p>
+                    </div>
+
+                    <div x-show="form.stock_unit" x-cloak>
+                        <label class="{{ $label }}">Factor</label>
+                        <input type="number" step="0.01" min="0.01" name="stock_unit_factor"
+                               x-model="form.stock_unit_factor" class="{{ $input }}">
+                        <p class="text-xs text-woku-muted mt-1">
+                            1 <span x-text="form.stock_unit || 'unit'"></span> =
+                            <span x-text="form.stock_unit_factor"></span> <span x-text="form.unit"></span>
+                        </p>
                     </div>
 
                     <div>
                         <label class="{{ $label }}" x-text="form.id ? 'Current stock' : 'Opening stock'"></label>
                         <input type="number" step="0.01" min="0" name="current_stock" x-model="form.current_stock" required class="{{ $input }}">
+                        <p class="text-xs text-woku-muted mt-1">Entered in the recipe unit (<span x-text="form.unit"></span>).</p>
                     </div>
 
                     <div>
                         <label class="{{ $label }}">Low-stock threshold</label>
                         <input type="number" step="0.01" min="0" name="stock_threshold" x-model="form.stock_threshold" required class="{{ $input }}">
+                        <p class="text-xs text-woku-muted mt-1">Also in the recipe unit.</p>
                     </div>
 
                     <div class="col-span-2" x-show="quantityEdited">
@@ -333,6 +355,7 @@
                 openAdd() {
                     this.form = {
                         id: null, name: '', category: 'raw', unit: 'pc',
+                        stock_unit: '', stock_unit_factor: 1,
                         current_stock: 0, original_quantity: 0, stock_threshold: 0,
                         adjustment_reason: '',
                     };
@@ -343,6 +366,8 @@
                     const i = this.ingredients[id];
                     this.form = {
                         id: i.id, name: i.name, category: i.category, unit: i.unit,
+                        stock_unit: i.stock_unit || '',
+                        stock_unit_factor: i.stock_unit_factor || 1,
                         current_stock: i.current_stock, original_quantity: i.current_stock,
                         stock_threshold: i.stock_threshold, adjustment_reason: '',
                     };

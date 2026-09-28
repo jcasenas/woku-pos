@@ -13,7 +13,6 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-        // Hidden developer account — never surfaced in admin UI
         User::firstOrCreate(
             ['username' => 'superadmin'],
             [
@@ -28,8 +27,8 @@ class UserSeeder extends Seeder
         // The 3 co-owners
         $admins = [
             ['username' => 'ceo',        'name' => 'Rafael Lopez',  'position' => 'CEO',                'is_lead_admin' => true],
-            ['username' => 'marketing',  'name' => 'Jibriel Palalisan', 'position' => 'Marketing Manager',  'is_lead_admin' => false],
-            ['username' => 'operations', 'name' => 'John Kyle Chiongson',   'position' => 'Operations Manager', 'is_lead_admin' => false],
+            ['username' => 'marketing',  'name' => 'John Kyle Chiongson', 'position' => 'Marketing Manager',  'is_lead_admin' => false],
+            ['username' => 'operations', 'name' => 'Jibriel Palalisan',   'position' => 'Operations Manager', 'is_lead_admin' => false],
         ];
 
         foreach ($admins as $admin) {

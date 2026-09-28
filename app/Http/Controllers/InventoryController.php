@@ -41,22 +41,18 @@ class InventoryController extends Controller
             ->orderBy('ingredient_name')
             ->get();
 
-        // Recent restocks (stock_ins), newest first
         $recentRestocks = InventoryTransaction::with(['ingredient', 'user', 'stockIn'])
             ->stockIns()
             ->latest('transaction_id')
             ->limit(10)
             ->get();
 
-        // Recent stock counts — cashier submissions and admin corrections
-        // alike, both stored as stock_count transactions.
         $recentCounts = InventoryTransaction::with(['ingredient', 'user', 'stockCount'])
             ->stockCounts()
             ->latest('transaction_id')
             ->limit(10)
             ->get();
 
-        // Canned drinks running low — they're ingredient rows named "Canned ..."
         $lowCans = $lowOnly
             ? Ingredient::where('is_active', true)
                 ->where('ingredient_name', 'like', 'Canned %')
@@ -84,6 +80,8 @@ class InventoryController extends Controller
             'ingredient_name' => $data['ingredient_name'],
             'category' => $data['category'],
             'unit' => $data['unit'],
+            'stock_unit' => $data['stock_unit'] ?? null,
+            'stock_unit_factor' => $data['stock_unit'] ? ($data['stock_unit_factor'] ?? 1) : 1,
             'stock_threshold' => $data['stock_threshold'],
             'current_stock' => $data['current_stock'],
         ]);
@@ -101,6 +99,8 @@ class InventoryController extends Controller
             'ingredient_name' => $data['ingredient_name'],
             'category' => $data['category'],
             'unit' => $data['unit'],
+            'stock_unit' => $data['stock_unit'] ?? null,
+            'stock_unit_factor' => $data['stock_unit'] ? ($data['stock_unit_factor'] ?? 1) : 1,
             'stock_threshold' => $data['stock_threshold'],
         ]);
 

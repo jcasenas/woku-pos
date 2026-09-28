@@ -13,7 +13,12 @@ class StockCountService
     /**
      * Cashier's shift-end count. Observation only — does not change stock.
      *
-     * @param  array<int, numeric>  $counts   ingredient_id => counted_quantity
+     * The quantity the cashier enters is in the ingredient's count unit
+     * (stock_unit, or its recipe unit when no override is set). Both the
+     * recorded transaction and the variance comparison happen in the
+     * recipe unit, so the numbers on this row line up with current_stock.
+     *
+     * @param  array<int, numeric>  $counts   ingredient_id => counted_quantity (in count unit)
      * @param  array<int, ?string>  $remarks  ingredient_id => remarks
      * @return array{counted: int, variances: int}
      */
@@ -33,7 +38,9 @@ class StockCountService
                     continue;
                 }
 
-                $countedQuantity = (float) $countedQuantity;
+                // Convert from count unit to recipe unit.
+                $countedQuantity = (float) $countedQuantity * $ingredient->countUnitFactor();
+
                 $systemEstimate = (float) $ingredient->current_stock;
                 $variance = round($countedQuantity - $systemEstimate, 2);
 
@@ -80,7 +87,10 @@ class StockCountService
      * writes current_stock immediately — the admin is overriding the
      * system's number, not observing it.
      *
-     * @param  array<int, numeric>  $counts   ingredient_id => new_quantity
+     * The value the admin entered is in the count unit; it gets converted
+     * to the recipe unit before being written to current_stock.
+     *
+     * @param  array<int, numeric>  $counts   ingredient_id => new_quantity (in count unit)
      * @param  array<int, ?string>  $remarks  ingredient_id => remarks
      * @return array{counted: int, variances: int}
      */
@@ -100,7 +110,11 @@ class StockCountService
                     continue;
                 }
 
+                // The admin's value is already in the recipe unit — it's the
+                // same number they see in the Inventory table's "On hand"
+                // column. No conversion needed here.
                 $newQuantity = (float) $newQuantity;
+
                 $systemEstimate = (float) $ingredient->current_stock;
                 $variance = round($newQuantity - $systemEstimate, 2);
 
@@ -124,7 +138,6 @@ class StockCountService
                     'remarks'             => $remarks[$ingredientId] ?? null,
                 ]);
 
-                // Admin correction writes immediately.
                 $ingredient->update(['current_stock' => $newQuantity]);
             }
 

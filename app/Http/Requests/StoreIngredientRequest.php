@@ -16,15 +16,19 @@ class StoreIngredientRequest extends FormRequest
     {
         $creating = $this->routeIs('inventory.store');
 
+        $units = ['g', 'kg', 'ml', 'l', 'pc', 'tbsp', 'tsp', 'pack', 'bundle'];
+
         return [
             'ingredient_name' => ['required', 'string', 'max:100'],
             'category' => ['required', Rule::in(['raw', 'condiments', 'disposables'])],
-            'unit' => ['required', Rule::in(['g', 'kg', 'ml', 'l', 'pc', 'tbsp', 'tsp', 'pack'])],
+            'unit' => ['required', Rule::in($units)],
+
+            // Optional shelf-count override. When null, the cashier counts
+            // in the recipe unit and the factor is ignored.
+            'stock_unit' => ['nullable', Rule::in($units)],
+            'stock_unit_factor' => ['nullable', 'numeric', 'min:0.01'],
+
             'stock_threshold' => ['required', 'numeric', 'min:0'],
-            // Opening stock is required when creating. When editing, it's an
-            // optional correction — see InventoryController::update(), which
-            // routes any change through StockCountService rather than
-            // writing current_stock directly.
             'current_stock' => [$creating ? 'required' : 'nullable', 'numeric', 'min:0'],
             'adjustment_reason' => [Rule::requiredIf(fn () => ! $creating && $this->quantityWasEdited()), 'nullable', 'string', 'max:255'],
         ];
