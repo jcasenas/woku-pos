@@ -22,8 +22,6 @@
         $categoryLabels = ['woku_fan' => 'Woku Fans', 'fruit_soda' => 'Fruit Sodas', 'canned_drink' => 'Drinks'];
         $tabs = ['' => 'All', 'woku_fan' => 'Woku Fans', 'fruit_soda' => 'Fruit Sodas', 'canned_drink' => 'Drinks', 'toppings' => 'Toppings'];
 
-        // Every ingredient that can appear in a recipe or be the limiting one
-        // for capacity — includes disposables, since every cup uses cup/lid/spoon.
         $allIngredientsForJs = \App\Models\Ingredient::where('is_active', true)
             ->orderBy('ingredient_name')
             ->get(['ingredient_id', 'ingredient_name', 'unit', 'category'])
@@ -31,11 +29,30 @@
 
         $ingredientNames = \App\Models\Ingredient::pluck('ingredient_name', 'ingredient_id');
 
-        $itemsForJs = $menuItems->mapWithKeys(fn ($i) => [$i->menu_item_id => [
-            'id' => $i->menu_item_id,
-            'name' => $i->menu_name,
-            'base_price' => (float) $i->base_price,
-        ]]);
+        // Extend the items payload with a `recipe` array and a `can_make`
+        // count, so the view modal can render without a server roundtrip.
+        $itemsForJs = $menuItems->mapWithKeys(function ($i) use ($menuCapacity) {
+            $cap = $menuCapacity[$i->menu_item_id] ?? ['cups' => null, 'limiting' => null];
+
+            $recipe = $i->ingredients->map(fn ($ing) => [
+                'name' => $ing->ingredient_name,
+                'unit' => $ing->unit,
+                'quantity' => (float) $ing->pivot->estimate_portion,
+            ])->values()->all();
+
+            return [$i->menu_item_id => [
+                'id' => $i->menu_item_id,
+                'name' => $i->menu_name,
+                'category' => $i->category,
+                'category_label' => $categoryLabels[$i->category] ?? $i->category,
+                'base_price' => (float) $i->base_price,
+                'has_toppings' => (bool) $i->has_toppings,
+                'is_active' => (bool) $i->is_active,
+                'recipe' => $recipe,
+                'can_make' => $cap['cups'],
+                'can_make_limiting' => $cap['limiting'],
+            ]];
+        });
 
         $modalAgain = old('_modal');
         $priceState = [
@@ -125,6 +142,7 @@
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-right whitespace-nowrap">
+                                    <button type="button" @click="openView({{ $item->menu_item_id }})" class="{{ $toggle }} mr-3">View</button>
                                     <button type="button" @click="openPrice({{ $item->menu_item_id }})" class="{{ $toggle }} mr-3">Edit Price</button>
                                     <form method="POST" action="{{ route('products.toggle', $item) }}" class="inline">
                                         @csrf
@@ -195,6 +213,84 @@
                 </table>
             </div>
         @endif
+
+        {{-- View product modal (read-only) --}}
+        <div x-show="viewOpen" style="display: none;"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4"
+             @click.self="viewOpen = false" @keydown.escape.window="viewOpen = false">
+            <div class="{{ $modal }}" style="max-width: 36rem;">
+                <div class="flex items-start justify-between gap-3 mb-4">
+                    <div class="min-w-0">
+                        <h3 class="font-semibold text-lg leading-snug" x-text="view.name"></h3>
+                        <template x-if="! view.is_active">
+                            <p class="text-xs text-woku-muted mt-0.5">Disabled on POS</p>
+                        </template>
+                    </div>
+                    <button type="button" @click="viewOpen = false"
+                            class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-woku-muted hover:text-woku-red hover:bg-black/5 dark:hover:bg-white/5"
+                            aria-label="Close" title="Close">
+                        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                            <path d="M6 6l12 12M18 6L6 18"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
+                        <p class="{{ $label }} mb-0">Price</p>
+                        <p class="text-lg font-semibold tabular-nums">₱<span x-text="view.base_price.toFixed(2)"></span></p>
+                    </div>
+                    <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
+                        <p class="{{ $label }} mb-0">Can Make</p>
+                        <template x-if="view.can_make === null">
+                            <p class="text-lg font-semibold text-woku-muted">Not tracked</p>
+                        </template>
+                        <template x-if="view.can_make !== null">
+                            <p class="text-lg font-semibold tabular-nums">
+                                <span x-text="view.can_make"></span>
+                                <span class="text-sm font-normal text-woku-muted" x-text="view.can_make === 1 ? ' cup' : ' cups'"></span>
+                            </p>
+                        </template>
+                    </div>
+                </div>
+
+                <div>
+                    <p class="{{ $label }}">Recipe (per cup)</p>
+                    <div class="rounded-xl border border-black/5 dark:border-white/10 overflow-hidden">
+                        <table class="w-full text-sm">
+                            <tbody>
+                                <template x-for="(ing, i) in view.recipe" :key="i">
+                                    <tr class="border-b border-black/5 dark:border-white/5 last:border-0">
+                                        <td class="px-3 py-2" x-text="ing.name"></td>
+                                        <td class="px-3 py-2 text-right tabular-nums text-woku-muted">
+                                            <span x-text="ing.quantity"></span>
+                                            <span x-text="ing.unit"></span>
+                                        </td>
+                                    </tr>
+                                </template>
+                                <template x-if="view.recipe.length === 0">
+                                    <tr>
+                                        <td colspan="2" class="px-3 py-6 text-center text-woku-muted">
+                                            No recipe on file for this product.
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                    <template x-if="view.has_toppings">
+                        <p class="text-xs text-woku-muted mt-3">
+                            This product offers toppings (Siomai, Lumpia, Egg). Toppings are priced and consumed separately.
+                        </p>
+                    </template>
+                </div>
+
+                <div class="flex justify-end mt-5">
+                    <button type="button" @click="viewOpen = false"
+                            class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Close</button>
+                </div>
+            </div>
+        </div>
 
         {{-- Edit price modal --}}
         <div x-show="priceOpen" style="display: none;"
@@ -305,8 +401,10 @@
             Alpine.data('productsApp', () => ({
                 items: @json($itemsForJs),
                 ingredients: @json($allIngredientsForJs),
+                viewOpen: false,
                 priceOpen: @json($modalAgain === 'price'),
                 addOpen: @json($modalAgain === 'add'),
+                view: { id: null, name: '', category_label: '', base_price: 0, has_toppings: false, is_active: true, recipe: [], can_make: null, can_make_limiting: null },
                 price: @json($priceState),
                 add: @json($addState),
                 priceUrl: @json($priceUrl),
@@ -315,6 +413,11 @@
                     return this.priceUrl.replace('__ID__', this.price.id);
                 },
 
+                openView(id) {
+                    const p = this.items[id];
+                    this.view = { ...p };
+                    this.viewOpen = true;
+                },
                 openPrice(id) {
                     const p = this.items[id];
                     this.price = { id: p.id, name: p.name, base_price: p.base_price };

@@ -289,7 +289,7 @@
                         part of the system through the sidebar.
                     </p>
                     <p class="text-sm">
-                        The sidebar has seven sections. In order of how often you'll use them:
+                        The sidebar has six sections. In order of how often you'll use them:
                     </p>
                     <ul class="text-sm space-y-1 list-disc list-inside">
                         <li><strong>Dashboard:</strong> today's numbers.</li>
