@@ -44,6 +44,7 @@
     <div x-data="posApp()" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start pt-6">
 
         <div class="lg:col-span-2">
+            
             <div class="flex gap-6 border-b border-black/10 dark:border-white/10 mb-5">
                 <template x-for="tab in categories" :key="tab.value">
                     <button type="button" @click="activeCategory = tab.value"
@@ -112,7 +113,7 @@
                             <template x-if="line.has_toppings">
                                 <div class="mt-2 space-y-1.5">
                                     <select x-model="line.base_topping_id" @change="recomputeLine(line)"
-                                        class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark
+                                        class="cart-select w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark
                                         text-woku-ink dark:text-white text-xs focus:border-woku-red focus:ring-woku-red dark:[color-scheme:dark]">
                                         <option value="" class="dark:bg-woku-surface-dark dark:text-white">No base topping</option>
                                         <template x-for="t in baseToppings" :key="t.id">
@@ -123,7 +124,7 @@
                                     </select>
 
                                     <select x-model="line.extra_topping_id" @change="recomputeLine(line)"
-                                        class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark
+                                        class="cart-select w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark
                                         text-woku-ink dark:text-white text-xs focus:border-woku-red focus:ring-woku-red dark:[color-scheme:dark]">
                                         <option value="" class="dark:bg-woku-surface-dark dark:text-white">No extra topping</option>
                                         <template x-for="t in extraToppings" :key="t.id">
@@ -135,25 +136,24 @@
                                 </div>
                             </template>
 
-                            <div class="flex items-center justify-between mt-2">
-                                <div class="flex items-center gap-2">
-                                    <span class="text-xs font-medium text-woku-muted uppercase tracking-wide mr-1">Qty</span>
+                            <div class="flex items-center justify-between mt-2 gap-2">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span class="text-xs font-medium text-woku-muted uppercase tracking-wide mr-0.5 shrink-0">Qty</span>
                                     <button type="button" @click="changeQty(line, -1)"
-                                            class="w-6 h-6 rounded-full bg-woku-bg dark:bg-white/10 text-sm leading-none">&minus;</button>
+                                            class="w-7 h-7 rounded-full bg-woku-bg dark:bg-white/10 text-sm leading-none shrink-0">&minus;</button>
                                     <input type="number"
                                            :value="line.quantity"
                                            @input="setQty(line, $event.target.value)"
                                            @keydown="blockNonInteger($event)"
                                            @paste="pasteInteger($event)"
-                                           min="1" step="1" inputmode="numeric"
-                                           class="w-12 h-7 text-center text-sm rounded-lg border border-black/25 dark:border-white/30
+                                           min="1" max="999" step="1" inputmode="numeric"
+                                           class="w-11 h-7 px-1 text-center text-sm rounded-lg border border-black/25 dark:border-white/30
                                                   bg-white dark:bg-white/5 text-woku-ink dark:text-white
-                                                  focus:border-woku-red focus:ring-woku-red tabular-nums
-                                                  [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                                                  focus:border-woku-red focus:ring-woku-red tabular-nums">
                                     <button type="button" @click="changeQty(line, 1)" :disabled="!canAddCup(line)"
-                                            class="w-6 h-6 rounded-full bg-woku-bg dark:bg-white/10 text-sm leading-none disabled:opacity-40 disabled:cursor-not-allowed">+</button>
+                                            class="w-7 h-7 rounded-full bg-woku-bg dark:bg-white/10 text-sm leading-none shrink-0 disabled:opacity-40 disabled:cursor-not-allowed">+</button>
                                 </div>
-                                <span class="text-sm font-medium">₱<span x-text="line.line_total.toFixed(2)"></span></span>
+                                <span class="text-sm font-medium whitespace-nowrap">₱<span x-text="line.line_total.toFixed(2)"></span></span>
                             </div>
                         </div>
                     </template>
@@ -502,8 +502,6 @@
                     document.execCommand('insertText', false, clean);
                 },
 
-                // ----- Cart qty input handlers -----
-
                 blockNonInteger(event) {
                     const allowed = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End'];
                     if (allowed.includes(event.key)) return;
@@ -520,24 +518,18 @@
                     document.execCommand('insertText', false, clean);
                 },
 
-                /**
-                 * Set a line's quantity from the input. Clamps to [1, maxAddable].
-                 * Empty input is tolerated while typing (the user may be
-                 * mid-edit); the field restores to the last valid value on blur.
-                 */
                 setQty(line, raw) {
                     const digits = String(raw ?? '').replace(/\D/g, '');
                     if (digits === '') return;
 
                     let next = parseInt(digits, 10);
                     if (!Number.isFinite(next) || next < 1) next = 1;
+                    if (next > 999) next = 999;
 
                     const item = this.menuItems.find(i => i.id === line.menu_item_id);
                     const itemLeft = item ? this.itemLeft(item) : null;
 
                     if (itemLeft !== null) {
-                        // itemLeft already subtracts this line's current qty,
-                        // so the max this line can be is itemLeft + line.quantity.
                         const maxForLine = itemLeft + line.quantity;
                         if (next > maxForLine) next = Math.max(1, maxForLine);
                     }
@@ -545,8 +537,6 @@
                     line.quantity = next;
                     this.recomputeLine(line);
                 },
-
-                // -----
 
                 get filteredItems() {
                     return this.activeCategory === 'all'
