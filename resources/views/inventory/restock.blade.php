@@ -64,8 +64,11 @@
             <div>
                 <label class="{{ $label }}" x-text="selected ? 'Quantity (in ' + selected.count_unit + ')' : 'Quantity'"></label>
                 <div class="relative">
-                    <input type="number" name="quantity_added" x-model.number="quantity" required
-                           step="any" min="0.01" class="{{ $input }} pr-14">
+                    <input type="number" name="quantity_added" x-model="quantity" required
+                           step="1" min="1" inputmode="numeric"
+                           class="{{ $input }} pr-14"
+                           @keydown="blockNonInteger($event)"
+                           @paste="pasteInteger($event)">
                     <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-woku-muted pointer-events-none"
                           x-text="selected ? selected.count_unit : '—'"></span>
                 </div>
@@ -160,6 +163,22 @@
                 },
                 get total() {
                     return (Number(this.quantity) || 0) * (Number(this.unitCost) || 0);
+                },
+
+                blockNonInteger(event) {
+                    const allowed = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End'];
+                    if (allowed.includes(event.key)) return;
+                    if ((event.ctrlKey || event.metaKey) && ['a', 'c', 'v', 'x'].includes(event.key.toLowerCase())) return;
+                    if (!/^[0-9]$/.test(event.key)) {
+                        event.preventDefault();
+                    }
+                },
+
+                pasteInteger(event) {
+                    event.preventDefault();
+                    const text = (event.clipboardData || window.clipboardData).getData('text');
+                    const clean = text.replace(/\D/g, '');
+                    document.execCommand('insertText', false, clean);
                 },
             }));
         });

@@ -13,6 +13,7 @@ use App\Http\Controllers\RestockController;
 use App\Http\Controllers\SystemController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\StockCountController;
+use App\Http\Controllers\HelpController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -106,6 +107,8 @@ Route::middleware(['auth', 'role:super_admin'])->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    Route::get('/help', [HelpController::class, 'index'])->name('help.index');
 });
 
 require __DIR__.'/auth.php';

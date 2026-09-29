@@ -138,10 +138,20 @@
                             <div class="flex items-center justify-between mt-2">
                                 <div class="flex items-center gap-2">
                                     <span class="text-xs font-medium text-woku-muted uppercase tracking-wide mr-1">Qty</span>
-                                    <button type="button" @click="changeQty(line, -1)" class="w-6 h-6 rounded-full bg-woku-bg dark:bg-white/10 text-sm">&minus;</button>
-                                    <span class="text-sm w-5 text-center" x-text="line.quantity"></span>
+                                    <button type="button" @click="changeQty(line, -1)"
+                                            class="w-6 h-6 rounded-full bg-woku-bg dark:bg-white/10 text-sm leading-none">&minus;</button>
+                                    <input type="number"
+                                           :value="line.quantity"
+                                           @input="setQty(line, $event.target.value)"
+                                           @keydown="blockNonInteger($event)"
+                                           @paste="pasteInteger($event)"
+                                           min="1" step="1" inputmode="numeric"
+                                           class="w-12 h-7 text-center text-sm rounded-lg border border-black/25 dark:border-white/30
+                                                  bg-white dark:bg-white/5 text-woku-ink dark:text-white
+                                                  focus:border-woku-red focus:ring-woku-red tabular-nums
+                                                  [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
                                     <button type="button" @click="changeQty(line, 1)" :disabled="!canAddCup(line)"
-                                            class="w-6 h-6 rounded-full bg-woku-bg dark:bg-white/10 text-sm disabled:opacity-40 disabled:cursor-not-allowed">+</button>
+                                            class="w-6 h-6 rounded-full bg-woku-bg dark:bg-white/10 text-sm leading-none disabled:opacity-40 disabled:cursor-not-allowed">+</button>
                                 </div>
                                 <span class="text-sm font-medium">₱<span x-text="line.line_total.toFixed(2)"></span></span>
                             </div>
@@ -298,7 +308,6 @@
             <?php
                 $money = fn ($n) => ($n < 0 ? '−' : '').'₱'.number_format(abs($n), 2);
             ?>
-            
             <div x-show="summaryOpen" x-cloak
                  class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
                  @keydown.escape.window="closeSummary()">
@@ -493,6 +502,52 @@
                     document.execCommand('insertText', false, clean);
                 },
 
+                // ----- Cart qty input handlers -----
+
+                blockNonInteger(event) {
+                    const allowed = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End'];
+                    if (allowed.includes(event.key)) return;
+                    if ((event.ctrlKey || event.metaKey) && ['a', 'c', 'v', 'x'].includes(event.key.toLowerCase())) return;
+                    if (!/^[0-9]$/.test(event.key)) {
+                        event.preventDefault();
+                    }
+                },
+
+                pasteInteger(event) {
+                    event.preventDefault();
+                    const text = (event.clipboardData || window.clipboardData).getData('text');
+                    const clean = text.replace(/\D/g, '');
+                    document.execCommand('insertText', false, clean);
+                },
+
+                /**
+                 * Set a line's quantity from the input. Clamps to [1, maxAddable].
+                 * Empty input is tolerated while typing (the user may be
+                 * mid-edit); the field restores to the last valid value on blur.
+                 */
+                setQty(line, raw) {
+                    const digits = String(raw ?? '').replace(/\D/g, '');
+                    if (digits === '') return;
+
+                    let next = parseInt(digits, 10);
+                    if (!Number.isFinite(next) || next < 1) next = 1;
+
+                    const item = this.menuItems.find(i => i.id === line.menu_item_id);
+                    const itemLeft = item ? this.itemLeft(item) : null;
+
+                    if (itemLeft !== null) {
+                        // itemLeft already subtracts this line's current qty,
+                        // so the max this line can be is itemLeft + line.quantity.
+                        const maxForLine = itemLeft + line.quantity;
+                        if (next > maxForLine) next = Math.max(1, maxForLine);
+                    }
+
+                    line.quantity = next;
+                    this.recomputeLine(line);
+                },
+
+                // -----
+
                 get filteredItems() {
                     return this.activeCategory === 'all'
                         ? this.menuItems
@@ -632,4 +687,4 @@
 <?php if (isset($__componentOriginal9ac128a9029c0e4701924bd2d73d7f54)): ?>
 <?php $component = $__componentOriginal9ac128a9029c0e4701924bd2d73d7f54; ?>
 <?php unset($__componentOriginal9ac128a9029c0e4701924bd2d73d7f54); ?>
-<?php endif; ?><?php /**PATH C:\Users\Christine\OneDrive\Desktop\WOKU\woku-pos\resources\views/pos/index.blade.php ENDPATH**/ ?>
+<?php endif; ?><?php /**PATH C:\Users\Admin\wokupos\resources\views/pos/index.blade.php ENDPATH**/ ?>

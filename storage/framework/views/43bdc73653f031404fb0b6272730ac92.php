@@ -63,4 +63,4 @@
     <div class="rule"></div>
 
     <div class="center"><?php echo e($receipt['footer']); ?></div>
-</div><?php /**PATH C:\Users\Christine\OneDrive\Desktop\WOKU\woku-pos\resources\views/receipts/_receipt.blade.php ENDPATH**/ ?>
+</div><?php /**PATH C:\Users\Admin\wokupos\resources\views/receipts/_receipt.blade.php ENDPATH**/ ?>

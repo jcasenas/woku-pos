@@ -25,4 +25,4 @@
         .receipt-sheet:last-child { page-break-after: auto; break-after: auto; }
     }
 </style>
-<?php /**PATH C:\Users\Christine\OneDrive\Desktop\WOKU\woku-pos\resources\views/receipts/_styles.blade.php ENDPATH**/ ?>
+<?php /**PATH C:\Users\Admin\wokupos\resources\views/receipts/_styles.blade.php ENDPATH**/ ?>

@@ -79,17 +79,3 @@
         </div>
     </div>
 @endforeach
-
-{{-- ============================================================
-     NOTES (separate card, only if present)
-     ============================================================ --}}
-@if (! empty($report['notes']))
-    <div class="{{ $card }} p-5 mt-5">
-        <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide mb-2">Notes</p>
-        <ul class="text-xs text-woku-muted space-y-1">
-            @foreach ($report['notes'] as $note)
-                <li>&middot; {{ $note }}</li>
-            @endforeach
-        </ul>
-    </div>
-@endif

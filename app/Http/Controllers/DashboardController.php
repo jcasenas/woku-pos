@@ -18,6 +18,7 @@ class DashboardController extends Controller
         return view('dashboard.index', [
             'kpis' => $dashboard->todaysSummary($today),
             'low' => $dashboard->lowStock(),
+            'nearExpiry' => $dashboard->nearExpiry(),
             'recentOrders' => $dashboard->recentOrders(),
             'topSellers' => $dashboard->topSellers($today->copy()->startOfDay(), $today->copy()->endOfDay()),
             'chart' => $dashboard->chart($range, $today),

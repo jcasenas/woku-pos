@@ -89,7 +89,6 @@
             <div class="flex items-center gap-4">
                 <h2 class="font-semibold">Sales &amp; Revenue</h2>
 
-                
                 <div class="hidden sm:flex items-center gap-4 text-xs text-woku-muted">
                     <span class="flex items-center gap-1.5">
                         <span class="inline-block w-3 h-3 rounded-sm" style="background-color: rgba(225, 56, 45, 0.85);"></span>
@@ -109,7 +108,6 @@
             </div>
         </div>
 
-        
         <div class="flex items-center justify-between text-[10px] uppercase tracking-wide text-woku-muted mb-1 px-[3.5rem]">
             <span>Revenue (₱)</span>
             <span>Orders</span>
@@ -119,7 +117,6 @@
             <svg viewBox="0 0 <?php echo e($chart['width']); ?> <?php echo e($chart['height']); ?>" class="w-full h-auto" role="img"
                  aria-label="Revenue per day as bars and orders per day as a line">
 
-                
                 <?php $__currentLoopData = $chart['ticks']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $tick): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                     <line x1="<?php echo e($chart['left']); ?>" x2="<?php echo e($chart['right']); ?>" y1="<?php echo e($tick['y']); ?>" y2="<?php echo e($tick['y']); ?>"
                           stroke="currentColor" stroke-opacity="0.15"/>
@@ -127,19 +124,16 @@
                     <text x="<?php echo e($chart['right'] + 8); ?>" y="<?php echo e($tick['y'] + 4); ?>" text-anchor="start" font-size="11" fill="currentColor"><?php echo e($tick['orders']); ?></text>
                 <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
 
-                
                 <line x1="<?php echo e($chart['left']); ?>" x2="<?php echo e($chart['right']); ?>"
                       y1="<?php echo e($chart['baseline']); ?>" y2="<?php echo e($chart['baseline']); ?>"
                       stroke="currentColor" stroke-opacity="0.35"/>
 
-                
                 <?php $__currentLoopData = $chart['bars']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $bar): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                     <rect x="<?php echo e($bar['x']); ?>" y="<?php echo e($bar['y']); ?>" width="<?php echo e($bar['w']); ?>" height="<?php echo e($bar['h']); ?>" rx="2" fill="#E1382D" fill-opacity="0.85">
                         <title><?php echo e($bar['tip']); ?></title>
                     </rect>
                 <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
 
-                
                 <g class="text-woku-ink dark:text-white">
                     <polyline points="<?php echo e($chart['line']); ?>" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
                     <?php $__currentLoopData = $chart['dots']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $dot): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
@@ -147,14 +141,12 @@
                     <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                 </g>
 
-                
                 <?php $__currentLoopData = $chart['x_labels']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $xLabel): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                     <text x="<?php echo e($xLabel['x']); ?>" y="<?php echo e($chart['baseline'] + 20); ?>" text-anchor="middle" font-size="11" fill="currentColor"><?php echo e($xLabel['text']); ?></text>
                 <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
             </svg>
         </div>
 
-        
         <div class="grid grid-cols-3 gap-3 mt-4">
             <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
                 <div class="flex items-baseline justify-between gap-3">
@@ -178,7 +170,37 @@
     </div>
 
     
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+
+        
+        <div class="<?php echo e($card); ?> p-5">
+            <div class="flex items-center justify-between mb-3">
+                <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Expiring Soon</p>
+                <a href="<?php echo e(route('inventory.index', ['category' => 'raw'])); ?>" class="text-xs text-woku-muted hover:text-woku-red">View all</a>
+            </div>
+            <div class="space-y-2 text-sm">
+                <?php $__empty_1 = true; $__currentLoopData = $nearExpiry['items']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $row): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+                    <div class="flex justify-between gap-3">
+                        <span class="font-medium"><?php echo e($row['ingredient']->ingredient_name); ?></span>
+                        <span class="text-right whitespace-nowrap tabular-nums">
+                            <?php if($row['expired']): ?>
+                                <span class="text-woku-red">Expired</span>
+                            <?php elseif($row['days_left'] === 0): ?>
+                                <span class="text-amber-600">Today</span>
+                            <?php else: ?>
+                                <span class="text-amber-600"><?php echo e($row['days_left']); ?> <?php echo e($row['days_left'] === 1 ? 'day' : 'days'); ?></span>
+                            <?php endif; ?>
+                            <span class="text-xs text-woku-muted block">
+                                <?php echo e(rtrim(rtrim(number_format($row['quantity'], 2), '0'), '.')); ?> <?php echo e($row['unit']); ?>
+
+                            </span>
+                        </span>
+                    </div>
+                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
+                    <p class="text-woku-muted">Nothing expiring soon.</p>
+                <?php endif; ?>
+            </div>
+        </div>
 
         
         <div class="<?php echo e($card); ?> p-5">
@@ -257,4 +279,4 @@
 <?php if (isset($__componentOriginal9ac128a9029c0e4701924bd2d73d7f54)): ?>
 <?php $component = $__componentOriginal9ac128a9029c0e4701924bd2d73d7f54; ?>
 <?php unset($__componentOriginal9ac128a9029c0e4701924bd2d73d7f54); ?>
-<?php endif; ?><?php /**PATH C:\Users\Christine\OneDrive\Desktop\WOKU\woku-pos\resources\views/dashboard/index.blade.php ENDPATH**/ ?>
+<?php endif; ?><?php /**PATH C:\Users\Admin\wokupos\resources\views/dashboard/index.blade.php ENDPATH**/ ?>

@@ -6,6 +6,7 @@ use App\Http\Requests\StoreIngredientRequest;
 use App\Models\AuditLog;
 use App\Models\Ingredient;
 use App\Models\InventoryTransaction;
+use App\Services\DashboardService;
 use App\Services\StockCountService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,7 +33,14 @@ class InventoryController extends Controller
             : null;
 
         $showArchived = $request->boolean('archived');
-        $lowOnly = $request->query('stock') === 'low';
+
+        // Single "stock" query param drives both filters: ?stock=low or
+        // ?stock=expiring. Only one can be active at a time.
+        $stockFilter = in_array($request->query('stock'), ['low', 'expiring'], true)
+            ? $request->query('stock')
+            : null;
+        $lowOnly = $stockFilter === 'low';
+        $expiringOnly = $stockFilter === 'expiring';
 
         $ingredients = Ingredient::where('is_active', ! $showArchived)
             ->when($category, fn ($query) => $query->where('category', $category))
@@ -40,6 +48,22 @@ class InventoryController extends Controller
             ->orderBy('category')
             ->orderBy('ingredient_name')
             ->get();
+
+        // Expiry is computed per ingredient (it depends on the earliest
+        // non-null stock_in.expiry_date, which is a derived value), so
+        // the filter has to run in PHP rather than SQL.
+        if ($expiringOnly) {
+            $warningDays = DashboardService::EXPIRY_WARNING_DAYS;
+            $ingredients = $ingredients
+                ->filter(function ($i) use ($warningDays) {
+                    if ($i->category !== 'raw') {
+                        return false;
+                    }
+                    $days = $i->daysUntilExpiry();
+                    return ! is_null($days) && $days <= $warningDays;
+                })
+                ->values();
+        }
 
         $recentRestocks = InventoryTransaction::with(['ingredient', 'user', 'stockIn'])
             ->stockIns()
@@ -66,6 +90,8 @@ class InventoryController extends Controller
             'category' => $category,
             'showArchived' => $showArchived,
             'lowOnly' => $lowOnly,
+            'expiringOnly' => $expiringOnly,
+            'stockParam' => $stockFilter,
             'recentRestocks' => $recentRestocks,
             'recentCounts' => $recentCounts,
             'lowCans' => $lowCans,

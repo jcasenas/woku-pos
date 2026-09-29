@@ -11,20 +11,21 @@ use Illuminate\Support\Collection;
  * Numbers for the admin dashboard landing page.
  *
  * Shape contract for dashboard/index.blade.php:
- *   $kpis   → ['revenue', 'revenue_change', 'orders', 'cups', 'low' => [...]]
- *   $chart  → ['width','height','left','right','baseline','ticks','bars','line','dots','x_labels','totals']
- *   $range  → 7 or 30 (day window for the chart)
+ *   $kpis      → ['revenue', 'revenue_change', 'orders', 'cups']
+ *   $low       → ['total', 'ingredients', 'drinks', 'items']
+ *   $nearExpiry → ['total', 'items']
+ *   $chart     → ['width','height','left','right','baseline','ticks','bars','line','dots','x_labels','totals']
+ *   $range     → 7 or 30 (day window for the chart)
  */
 class DashboardService
 {
+    /** Days before expiry an ingredient is considered "near expiry" */
+    public const EXPIRY_WARNING_DAYS = 5;
+
     public function __construct(
         private StockAvailability $availability
     ) {}
 
-    /**
-     * Today's revenue / orders / cups, plus the % change vs. yesterday
-     * (null when yesterday had no completed orders).
-     */
     public function todaysSummary(Carbon $today): array
     {
         $orders = Order::completed()->forDate($today)->withSum('items', 'quantity')->get();
@@ -45,13 +46,6 @@ class DashboardService
         ];
     }
 
-    /**
-     * Low-stock ingredients, split for the KPI card: ingredients (raw/condiments)
-     * vs canned drinks (which are tracked as ingredients too, but shown separately
-     * because the admin cares about them on the Products page, not the Inventory page).
-     *
-     * @return array{total: int, ingredients: int, drinks: int, items: Collection}
-     */
     public function lowStock(): array
     {
         $low = Ingredient::where('is_active', true)
@@ -70,6 +64,65 @@ class DashboardService
         ];
     }
 
+    /**
+     * Raw ingredients with a stock_in batch expiring within
+     * EXPIRY_WARNING_DAYS, sorted by soonest expiry. Batches already
+     * past their date are included with a negative days count so the
+     * view can render them differently.
+     *
+     * Only raw ingredients are considered — canned drinks, condiments,
+     * and disposables either don't expire or have long enough shelf
+     * lives that a 5-day warning would be noise.
+     *
+     * @return array{total: int, items: Collection<int, array{
+     *     ingredient: Ingredient,
+     *     expiry_date: \Carbon\Carbon,
+     *     days_left: int,
+     *     expired: bool,
+     *     quantity: float,
+     *     unit: string,
+     * }>}
+     */
+    public function nearExpiry(): array
+    {
+        $raw = Ingredient::where('is_active', true)
+            ->where('category', 'raw')
+            ->get();
+
+        $rows = $raw
+            ->map(function (Ingredient $ingredient) {
+                $batch = $ingredient->nextExpiringBatch();
+                $expiry = $batch?->stockIn?->expiry_date;
+
+                if (! $expiry) {
+                    return null;
+                }
+
+                $daysLeft = (int) today()->diffInDays($expiry, false);
+
+                if ($daysLeft > self::EXPIRY_WARNING_DAYS) {
+                    return null;
+                }
+
+                return [
+                    'ingredient' => $ingredient,
+                    'expiry_date' => $expiry,
+                    'days_left' => $daysLeft,
+                    'expired' => $daysLeft < 0,
+                    'quantity' => (float) $batch->quantity,
+                    'unit' => $batch->unit,
+                ];
+            })
+            ->filter()
+            ->sortBy('expiry_date')
+            ->values();
+
+        return [
+            'total' => $rows->count(),
+            'items' => $rows->take(10),
+        ];
+    }
+
     public function recentOrders(int $limit = 10): Collection
     {
         return Order::completed()
@@ -80,9 +133,6 @@ class DashboardService
             ->get();
     }
 
-    /**
-     * @return array<int, array{menu_name: string, cups: int, revenue: float}>
-     */
     public function topSellers(Carbon $from, Carbon $to, int $limit = 5): array
     {
         return Order::completed()
@@ -102,16 +152,11 @@ class DashboardService
             ->all();
     }
 
-    /**
-     * Chart data for the dashboard's revenue-per-day bars + orders-per-day line.
-     * Pure SVG geometry — the view just prints the values.
-     */
     public function chart(int $range, Carbon $today): array
     {
         $start = $today->copy()->subDays($range - 1)->startOfDay();
         $end = $today->copy()->endOfDay();
 
-        // Aggregate per day in PHP so we do not depend on any driver-specific date SQL
         $orders = Order::completed()
             ->whereBetween('created_at', [$start, $end])
             ->withSum('items', 'quantity')
@@ -134,7 +179,6 @@ class DashboardService
         $maxRevenue = max(array_column($days, 'revenue')) ?: 1;
         $maxOrders = max(array_column($days, 'orders')) ?: 1;
 
-        // SVG canvas
         $width = 720;
         $height = 240;
         $left = 56;
@@ -144,7 +188,6 @@ class DashboardService
         $plotWidth = $right - $left;
         $plotHeight = $baseline - $top;
 
-        // Y-axis ticks (4 steps including 0)
         $ticks = [];
         for ($i = 0; $i <= 4; $i++) {
             $y = $baseline - ($plotHeight * $i / 4);
@@ -155,7 +198,6 @@ class DashboardService
             ];
         }
 
-        // Bars + line + x labels
         $barSlot = $plotWidth / $range;
         $barWidth = max(4, $barSlot * 0.6);
 
@@ -181,7 +223,6 @@ class DashboardService
             $dots[] = ['x' => round($centerX, 1), 'y' => round($lineY, 1)];
             $linePoints[] = round($centerX, 1).','.round($lineY, 1);
 
-            // Label every N days depending on range
             $step = $range <= 7 ? 1 : 5;
             if ($i % $step === 0) {
                 $xLabels[] = [

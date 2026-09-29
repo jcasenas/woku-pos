@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -39,8 +40,7 @@ class Ingredient extends Model
 
     /**
      * The unit the cashier counts this ingredient in. Falls back to the
-     * recipe unit when no distinct stock unit is configured, so an
-     * ingredient without a shelf-count override behaves as it always has.
+     * recipe unit when no distinct stock unit is configured.
      */
     public function countUnit(): string
     {
@@ -49,9 +49,7 @@ class Ingredient extends Model
 
     /**
      * Multiply a quantity entered in countUnit() by this factor to get
-     * the equivalent in the recipe unit (which is what current_stock is
-     * expressed in). Returns 1 when no override is set, so the count is
-     * passed through unchanged.
+     * the equivalent in the recipe unit. Returns 1 when no override is set.
      */
     public function countUnitFactor(): float
     {
@@ -70,6 +68,44 @@ class Ingredient extends Model
     public function isOutOfStock(): bool
     {
         return $this->current_stock <= 0;
+    }
+
+    // ----------------------------------------------------------------
+    // Expiry helpers
+    // ----------------------------------------------------------------
+
+    /**
+     * The stock_in batch with the earliest expiry date for this ingredient.
+     * Only non-null expiry dates are considered. Returns null when the
+     * ingredient has no batch with an expiry date (which is the case for
+     * canned drinks, condiments, disposables, and anything else without
+     * a shelf life worth tracking).
+     */
+    public function nextExpiringBatch(): ?InventoryTransaction
+    {
+        return $this->inventoryTransactions()
+            ->stockIns()
+            ->whereHas('stockIn', fn ($q) => $q->whereNotNull('expiry_date'))
+            ->with('stockIn')
+            ->get()
+            ->sortBy(fn ($t) => $t->stockIn->expiry_date)
+            ->first();
+    }
+
+    /**
+     * Days until the ingredient's soonest expiry. Null when the
+     * ingredient has no batch with an expiry date. Negative when the
+     * soonest expiry is already in the past.
+     */
+    public function daysUntilExpiry(): ?int
+    {
+        $batch = $this->nextExpiringBatch();
+
+        if (! $batch || ! $batch->stockIn?->expiry_date) {
+            return null;
+        }
+
+        return (int) today()->diffInDays($batch->stockIn->expiry_date, false);
     }
 
     // ----------------------------------------------------------------
