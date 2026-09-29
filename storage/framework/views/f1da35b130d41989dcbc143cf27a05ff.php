@@ -8,4 +8,4 @@
         </a>
     <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
 </div>
-<?php /**PATH C:\Users\Admin\wokupos\resources\views/inventory/_tabs.blade.php ENDPATH**/ ?>
+<?php /**PATH C:\Users\Christine\OneDrive\Desktop\WOKU\woku-pos\resources\views/inventory/_tabs.blade.php ENDPATH**/ ?>

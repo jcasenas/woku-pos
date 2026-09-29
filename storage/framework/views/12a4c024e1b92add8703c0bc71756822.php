@@ -28,12 +28,15 @@
                         <circle cx="12" cy="12" r="3"/>
                     </svg>
                 </a>
-                <a href="<?php echo e(route('receipts.show', ['order' => $order, 'print' => 1])); ?>" class="<?php echo e($iconLink); ?>" title="Print" aria-label="Print receipt">
-                    <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                        <path d="M6 14h12v8H6z"/>
-                    </svg>
-                </a>
+                
+                <?php if($order->order_status === 'completed'): ?>
+                    <a href="<?php echo e(route('receipts.show', ['order' => $order, 'print' => 1])); ?>" class="<?php echo e($iconLink); ?>" title="Print" aria-label="Print receipt">
+                        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                            <path d="M6 14h12v8H6z"/>
+                        </svg>
+                    </a>
+                <?php endif; ?>
 
                 
                 <?php if($order->order_status === 'completed' && auth()->id() === $order->cashier_id): ?>
@@ -64,4 +67,4 @@
             </td>
         </tr>
     <?php endif; ?>
-</tbody><?php /**PATH C:\Users\Admin\wokupos\resources\views/receipts/_rows.blade.php ENDPATH**/ ?>
+</tbody><?php /**PATH C:\Users\Christine\OneDrive\Desktop\WOKU\woku-pos\resources\views/receipts/_rows.blade.php ENDPATH**/ ?>

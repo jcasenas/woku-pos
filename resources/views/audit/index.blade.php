@@ -15,7 +15,7 @@
                  . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
         $link = 'text-xs text-woku-muted dark:text-white/70 hover:text-woku-red';
 
-        $tabs = ['orders' => 'Orders', 'logins' => 'Logins', 'activity' => 'Activity'];
+        $tabs = ['orders' => 'Orders', 'voids' => 'Voids', 'logins' => 'Logins', 'activity' => 'Activity'];
         $roleLabels = ['super_admin' => 'Super Admin', 'admin' => 'Admin', 'cashier' => 'Cashier'];
         $methods = ['cash' => 'Cash', 'gcash' => 'GCash'];
 
@@ -56,7 +56,7 @@
                 <input type="date" name="to" x-model="to" :min="from || null" class="{{ $input }}">
             </div>
             <div class="min-w-[10rem] shrink-0">
-                <label class="{{ $label }}">{{ $tab === 'orders' ? 'Cashier' : 'Person' }}</label>
+                <label class="{{ $label }}">{{ $tab === 'activity' ? 'Person' : 'Cashier' }}</label>
                 <select name="user" class="{{ $select }}">
                     <option value="" class="{{ $option }}">All Staff</option>
                     @foreach ($staff as $person)
@@ -79,7 +79,6 @@
         </form>
 
         @if ($tab === 'orders')
-            {{-- Stat cards: recessed band, label left, number right-aligned. --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div class="rounded-xl bg-woku-band dark:bg-woku-band-dark px-4 py-3">
                     <div class="flex items-baseline justify-between gap-3">
@@ -186,6 +185,102 @@
                     </table>
                 </div>
             </div>
+
+        @elseif ($tab === 'voids')
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="rounded-xl bg-woku-band dark:bg-woku-band-dark px-4 py-3">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Voids</p>
+                        <p class="text-lg font-semibold tabular-nums text-right">{{ number_format($voids->total()) }}</p>
+                    </div>
+                </div>
+                <div class="rounded-xl bg-woku-band dark:bg-woku-band-dark px-4 py-3">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Voided Amount</p>
+                        <p class="text-lg font-semibold tabular-nums text-right">₱{{ number_format($voids->sum('total'), 2) }}</p>
+                    </div>
+                </div>
+                <div class="rounded-xl bg-woku-band dark:bg-woku-band-dark px-4 py-3">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Cups Voided</p>
+                        <p class="text-lg font-semibold tabular-nums text-right">
+                            {{ number_format($voids->sum(fn ($o) => $o->items->sum('quantity'))) }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="{{ $card }} overflow-hidden">
+                <div class="px-5 py-3 border-b border-black/10 dark:border-white/10 bg-woku-band dark:bg-woku-band-dark">
+                    <p class="text-xs font-medium text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Voided Orders — every item, reason, and approver</p>
+                </div>
+
+                @forelse ($voids as $order)
+                    @php
+                        $log = $voidLogs->get($order->order_number);
+                        $description = $log?->description ?? 'No audit entry found.';
+                        $approvedBy  = $log?->user?->name ?? '—';
+                        $approvedAt  = $log?->created_at?->format('M j, g:i A') ?? '—';
+                    @endphp
+
+                    <div class="border-b border-black/5 dark:border-white/5 last:border-0 p-5">
+                        <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+                            <div class="min-w-0">
+                                <p class="font-medium">
+                                    #{{ $order->order_number }}
+                                    <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-red-50 text-woku-red">Voided</span>
+                                </p>
+                                <p class="text-xs text-woku-muted mt-0.5">
+                                    Rung up {{ $order->created_at->format('M j, g:i A') }} by {{ $order->cashier->name ?? '—' }}
+                                </p>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <p class="font-semibold tabular-nums">₱{{ number_format($order->total, 2) }}</p>
+                                <p class="text-xs text-woku-muted">{{ $methods[$order->payment_method] ?? $order->payment_method }}</p>
+                            </div>
+                        </div>
+
+                        <div class="rounded-lg bg-woku-bg dark:bg-white/5 px-4 py-3 mb-3">
+                            <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide mb-1.5">Items</p>
+                            <ul class="text-sm space-y-1">
+                                @foreach ($order->items as $item)
+                                    <li class="flex justify-between gap-3">
+                                        <span>
+                                            {{ $item->quantity }} &times; {{ $item->menuItem?->menu_name ?? '—' }}
+                                            @if ($item->toppings->isNotEmpty())
+                                                <span class="text-xs text-woku-muted">
+                                                    — @foreach ($item->toppings as $t){{ $t->topping_name }}@if (!$loop->last), @endif @endforeach
+                                                </span>
+                                            @endif
+                                        </span>
+                                        <span class="tabular-nums text-woku-muted">₱{{ number_format($item->line_total, 2) }}</span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+
+                        <div class="text-xs text-woku-muted">
+                            <p class="mb-1">{{ $description }}</p>
+                            <p>
+                                Approved by <span class="text-woku-ink dark:text-white font-medium">{{ $approvedBy }}</span>
+                                @if ($approvedAt !== '—')
+                                    · {{ $approvedAt }}
+                                @endif
+                            </p>
+                        </div>
+
+                        <div class="mt-3 text-right">
+                            <a href="{{ route('receipts.show', $order) }}" class="{{ $link }}">View Voided Receipt &rarr;</a>
+                        </div>
+                    </div>
+                @empty
+                    <div class="px-5 py-12 text-center text-woku-muted">
+                        No voided orders in this period.
+                    </div>
+                @endforelse
+            </div>
+
+            <div>{{ $voids->links() }}</div>
         @else
             <div class="{{ $card }} overflow-x-auto">
                 <table class="w-full text-sm">
@@ -228,9 +323,9 @@
                     </tbody>
                 </table>
             </div>
-        @endif
 
-        <div>{{ $rows->links() }}</div>
+            <div>{{ $rows->links() }}</div>
+        @endif
 
         @if ($tab === 'logins')
             <p class="text-xs text-woku-muted">A logout is recorded when someone signs out or is deactivated. A session that simply times out isn't recorded.</p>

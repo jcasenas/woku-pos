@@ -1,0 +1,354 @@
+<?php if (isset($component)) { $__componentOriginal9ac128a9029c0e4701924bd2d73d7f54 = $component; } ?>
+<?php if (isset($attributes)) { $__attributesOriginal9ac128a9029c0e4701924bd2d73d7f54 = $attributes; } ?>
+<?php $component = App\View\Components\AppLayout::resolve([] + (isset($attributes) && $attributes instanceof Illuminate\View\ComponentAttributeBag ? $attributes->all() : [])); ?>
+<?php $component->withName('app-layout'); ?>
+<?php if ($component->shouldRender()): ?>
+<?php $__env->startComponent($component->resolveView(), $component->data()); ?>
+<?php if (isset($attributes) && $attributes instanceof Illuminate\View\ComponentAttributeBag): ?>
+<?php $attributes = $attributes->except(\App\View\Components\AppLayout::ignoredParameterNames()); ?>
+<?php endif; ?>
+<?php $component->withAttributes([]); ?>
+     <?php $__env->slot('header', null, []); ?> Products <?php $__env->endSlot(); ?>
+
+    <?php
+        $input = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
+               . 'text-woku-ink dark:text-white placeholder:text-woku-muted text-sm '
+               . 'focus:border-woku-red focus:ring-woku-red';
+        $select = 'w-full h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark '
+                . 'text-woku-ink dark:text-white text-sm focus:border-woku-red focus:ring-woku-red '
+                . 'dark:[color-scheme:dark]';
+        $option = 'dark:bg-woku-surface-dark dark:text-white';
+        $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
+        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
+        $modal = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
+               . 'w-full max-w-lg p-5 max-h-[90vh] overflow-y-auto';
+        $pillOn = 'bg-woku-red text-white';
+        $pillOff = 'bg-white dark:bg-woku-surface-dark text-woku-muted border border-black/5 dark:border-white/5';
+        $toggle = 'text-xs text-woku-muted dark:text-white/70 hover:text-woku-red';
+        $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
+                 . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
+
+        $categoryLabels = ['woku_fan' => 'Woku Fans', 'fruit_soda' => 'Fruit Sodas', 'canned_drink' => 'Drinks'];
+        $tabs = ['' => 'All', 'woku_fan' => 'Woku Fans', 'fruit_soda' => 'Fruit Sodas', 'canned_drink' => 'Drinks', 'toppings' => 'Toppings'];
+
+        // Every ingredient that can appear in a recipe or be the limiting one
+        // for capacity — includes disposables, since every cup uses cup/lid/spoon.
+        $allIngredientsForJs = \App\Models\Ingredient::where('is_active', true)
+            ->orderBy('ingredient_name')
+            ->get(['ingredient_id', 'ingredient_name', 'unit', 'category'])
+            ->map(fn ($i) => ['id' => $i->ingredient_id, 'name' => $i->ingredient_name, 'unit' => $i->unit]);
+
+        $ingredientNames = \App\Models\Ingredient::pluck('ingredient_name', 'ingredient_id');
+
+        $itemsForJs = $menuItems->mapWithKeys(fn ($i) => [$i->menu_item_id => [
+            'id' => $i->menu_item_id,
+            'name' => $i->menu_name,
+            'base_price' => (float) $i->base_price,
+        ]]);
+
+        $modalAgain = old('_modal');
+        $priceState = [
+            'id' => $modalAgain === 'price' ? (old('price_id') ?: null) : null,
+            'name' => $itemsForJs[old('price_id')]['name'] ?? '',
+            'base_price' => old('base_price', ''),
+        ];
+        $addState = [
+            'name' => old('menu_name', ''),
+            'category' => old('category', 'woku_fan'),
+            'base_price' => old('base_price', ''),
+            'has_toppings' => (bool) old('has_toppings', false),
+            'recipe' => array_values(old('recipe', [['ingredient_id' => '', 'quantity' => '']])),
+        ];
+
+        $storeUrl = route('products.store');
+        $priceUrl = route('products.price', ['menuItem' => '__ID__']);
+    ?>
+
+    <?php echo $__env->make('inventory._tabs', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+
+    <?php if(session('status')): ?>
+        <div class="mb-4 text-sm text-emerald-700 bg-emerald-50 rounded-lg px-4 py-2.5"><?php echo e(session('status')); ?></div>
+    <?php endif; ?>
+
+    <?php if($errors->any()): ?>
+        <div class="mb-4 text-sm text-woku-red bg-red-50 rounded-lg px-4 py-2.5"><?php echo e($errors->first()); ?></div>
+    <?php endif; ?>
+
+    <div x-data="productsApp()">
+
+        
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div class="flex gap-2 overflow-x-auto pb-1">
+                <?php $__currentLoopData = $tabs; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $key => $tabLabel): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                    <a href="<?php echo e(route('products.index', array_filter(['category' => $key]))); ?>"
+                       class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition <?php echo e(($filter ?? '') === $key ? $pillOn : $pillOff); ?>">
+                        <?php echo e($tabLabel); ?>
+
+                    </a>
+                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+            </div>
+
+            <button type="button" @click="openAdd()" class="<?php echo e($primary); ?>">+ Add Product</button>
+        </div>
+
+        
+        <?php $__currentLoopData = $menuItems->groupBy('category'); $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $category => $items): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+            <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-2"><?php echo e($categoryLabels[$category] ?? $category); ?></p>
+            <div class="<?php echo e($card); ?> overflow-x-auto mb-6">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
+                            <th class="px-4 py-3 font-medium">Product</th>
+                            <th class="px-4 py-3 font-medium text-right">Price</th>
+                            <th class="px-4 py-3 font-medium">Can Make</th>
+                            <th class="px-4 py-3 font-medium">On the POS</th>
+                            <th class="px-4 py-3"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php $__currentLoopData = $items; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $item): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                            <?php
+                                $cap = $menuCapacity[$item->menu_item_id] ?? ['cups' => null, 'limiting' => null];
+                                $cups = $cap['cups'];
+                                $limiting = $cap['limiting'];
+                            ?>
+                            <tr class="border-b border-black/5 dark:border-white/5 last:border-0 <?php echo e($item->is_active ? '' : 'opacity-60'); ?>">
+                                <td class="px-4 py-3 font-medium"><?php echo e($item->menu_name); ?></td>
+                                <td class="px-4 py-3 text-right text-woku-muted">₱<?php echo e(number_format($item->base_price, 2)); ?></td>
+                                <td class="px-4 py-3">
+                                    <?php if($cups === null): ?>
+                                        <span class="text-woku-muted">Not tracked</span>
+                                    <?php else: ?>
+                                        <span class="font-medium <?php echo e($cups === 0 ? 'text-woku-red' : ($cups <= 5 ? 'text-amber-600' : '')); ?>">
+                                            <?php echo e(number_format($cups)); ?> <?php echo e($cups === 1 ? 'cup' : 'cups'); ?>
+
+                                        </span>
+                                        <?php if($limiting): ?>
+                                            <span class="text-xs text-woku-muted">&middot; limited by <?php echo e($ingredientNames[$limiting] ?? 'an ingredient'); ?></span>
+                                        <?php endif; ?>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <?php if($item->is_active): ?>
+                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Enabled</span>
+                                    <?php else: ?>
+                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Disabled</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                    <button type="button" @click="openPrice(<?php echo e($item->menu_item_id); ?>)" class="<?php echo e($toggle); ?> mr-3">Edit Price</button>
+                                    <form method="POST" action="<?php echo e(route('products.toggle', $item)); ?>" class="inline">
+                                        <?php echo csrf_field(); ?>
+                                        <?php echo method_field('PATCH'); ?>
+                                        <button type="submit" class="<?php echo e($toggle); ?>"><?php echo e($item->is_active ? 'Disable' : 'Enable'); ?></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+
+        
+        <?php if($filter === null || $filter === 'toppings'): ?>
+            <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-2">Toppings</p>
+            <div class="<?php echo e($card); ?> overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
+                            <th class="px-4 py-3 font-medium">Topping</th>
+                            <th class="px-4 py-3 font-medium text-right">Price</th>
+                            <th class="px-4 py-3 font-medium">Can Serve</th>
+                            <th class="px-4 py-3 font-medium">On the POS</th>
+                            <th class="px-4 py-3"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php $__currentLoopData = $toppings; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $topping): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                            <?php
+                                $cap = $toppingCapacity[$topping->topping_id] ?? ['cups' => null, 'limiting' => null];
+                                $servings = $cap['cups'];
+                                $limiting = $cap['limiting'];
+                            ?>
+                            <tr class="border-b border-black/5 dark:border-white/5 last:border-0 <?php echo e($topping->is_active ? '' : 'opacity-60'); ?>">
+                                <td class="px-4 py-3 font-medium"><?php echo e($topping->topping_name); ?></td>
+                                <td class="px-4 py-3 text-right text-woku-muted">₱<?php echo e(number_format($topping->price, 2)); ?></td>
+                                <td class="px-4 py-3">
+                                    <?php if($servings === null): ?>
+                                        <span class="text-woku-muted">Not tracked</span>
+                                    <?php else: ?>
+                                        <span class="font-medium <?php echo e($servings === 0 ? 'text-woku-red' : ($servings <= 5 ? 'text-amber-600' : '')); ?>">
+                                            <?php echo e(number_format($servings)); ?> <?php echo e($servings === 1 ? 'serving' : 'servings'); ?>
+
+                                        </span>
+                                        <?php if($limiting): ?>
+                                            <span class="text-xs text-woku-muted">&middot; limited by <?php echo e($ingredientNames[$limiting] ?? 'an ingredient'); ?></span>
+                                        <?php endif; ?>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <?php if($topping->is_active): ?>
+                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Enabled</span>
+                                    <?php else: ?>
+                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Disabled</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="px-4 py-3 text-right">
+                                    <form method="POST" action="<?php echo e(route('products.toppings.toggle', $topping)); ?>" class="inline">
+                                        <?php echo csrf_field(); ?>
+                                        <?php echo method_field('PATCH'); ?>
+                                        <button type="submit" class="<?php echo e($toggle); ?>"><?php echo e($topping->is_active ? 'Disable' : 'Enable'); ?></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        
+        <div x-show="priceOpen" style="display: none;"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+             @click.self="priceOpen = false" @keydown.escape.window="priceOpen = false">
+            <form method="POST" :action="priceAction" class="<?php echo e($modal); ?>">
+                <?php echo csrf_field(); ?>
+                <?php echo method_field('PUT'); ?>
+                <input type="hidden" name="_modal" value="price">
+                <input type="hidden" name="price_id" :value="price.id ?? ''">
+
+                <h3 class="font-semibold mb-1" x-text="price.name"></h3>
+                <p class="text-sm text-woku-muted mb-4">New prices apply to orders from now on. Past receipts keep the price they were sold at.</p>
+
+                <div>
+                    <label class="<?php echo e($label); ?>">Price (₱)</label>
+                    <input type="number" step="any" min="0" name="base_price" x-model="price.base_price" required class="<?php echo e($input); ?>">
+                </div>
+
+                <div class="flex justify-end gap-2 mt-5">
+                    <button type="button" @click="priceOpen = false"
+                            class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
+                    <button type="submit"
+                            class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">Save</button>
+                </div>
+            </form>
+        </div>
+
+        
+        <div x-show="addOpen" style="display: none;"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+             @click.self="addOpen = false" @keydown.escape.window="addOpen = false">
+            <form method="POST" action="<?php echo e($storeUrl); ?>" class="<?php echo e($modal); ?>" style="max-width: 36rem;">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="_modal" value="add">
+
+                <h3 class="font-semibold mb-4">Add Product</h3>
+
+                <div class="space-y-3">
+                    <div>
+                        <label class="<?php echo e($label); ?>">Name</label>
+                        <input type="text" name="menu_name" x-model="add.name" required maxlength="100" class="<?php echo e($input); ?>">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="<?php echo e($label); ?>">Category</label>
+                            <select name="category" x-model="add.category" class="<?php echo e($select); ?>">
+                                <option value="woku_fan" class="<?php echo e($option); ?>">Woku Fan</option>
+                                <option value="fruit_soda" class="<?php echo e($option); ?>">Fruit Soda</option>
+                                <option value="canned_drink" class="<?php echo e($option); ?>">Canned Drink</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="<?php echo e($label); ?>">Price (₱)</label>
+                            <input type="number" step="any" min="0" name="base_price" x-model="add.base_price" required class="<?php echo e($input); ?>">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="inline-flex items-center gap-2 text-sm">
+                            <input type="checkbox" name="has_toppings" value="1" x-model="add.has_toppings"
+                                   class="rounded border-black/20 text-woku-red focus:ring-woku-red">
+                            Offers toppings
+                        </label>
+                    </div>
+
+                    <div>
+                        <p class="<?php echo e($label); ?>">Recipe (per cup)</p>
+                        <div class="space-y-2">
+                            <template x-for="(line, index) in add.recipe" :key="index">
+                                <div class="flex items-center gap-2">
+                                    <select :name="'recipe[' + index + '][ingredient_id]'" x-model="line.ingredient_id" class="<?php echo e($select); ?>">
+                                        <option value="" class="<?php echo e($option); ?>">Ingredient&hellip;</option>
+                                        <template x-for="ing in ingredients" :key="ing.id">
+                                            <option :value="ing.id" x-text="ing.name + ' (' + ing.unit + ')'" class="<?php echo e($option); ?>"></option>
+                                        </template>
+                                    </select>
+                                    <input type="number" step="any" min="0" placeholder="Qty" :name="'recipe[' + index + '][quantity]'"
+                                           x-model="line.quantity" class="<?php echo e($input); ?>" style="width: 7rem;">
+                                    <button type="button" @click="add.recipe.splice(index, 1)" aria-label="Remove ingredient"
+                                            class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-woku-red hover:bg-red-50">
+                                        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                                    </button>
+                                </div>
+                            </template>
+                        </div>
+                        <button type="button" @click="add.recipe.push({ ingredient_id: '', quantity: '' })"
+                                class="mt-2 text-xs text-woku-muted dark:text-white/70 hover:text-woku-red">+ Add Ingredient</button>
+                        <p class="text-xs text-woku-muted mt-2">
+                            How much of each ingredient one cup uses. Canned drinks are 1:1 with their can — pick the can ingredient and quantity 1.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 mt-5">
+                    <button type="button" @click="addOpen = false"
+                            class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
+                    <button type="submit"
+                            class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('productsApp', () => ({
+                items: <?php echo json_encode($itemsForJs, 15, 512) ?>,
+                ingredients: <?php echo json_encode($allIngredientsForJs, 15, 512) ?>,
+                priceOpen: <?php echo json_encode($modalAgain === 'price', 15, 512) ?>,
+                addOpen: <?php echo json_encode($modalAgain === 'add', 15, 512) ?>,
+                price: <?php echo json_encode($priceState, 15, 512) ?>,
+                add: <?php echo json_encode($addState, 15, 512) ?>,
+                priceUrl: <?php echo json_encode($priceUrl, 15, 512) ?>,
+
+                get priceAction() {
+                    return this.priceUrl.replace('__ID__', this.price.id);
+                },
+
+                openPrice(id) {
+                    const p = this.items[id];
+                    this.price = { id: p.id, name: p.name, base_price: p.base_price };
+                    this.priceOpen = true;
+                },
+                openAdd() {
+                    this.add = {
+                        name: '', category: 'woku_fan', base_price: '', has_toppings: false,
+                        recipe: [{ ingredient_id: '', quantity: '' }],
+                    };
+                    this.addOpen = true;
+                },
+            }));
+        });
+    </script>
+ <?php echo $__env->renderComponent(); ?>
+<?php endif; ?>
+<?php if (isset($__attributesOriginal9ac128a9029c0e4701924bd2d73d7f54)): ?>
+<?php $attributes = $__attributesOriginal9ac128a9029c0e4701924bd2d73d7f54; ?>
+<?php unset($__attributesOriginal9ac128a9029c0e4701924bd2d73d7f54); ?>
+<?php endif; ?>
+<?php if (isset($__componentOriginal9ac128a9029c0e4701924bd2d73d7f54)): ?>
+<?php $component = $__componentOriginal9ac128a9029c0e4701924bd2d73d7f54; ?>
+<?php unset($__componentOriginal9ac128a9029c0e4701924bd2d73d7f54); ?>
+<?php endif; ?><?php /**PATH C:\Users\Christine\OneDrive\Desktop\WOKU\woku-pos\resources\views/inventory/products.blade.php ENDPATH**/ ?>

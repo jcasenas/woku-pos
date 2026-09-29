@@ -22,14 +22,19 @@
             </a>
         @endif
 
-        <button type="button" onclick="window.print()"
-                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                <path d="M6 14h12v8H6z"/>
-            </svg>
-            Print Receipt
-        </button>
+        {{-- Print is offered on completed orders to everyone, and on voided
+             orders to admins only (for reconciliation). Cashiers cannot
+             accidentally reprint a voided receipt. --}}
+        @if ($order->order_status === 'completed' || auth()->user()->isAdmin())
+            <button type="button" onclick="window.print()"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
+                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                    <path d="M6 14h12v8H6z"/>
+                </svg>
+                Print Receipt
+            </button>
+        @endif
 
         {{-- Void: admins only, and only on still-completed orders. --}}
         @if (auth()->user()->isAdmin() && $order->order_status === 'completed')

@@ -52,7 +52,7 @@
             </div>
         </div>
 
-        <div class="px-6 py-6">
+                        <div class="px-6 pt-6 pb-40">
 
             @if (session('status'))
                 <div class="mb-4 text-sm text-emerald-700 bg-emerald-50 rounded-lg px-4 py-2.5">

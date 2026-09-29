@@ -11,9 +11,14 @@ use Illuminate\Support\Facades\DB;
 /**
  * A purchase entry — adds to stock and logs it as a stock_in.
  *
- * No unit conversion here: quantity_added is entered directly in the
- * ingredient's own unit. (Nothing in the current models/services references
- * a unit-conversion helper, so this doesn't reintroduce one.)
+ * The admin enters quantity in the ingredient's count unit (stock_unit
+ * when set, otherwise the recipe unit). Conversion to the recipe unit
+ * happens here, so current_stock and every ledger row are always in the
+ * recipe unit — the same unit every other part of the app writes in.
+ *
+ * Unit cost is per count unit (what the supplier charged per pack, per
+ * bundle, per head), not per recipe unit. This matches how receipts and
+ * purchase orders are actually written.
  */
 class RestockService
 {
@@ -25,29 +30,46 @@ class RestockService
         return DB::transaction(function () use ($ingredientId, $data, $admin) {
             $ingredient = Ingredient::whereKey($ingredientId)->lockForUpdate()->firstOrFail();
 
-            $added = (float) $data['quantity_added'];
-            $totalCost = round($added * (float) ($data['unit_cost'] ?? 0), 2);
+            $entered = (float) $data['quantity_added'];
+            $factor  = $ingredient->countUnitFactor();
+            $added   = $entered * $factor;
+
+            $unitCost  = (float) ($data['unit_cost'] ?? 0);
+            $totalCost = round($entered * $unitCost, 2);
 
             $transaction = InventoryTransaction::create([
-                'ingredient_id' => $ingredient->ingredient_id,
-                'user_id' => $admin->user_id,
+                'ingredient_id'    => $ingredient->ingredient_id,
+                'user_id'          => $admin->user_id,
                 'transaction_date' => $data['entry_date'],
-                'quantity' => $added,
-                'unit' => $ingredient->unit,
+                'quantity'         => $added,
+                'unit'             => $ingredient->unit,
                 'transaction_type' => 'stock_in',
             ]);
 
             $transaction->stockIn()->create([
-                'cost' => $totalCost,
+                'cost'        => $totalCost,
                 'expiry_date' => $data['expiry_date'] ?? null,
-                'receipt_no' => $data['receipt_no'] ?? null,
+                'receipt_no'  => $data['receipt_no'] ?? null,
             ]);
 
             $ingredient->increment('current_stock', $added);
 
-            AuditLog::record($admin->user_id, 'stock.restocked', "Restocked +{$this->fmt($added)} {$ingredient->unit} {$ingredient->ingredient_name}, ₱".number_format($totalCost, 2));
+            $countUnit = $ingredient->countUnit();
+            $what      = '+'.$this->fmt($entered).' '.$countUnit.' '.$ingredient->ingredient_name;
 
-            return "Restock recorded: +{$this->fmt($added)} {$ingredient->unit} {$ingredient->ingredient_name}.";
+            // Only show the recipe-unit conversion when it's actually
+            // different — otherwise it's just noise.
+            $converted = $factor !== 1.0
+                ? ' ('.$this->fmt($added).' '.$ingredient->unit.' in stock)'
+                : '';
+
+            AuditLog::record(
+                $admin->user_id,
+                'stock.restocked',
+                "Restocked {$what}{$converted}, ₱".number_format($totalCost, 2)
+            );
+
+            return "Restock recorded: {$what}{$converted}.";
         });
     }
 

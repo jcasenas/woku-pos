@@ -298,9 +298,9 @@
             <?php
                 $money = fn ($n) => ($n < 0 ? '−' : '').'₱'.number_format(abs($n), 2);
             ?>
-            <div x-show="summaryOpen" style="display: none;"
-                 class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-                 @click.self="closeSummary()"
+            
+            <div x-show="summaryOpen" x-cloak
+                 class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
                  @keydown.escape.window="closeSummary()">
                 <div class="bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl w-full max-w-sm overflow-hidden">
                     <div class="p-5 pb-3">
@@ -632,4 +632,4 @@
 <?php if (isset($__componentOriginal9ac128a9029c0e4701924bd2d73d7f54)): ?>
 <?php $component = $__componentOriginal9ac128a9029c0e4701924bd2d73d7f54; ?>
 <?php unset($__componentOriginal9ac128a9029c0e4701924bd2d73d7f54); ?>
-<?php endif; ?><?php /**PATH C:\Users\Admin\wokupos\resources\views/pos/index.blade.php ENDPATH**/ ?>
+<?php endif; ?><?php /**PATH C:\Users\Christine\OneDrive\Desktop\WOKU\woku-pos\resources\views/pos/index.blade.php ENDPATH**/ ?>

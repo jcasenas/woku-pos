@@ -84,4 +84,4 @@
             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
         </ul>
     </div>
-<?php endif; ?><?php /**PATH C:\Users\Admin\wokupos\resources\views/reports/_report.blade.php ENDPATH**/ ?>
+<?php endif; ?><?php /**PATH C:\Users\Christine\OneDrive\Desktop\WOKU\woku-pos\resources\views/reports/_report.blade.php ENDPATH**/ ?>

@@ -61,7 +61,7 @@
             </div>
         </div>
 
-        <div class="px-6 py-6">
+                        <div class="px-6 pt-6 pb-40">
 
             <?php if(session('status')): ?>
                 <div class="mb-4 text-sm text-emerald-700 bg-emerald-50 rounded-lg px-4 py-2.5">
@@ -332,4 +332,4 @@
 <?php if (isset($__componentOriginal9ac128a9029c0e4701924bd2d73d7f54)): ?>
 <?php $component = $__componentOriginal9ac128a9029c0e4701924bd2d73d7f54; ?>
 <?php unset($__componentOriginal9ac128a9029c0e4701924bd2d73d7f54); ?>
-<?php endif; ?><?php /**PATH C:\Users\Admin\wokupos\resources\views/stock-count/create.blade.php ENDPATH**/ ?>
+<?php endif; ?><?php /**PATH C:\Users\Christine\OneDrive\Desktop\WOKU\woku-pos\resources\views/stock-count/create.blade.php ENDPATH**/ ?>

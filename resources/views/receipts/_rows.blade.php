@@ -27,12 +27,17 @@
                         <circle cx="12" cy="12" r="3"/>
                     </svg>
                 </a>
-                <a href="{{ route('receipts.show', ['order' => $order, 'print' => 1]) }}" class="{{ $iconLink }}" title="Print" aria-label="Print receipt">
-                    <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                        <path d="M6 14h12v8H6z"/>
-                    </svg>
-                </a>
+                {{-- Print is only offered on completed orders. Voided receipts
+                     can still be viewed by admins (for reconciliation) but
+                     should not be reprinted accidentally. --}}
+                @if ($order->order_status === 'completed')
+                    <a href="{{ route('receipts.show', ['order' => $order, 'print' => 1]) }}" class="{{ $iconLink }}" title="Print" aria-label="Print receipt">
+                        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                            <path d="M6 14h12v8H6z"/>
+                        </svg>
+                    </a>
+                @endif
 
                 {{-- Void: cashiers see this on their own completed orders.
                      Requires admin credentials to actually go through. --}}

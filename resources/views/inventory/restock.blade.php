@@ -22,6 +22,8 @@
             'name' => $i->ingredient_name,
             'category' => $i->category,
             'unit' => $i->unit,
+            'count_unit' => $i->countUnit(),
+            'factor' => $i->countUnitFactor(),
         ]]);
     @endphp
 
@@ -51,7 +53,7 @@
                         <optgroup label="{{ $categoryLabels[$cat] ?? $cat }}" class="{{ $option }}">
                             @foreach ($group as $i)
                                 <option value="{{ $i->ingredient_id }}" class="{{ $option }}">
-                                    {{ $i->ingredient_name }} &mdash; {{ $fmt($i->current_stock) }} {{ $i->unit }} on hand
+                                    {{ $i->ingredient_name }} &mdash; {{ $fmt($i->current_stock / $i->countUnitFactor()) }} {{ $i->countUnit() }} on hand
                                 </option>
                             @endforeach
                         </optgroup>
@@ -60,18 +62,18 @@
             </div>
 
             <div>
-                <label class="{{ $label }}" x-text="selected ? 'Quantity (in ' + selected.unit + ')' : 'Quantity'"></label>
+                <label class="{{ $label }}" x-text="selected ? 'Quantity (in ' + selected.count_unit + ')' : 'Quantity'"></label>
                 <div class="relative">
                     <input type="number" name="quantity_added" x-model.number="quantity" required
                            step="any" min="0.01" class="{{ $input }} pr-14">
                     <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-woku-muted pointer-events-none"
-                          x-text="selected ? selected.unit : '—'"></span>
+                          x-text="selected ? selected.count_unit : '—'"></span>
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="{{ $label }}" x-text="'Unit Cost (₱ per ' + (selected ? selected.unit : 'unit') + ')'"></label>
+                    <label class="{{ $label }}" x-text="'Unit Cost (₱ per ' + (selected ? selected.count_unit : 'unit') + ')'"></label>
                     <input type="number" name="unit_cost" x-model.number="unitCost" min="0" step="any" placeholder="0.00" class="{{ $input }}">
                 </div>
                 <div>
@@ -123,7 +125,14 @@
                             <tr class="border-b border-black/5 dark:border-white/5 last:border-0">
                                 <td class="py-2 pr-4 text-woku-muted">{{ $r->transaction_date->format('M j') }}</td>
                                 <td class="py-2 pr-4">{{ $r->ingredient?->ingredient_name ?? '—' }}</td>
-                                <td class="py-2 pr-4 text-right">+{{ $fmt($r->quantity) }} {{ $r->unit }}</td>
+                                <td class="py-2 pr-4 text-right">
+                                    +{{ $fmt($r->quantity) }} {{ $r->unit }}
+                                    @if ($r->ingredient && $r->ingredient->stock_unit)
+                                        <span class="block text-xs text-woku-muted">
+                                            ({{ $fmt($r->quantity / $r->ingredient->countUnitFactor()) }} {{ $r->ingredient->countUnit() }})
+                                        </span>
+                                    @endif
+                                </td>
                                 <td class="py-2 pr-4 text-right text-woku-muted">₱{{ number_format($r->stockIn?->cost ?? 0, 2) }}</td>
                                 <td class="py-2 text-woku-muted">{{ $r->user?->name ?? '—' }}</td>
                             </tr>

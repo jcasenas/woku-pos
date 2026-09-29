@@ -288,9 +288,14 @@
             @php
                 $money = fn ($n) => ($n < 0 ? '−' : '').'₱'.number_format(abs($n), 2);
             @endphp
-            <div x-show="summaryOpen" style="display: none;"
-                 class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-                 @click.self="closeSummary()"
+            {{-- Order Completed modal.
+                 Deliberately not dismissable by clicking outside — a cashier
+                 who clicked the backdrop would lose the print prompt and
+                 have to hunt for the receipt in the Receipts module.
+                 Escape closes it as a fast escape hatch for a jammed printer;
+                 otherwise the intended path is Print Receipt. --}}
+            <div x-show="summaryOpen" x-cloak
+                 class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
                  @keydown.escape.window="closeSummary()">
                 <div class="bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl w-full max-w-sm overflow-hidden">
                     <div class="p-5 pb-3">
