@@ -71,12 +71,13 @@
                                 <span class="text-[10px] uppercase tracking-wide text-woku-red">+ toppings</span>
                             </template>
 
+                            
                             <template x-if="leftLabel(item) !== null">
                                 <span class="text-[10px] uppercase tracking-wide"
                                       :class="{
                                           'text-woku-red': itemLeft(item) === 0,
-                                          'text-amber-600': itemLeft(item) > 0 && itemLeft(item) <= 5,
-                                          'text-woku-muted': itemLeft(item) > 5,
+                                          'text-amber-600': itemLeft(item) > 0 && itemLeft(item) <= 10,
+                                          'text-emerald-600': itemLeft(item) > 10,
                                       }"
                                       x-text="leftLabel(item)"></span>
                             </template>

@@ -17,8 +17,17 @@ use Illuminate\Support\Collection;
  *   title, subtitle,
  *   summary => [[label, value, type], ...]
  *   tables  => [['title', 'columns' => [[label, type], ...], 'rows' => [[...], ...], 'footer' => [...]|null], ...]
- *   notes   => [string, ...]
- * Column/summary types: text, int, money, qty.
+ *
+ * Column/summary types:
+ *   text       — plain string, left-aligned
+ *   menu       — structured ['name' => ..., 'toppings' => [...]], rendered
+ *                by each template with the base name prominent and the
+ *                topping detail smaller. formatValue() returns the plain
+ *                "Name (with X and Y)" form for any code path that can't
+ *                render the two-tier version.
+ *   int        — whole number, right-aligned
+ *   money      — peso amount, right-aligned
+ *   qty        — decimal quantity, right-aligned
  */
 class ReportService
 {
@@ -41,6 +50,7 @@ class ReportService
     private const INGREDIENT_CATEGORIES = [
         'raw' => 'Raw',
         'condiments' => 'Condiments',
+        'beverages' => 'Beverages',
         'disposables' => 'Disposables',
     ];
 
@@ -91,13 +101,34 @@ class ReportService
             : [$date->copy()->startOfWeek(), $date->copy()->endOfWeek()];
     }
 
+    /**
+     * Formats a scalar cell for display. Menu cells are arrays — the
+     * templates render those directly with their two-tier styling, but
+     * this method still returns a plain-string form so any code path
+     * that doesn't know about the menu type (XLSX fallbacks, sorting,
+     * exports that only care about text) has something sensible.
+     */
     public static function formatValue(mixed $value, string $type): string
     {
+        if ($type === 'menu') {
+            $name = is_array($value) ? ($value['name'] ?? '') : (string) $value;
+            $toppings = is_array($value) ? ($value['toppings'] ?? []) : [];
+
+            if (empty($toppings)) {
+                return $name;
+            }
+
+            $list = count($toppings) === 1
+                ? $toppings[0]
+                : implode(', ', array_slice($toppings, 0, -1)).' and '.end($toppings);
+
+            return $name.' (with '.$list.')';
+        }
+
         return match ($type) {
             'money' => '₱'.number_format((float) $value, 2),
             'int' => number_format((float) $value),
             'qty' => rtrim(rtrim(number_format((float) $value, 2), '0'), '.'),
-            'signed_qty' => ((float) $value > 0 ? '+' : '').rtrim(rtrim(number_format((float) $value, 2), '0'), '.'),
             default => (string) $value,
         };
     }
@@ -116,7 +147,7 @@ class ReportService
 
     public function buildSales(Collection $orders, Carbon $from, Carbon $to, string $period, int $voided): array
     {
-        $cups = fn (Collection $group): int => (int) $group->sum(fn ($order) => $order->items->sum('quantity'));
+        $items = fn (Collection $group): int => (int) $group->sum(fn ($order) => $order->items->sum('quantity'));
 
         $gross = (float) $orders->sum('subtotal');
         $discounts = (float) $orders->sum('discount_amount');
@@ -130,7 +161,7 @@ class ReportService
             $daily[] = [
                 $day->format('D, M j'),
                 $group->count(),
-                $cups($group),
+                $items($group),
                 (float) $group->sum('subtotal'),
                 (float) $group->sum('discount_amount'),
                 (float) $group->sum('total'),
@@ -154,7 +185,7 @@ class ReportService
             'subtitle' => ($period === 'month' ? 'Monthly' : 'Weekly').' · '.$this->rangeLabel($from, $to),
             'summary' => [
                 ['Orders', $orders->count(), 'int'],
-                ['Items Sold', $cups($orders), 'int'],
+                ['Items Sold', $items($orders), 'int'],
                 ['Gross Sales', $gross, 'money'],
                 ['Discounts', $discounts, 'money'],
                 ['Net Sales', $net, 'money'],
@@ -166,7 +197,7 @@ class ReportService
                     'title' => 'Daily Sales',
                     'columns' => [['Date', 'text'], ['Orders', 'int'], ['Items', 'int'], ['Gross Sales', 'money'], ['Discounts', 'money'], ['Net Sales', 'money']],
                     'rows' => $daily,
-                    'footer' => ['Total', $orders->count(), $cups($orders), $gross, $discounts, $net],
+                    'footer' => ['Total', $orders->count(), $items($orders), $gross, $discounts, $net],
                 ],
                 [
                     'title' => 'Payment Methods',
@@ -180,10 +211,6 @@ class ReportService
                     'rows' => $discountRows,
                     'footer' => null,
                 ],
-            ],
-            'notes' => [
-                'Gross Sales are before discounts. Net Sales are what was actually collected.',
-                'Voided orders are not included in any total.',
             ],
         ];
     }
@@ -203,20 +230,78 @@ class ReportService
     {
         $lines = $orders->flatMap(fn ($order) => $order->items);
 
-        $items = $lines->groupBy('menu_item_id')
-            ->map(fn ($group) => [
-                'name' => $group->first()->menuItem->menu_name,
-                'category' => $group->first()->menuItem->category,
-                'cups' => (int) $group->sum('quantity'),
-                'revenue' => (float) $group->sum('line_total'),
-            ])
-            ->sortBy([['cups', 'desc'], ['name', 'asc']])
-            ->values();
+        // -----------------------------------------------------------------
+        // Woku Fans split by topping combination, sodas + cans kept whole.
+        //
+        // A Woku Fan's effective price depends entirely on which toppings
+        // were added (₱89 plain, ₱119 with Siomai, ₱134 with Siomai + Egg,
+        // etc.), so bucketing every Woku Fan into one row hides what's
+        // actually driving sales. Sodas and canned drinks don't take
+        // toppings, so they always have exactly one bucket.
+        //
+        // Rows with zero quantity are omitted, matching how the report
+        // already drops categories with no sales.
+        // -----------------------------------------------------------------
+        $rows = $lines->groupBy(function ($line) {
+            $menuItem = $line->menuItem;
 
-        $itemRows = $items
-            ->map(fn ($item, $index) => [$index + 1, $item['name'], self::MENU_CATEGORIES[$item['category']] ?? $item['category'], $item['cups'], $item['revenue']])
+            if (! $menuItem?->has_toppings) {
+                return 'item:'.$line->menu_item_id;
+            }
+
+            $toppingIds = $line->toppings->pluck('topping_id')->sort()->values()->all();
+
+            return 'item:'.$line->menu_item_id.'|toppings:'.implode(',', $toppingIds);
+        })
+        ->map(function ($group) {
+            $first = $group->first();
+            $menuItem = $first->menuItem;
+
+            $quantity = (int) $group->sum('quantity');
+            $revenue = (float) $group->sum('line_total');
+
+            // Toppings for the parenthetical. Empty array = plain cup,
+            // soda, or can. Sorted alphabetically so the same combo
+            // always reads the same way.
+            $toppings = $first->toppings
+                ->pluck('topping_name')
+                ->sort()
+                ->values()
+                ->all();
+
+            return [
+                // Structured menu cell — the renderers turn this into
+                // "Base Name (with Topping and Topping)" with the base
+                // name visually prominent and the parenthetical smaller.
+                'menu' => [
+                    'name' => $menuItem->menu_name,
+                    'toppings' => $toppings,
+                ],
+                // Sort key — plain text form so the sort doesn't need to
+                // know about the structure.
+                'name' => $menuItem->menu_name.($toppings ? ' + '.implode(' + ', $toppings) : ''),
+                'category' => $menuItem->category,
+                'quantity' => $quantity,
+                'revenue' => $revenue,
+                'unit_price' => $quantity > 0 ? round($revenue / $quantity, 2) : 0.0,
+            ];
+        })
+        ->sortBy([['quantity', 'desc'], ['name', 'asc']])
+        ->values();
+
+        $itemRows = $rows
+            ->map(fn ($item, $index) => [
+                $index + 1,
+                $item['menu'],   // structured cell
+                self::MENU_CATEGORIES[$item['category']] ?? $item['category'],
+                $item['unit_price'],
+                $item['quantity'],
+                $item['revenue'],
+            ])
             ->all();
 
+        // Toppings Chosen counts every topping used, independent of which
+        // menu item it was added to.
         $toppingRows = $lines->flatMap(fn ($line) => $line->toppings->map(fn ($topping) => ['name' => $topping->topping_name, 'quantity' => $line->quantity]))
             ->groupBy('name')
             ->map(fn ($group) => [$group->first()['name'], (int) $group->sum('quantity')])
@@ -224,24 +309,34 @@ class ReportService
             ->values()
             ->all();
 
+        // By Category stays aggregated by menu category — the Woku Fans
+        // row totals every topping combination, so the category view still
+        // answers "how much did we sell from this section".
         $categoryRows = [];
         foreach (self::MENU_CATEGORIES as $key => $label) {
-            $group = $items->where('category', $key);
-            $categoryRows[] = [$label, (int) $group->sum('cups'), (float) $group->sum('revenue')];
+            $group = $rows->where('category', $key);
+            $categoryRows[] = [$label, (int) $group->sum('quantity'), (float) $group->sum('revenue')];
         }
 
         return [
             'title' => 'Best Sellers',
             'subtitle' => ($period === 'month' ? 'Monthly' : 'Weekly').' · '.$this->rangeLabel($from, $to),
             'summary' => [
-                ['Items Sold', (int) $items->sum('cups'), 'int'],
-                ['Menu Items Sold', $items->count(), 'int'],
-                ['Top Seller', $items->first()['name'] ?? 'None', 'text'],
+                ['Items Sold', (int) $rows->sum('quantity'), 'int'],
+                ['Menu Items Sold', $rows->count(), 'int'],
+                ['Top Seller', $rows->first()['name'] ?? 'None', 'text'],
             ],
             'tables' => [
                 [
                     'title' => 'Menu Items Ranked',
-                    'columns' => [['#', 'int'], ['Item', 'text'], ['Category', 'text'], ['Items Sold', 'int'], ['Revenue', 'money']],
+                    'columns' => [
+                        ['#', 'int'],
+                        ['Item', 'menu'],
+                        ['Category', 'text'],
+                        ['Unit Price', 'money'],
+                        ['Items Sold', 'int'],
+                        ['Revenue', 'money'],
+                    ],
                     'rows' => $itemRows,
                     'footer' => null,
                 ],
@@ -258,7 +353,6 @@ class ReportService
                     'footer' => null,
                 ],
             ],
-            'notes' => ['Revenue is the item price before any Senior / PWD discount.'],
         ];
     }
 
@@ -281,7 +375,7 @@ class ReportService
         $withMeta = $counts->map(function ($t) {
             $system = (float) $t->stockCount->system_est_quantity;
             $counted = (float) $t->stockCount->counted_quantity;
-            $variance = (float) $t->stockCount->variance;
+            $variance = abs((float) $t->stockCount->variance);
 
             $percent = $system > 0
                 ? round(($variance / $system) * 100, 1)
@@ -301,13 +395,13 @@ class ReportService
             ];
         });
 
-        $sorted = $withMeta->sortByDesc(fn ($row) => abs($row['variance']))->values();
+        $sorted = $withMeta->sortByDesc(fn ($row) => $row['variance'])->values();
 
         $withVariance = $withMeta->filter(fn ($row) => $row['variance'] != 0);
 
         $ingredientsWithVariance = $withVariance->pluck('ingredient.ingredient_name')->unique()->count();
 
-        $totalAbsVariance = (float) $withVariance->sum(fn ($row) => abs($row['variance']));
+        $totalAbsVariance = (float) $withVariance->sum(fn ($row) => $row['variance']);
 
         $countRows = $sorted->map(fn ($row) => [
             $row['when']->format('M j, g:i A'),
@@ -326,8 +420,7 @@ class ReportService
                 'unit' => $group->first()['unit'],
                 'counts' => $group->count(),
                 'with_variance' => $group->filter(fn ($r) => $r['variance'] != 0)->count(),
-                'total_variance' => (float) $group->sum('variance'),
-                'total_abs_variance' => (float) $group->sum(fn ($r) => abs($r['variance'])),
+                'total_abs_variance' => (float) $group->sum(fn ($r) => $r['variance']),
             ])
             ->sortByDesc('total_abs_variance')
             ->values();
@@ -336,7 +429,6 @@ class ReportService
             $r['name'],
             $r['counts'],
             $r['with_variance'],
-            $r['total_variance'],
             $r['total_abs_variance'],
             $r['unit'],
         ])->all();
@@ -357,7 +449,6 @@ class ReportService
                         ['Ingredient', 'text'],
                         ['Counts', 'int'],
                         ['With Variance', 'int'],
-                        ['Net Variance', 'signed_qty'],
                         ['Abs Variance', 'qty'],
                         ['Unit', 'text'],
                     ],
@@ -372,19 +463,13 @@ class ReportService
                         ['By', 'text'],
                         ['System Est.', 'qty'],
                         ['Counted', 'qty'],
-                        ['Variance', 'signed_qty'],
+                        ['Variance', 'qty'],
                         ['%', 'text'],
                         ['Remark', 'text'],
                     ],
                     'rows' => $countRows,
                     'footer' => null,
                 ],
-            ],
-            'notes' => [
-                'The system estimate is what the app thought was on hand at the moment the count was submitted.',
-                'Variance is Counted minus System Estimate. Positive means more was found than expected.',
-                'Percentage is only shown when the system estimate was not zero.',
-                'Admin corrections from the Inventory or Products pages appear here alongside cashier counts — the "By" column shows who submitted each.',
             ],
         ];
     }
@@ -399,16 +484,10 @@ class ReportService
 
         $stockIns = InventoryTransaction::with('ingredient', 'stockIn')->stockIns()->whereBetween('transaction_date', $dates)->get();
 
-        $stockCounts = InventoryTransaction::with('ingredient', 'user', 'stockCount')
-            ->stockCounts()
-            ->whereBetween('created_at', [$from, $to])
-            ->orderBy('created_at')
-            ->get();
-
-        return $this->buildInventoryCost($stockIns, $stockCounts, $from, $to, $period);
+        return $this->buildInventoryCost($stockIns, $from, $to, $period);
     }
 
-    public function buildInventoryCost(Collection $stockIns, Collection $stockCounts, Carbon $from, Carbon $to, string $period): array
+    public function buildInventoryCost(Collection $stockIns, Carbon $from, Carbon $to, string $period): array
     {
         $purchases = $stockIns->map(fn ($t) => [
             'key' => $t->ingredient_id,
@@ -440,18 +519,6 @@ class ReportService
             ->values()
             ->all();
 
-        $countRows = $stockCounts
-            ->map(fn ($t) => [
-                $t->created_at->format('M j, g:i A'),
-                $t->ingredient->ingredient_name.' ('.$t->unit.')',
-                (float) $t->stockCount->system_est_quantity,
-                (float) $t->stockCount->counted_quantity,
-                (float) $t->stockCount->variance,
-                $t->user->name ?? '—',
-            ])
-            ->values()
-            ->all();
-
         return [
             'title' => 'Inventory Cost Breakdown',
             'subtitle' => ($period === 'month' ? 'Monthly' : 'Weekly').' · '.$this->rangeLabel($from, $to),
@@ -460,7 +527,6 @@ class ReportService
                 ['Restock Entries', $purchases->count(), 'int'],
                 ['Items Restocked', $purchases->pluck('key')->unique()->count(), 'int'],
                 ['Entries Without a Cost', $purchases->filter(fn ($p) => $p['cost'] <= 0)->count(), 'int'],
-                ['Stock Counts', $stockCounts->count(), 'int'],
             ],
             'tables' => [
                 [
@@ -475,16 +541,6 @@ class ReportService
                     'rows' => $itemRows,
                     'footer' => null,
                 ],
-                [
-                    'title' => 'Stock Counts (Audit Only)',
-                    'columns' => [['When', 'text'], ['Item', 'text'], ['System Est.', 'qty'], ['Counted', 'qty'], ['Variance', 'qty'], ['By', 'text']],
-                    'rows' => $countRows,
-                    'footer' => null,
-                ],
-            ],
-            'notes' => [
-                'Restock entries recorded without a cost count as ₱0.00.',
-                'Stock counts are listed for audit only and never change the purchase totals.',
             ],
         ];
     }
@@ -517,12 +573,14 @@ class ReportService
 
     public function buildShift(Collection $orders, Carbon $date, string $cashierName, int $voided): array
     {
-        $cups = fn (Collection $group): int => (int) $group->sum(fn ($order) => $order->items->sum('quantity'));
+        $items = fn (Collection $group): int => (int) $group->sum(fn ($order) => $order->items->sum('quantity'));
 
+        // Cashier column deliberately omitted — the report subtitle already
+        // names the cashier (or "All cashiers" for a multi-cashier view),
+        // so repeating the name on every row is redundant.
         $orderRows = $orders->map(fn ($order) => [
             $order->order_number,
             $order->created_at->format('g:i A'),
-            $order->cashier->name ?? '—',
             (int) $order->items->sum('quantity'),
             self::PAYMENT_METHODS[$order->payment_method] ?? $order->payment_method,
             self::DISCOUNTS[$order->discount_type] ?? '—',
@@ -534,7 +592,7 @@ class ReportService
         // -----------------------------------------------------------------
         // Items Sold — grouped by menu item + topping combination.
         // Each distinct combination (e.g. "Chicken Woku Fan + Siomai") is
-        // one row. Cups with no toppings get their own "(no toppings)" row.
+        // one row. Items with no toppings get their own row.
         // -----------------------------------------------------------------
         $grouped = $allItems->groupBy(function ($item) {
             $toppingIds = $item->toppings->pluck('topping_id')->sort()->values()->all();
@@ -559,12 +617,12 @@ class ReportService
 
             return [
                 'name' => $label,
-                'cups' => (int) $group->sum('quantity'),
+                'quantity' => (int) $group->sum('quantity'),
                 'revenue' => (float) $group->sum('line_total'),
             ];
         })
-        ->sortBy([['cups', 'desc'], ['name', 'asc']])
-        ->map(fn ($row) => [$row['name'], $row['cups'], $row['revenue']])
+        ->sortBy([['quantity', 'desc'], ['name', 'asc']])
+        ->map(fn ($row) => [$row['name'], $row['quantity'], $row['revenue']])
         ->values()
         ->all();
 
@@ -575,7 +633,7 @@ class ReportService
             'subtitle' => $date->format('l, F j, Y').' · '.$cashierName,
             'summary' => [
                 ['Orders', $orders->count(), 'int'],
-                ['Items Sold', $cups($orders), 'int'],
+                ['Items Sold', $items($orders), 'int'],
                 ['Gross Sales', (float) $orders->sum('subtotal'), 'money'],
                 ['Discounts', (float) $orders->sum('discount_amount'), 'money'],
                 ['Net Sales', $net, 'money'],
@@ -587,22 +645,17 @@ class ReportService
             ],
             'tables' => [
                 [
-                    'title' => 'Orders',
-                    'columns' => [['Order No.', 'text'], ['Time', 'text'], ['Cashier', 'text'], ['Items', 'int'], ['Payment', 'text'], ['Discount', 'text'], ['Total', 'money']],
-                    'rows' => $orderRows,
-                    'footer' => ['Total', '', '', $cups($orders), '', '', $net],
-                ],
-                [
                     'title' => 'Items Sold',
                     'columns' => [['Item', 'text'], ['Items', 'int'], ['Revenue', 'money']],
                     'rows' => $itemRows,
                     'footer' => null,
                 ],
-            ],
-            'notes' => [
-                'Cash Sales is the cash to expect from sales. Add your opening cash float when counting the drawer.',
-                'Voided orders are not included in any total.',
-                'Items with toppings are listed as one line per combination (e.g. "Chicken Woku Fan + Siomai").',
+                [
+                    'title' => 'Orders',
+                    'columns' => [['Order No.', 'text'], ['Time', 'text'], ['Items', 'int'], ['Payment', 'text'], ['Discount', 'text'], ['Total', 'money']],
+                    'rows' => $orderRows,
+                    'footer' => ['Total', '', $items($orders), '', '', $net],
+                ],
             ],
         ];
     }

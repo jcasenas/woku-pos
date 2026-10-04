@@ -10,22 +10,26 @@
 <div class="{{ $card }} overflow-hidden mb-5">
 
     {{-- Report title — band sits darker than the page, above the white card body. --}}
-    <div class="px-5 py-4 bg-woku-band dark:bg-woku-band-dark border-b border-woku-border dark:border-woku-border-dark">
+    <div class="px-4 sm:px-5 py-4 bg-woku-band dark:bg-woku-band-dark border-b border-woku-border dark:border-woku-border-dark">
         <h2 class="text-lg font-semibold">{{ $report['title'] }}</h2>
         <p class="text-sm text-woku-ink/70 dark:text-white/70 mt-0.5">{{ $report['subtitle'] }}</p>
     </div>
 
-    {{-- Summary tiles — label left, value right, matching the KPI cards
-         on the dashboard and the stat cards on the Audit page. The label
-         truncates if space gets tight so the value never gets squeezed. --}}
-    <div class="p-5">
+    {{-- Summary tiles. The grid uses auto-fit with a 11rem minimum, so
+         tiles stretch to fill whatever width is available rather than
+         leaving empty slots at the end of the last row. Seven tiles on
+         desktop become 4+3 with the second row stretched to match; three
+         tiles (Best Sellers) share the row evenly instead of quartering
+         it. Labels wrap rather than truncate — a shortened "Top..." is
+         worse than a two-line "Top Seller". --}}
+    <div class="p-4 sm:p-5">
         <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide mb-3">Summary</p>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="grid gap-3" style="grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));">
             @foreach ($report['summary'] as [$label, $value, $type])
-                <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
-                    <div class="flex items-baseline justify-between gap-3">
-                        <p class="text-xs font-semibold text-woku-ink/80 dark:text-white/70 uppercase tracking-wide min-w-0 truncate">{{ $label }}</p>
-                        <p class="text-lg font-semibold tabular-nums text-right shrink-0">{{ $fmt($value, $type) }}</p>
+                <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-3 sm:px-4 py-3">
+                    <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                        <p class="text-xs font-semibold text-woku-ink/80 dark:text-white/70 uppercase tracking-wide min-w-0 break-words">{{ $label }}</p>
+                        <p class="text-lg font-semibold tabular-nums sm:text-right shrink-0">{{ $fmt($value, $type) }}</p>
                     </div>
                 </div>
             @endforeach
@@ -40,7 +44,7 @@
     <div class="{{ $card }} overflow-hidden mb-5 last:mb-0">
 
         {{-- Table title — same band treatment as the report header. --}}
-        <div class="px-5 py-3 bg-woku-band dark:bg-woku-band-dark border-b border-woku-border dark:border-woku-border-dark">
+        <div class="px-4 sm:px-5 py-3 bg-woku-band dark:bg-woku-band-dark border-b border-woku-border dark:border-woku-border-dark">
             <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">{{ $table['title'] }}</p>
         </div>
 
@@ -50,7 +54,7 @@
                 <thead>
                     <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/10 dark:border-white/10">
                         @foreach ($table['columns'] as [$colLabel, $colType])
-                            <th class="px-5 py-2.5 font-medium {{ $colType === 'text' ? '' : 'text-right' }}">{{ $colLabel }}</th>
+                            <th class="px-3 sm:px-5 py-2.5 font-medium whitespace-nowrap {{ in_array($colType, ['text', 'menu']) ? '' : 'text-right' }}">{{ $colLabel }}</th>
                         @endforeach
                     </tr>
                 </thead>
@@ -58,19 +62,52 @@
                     @forelse ($table['rows'] as $row)
                         <tr class="border-b border-black/5 dark:border-white/5 last:border-0 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition">
                             @foreach ($row as $i => $cell)
-                                <td class="px-5 py-2.5 {{ $table['columns'][$i][1] === 'text' ? '' : 'text-right' }}">{{ $fmt($cell, $table['columns'][$i][1]) }}</td>
+                                @php $colType = $table['columns'][$i][1]; @endphp
+                                <td class="px-3 sm:px-5 py-2.5 align-top {{ in_array($colType, ['text', 'menu']) ? '' : 'text-right whitespace-nowrap' }}">
+                                    @if ($colType === 'menu')
+                                        {{-- Two-tier menu cell: base name prominent,
+                                             topping detail in parentheses, smaller and
+                                             muted. Empties when no toppings were added,
+                                             so plain cups / sodas / cans render as just
+                                             the item name with no trailing noise. --}}
+                                        <span class="font-medium">{{ $cell['name'] ?? '' }}</span>
+                                        @if (! empty($cell['toppings']))
+                                            <span class="text-xs text-woku-muted">
+                                                (with {{ count($cell['toppings']) === 1
+                                                    ? $cell['toppings'][0]
+                                                    : implode(', ', array_slice($cell['toppings'], 0, -1)).' and '.end($cell['toppings']) }})
+                                            </span>
+                                        @endif
+                                    @else
+                                        {{ $fmt($cell, $colType) }}
+                                    @endif
+                                </td>
                             @endforeach
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ count($table['columns']) }}" class="px-5 py-6 text-center text-woku-muted">No data for this period.</td>
+                            <td colspan="{{ count($table['columns']) }}" class="px-3 sm:px-5 py-6 text-center text-woku-muted">No data for this period.</td>
                         </tr>
                     @endforelse
 
                     @if (! empty($table['footer']) && count($table['rows']) > 0)
                         <tr class="font-semibold bg-woku-bg/40 dark:bg-white/[0.04] border-t-2 border-black/15 dark:border-white/20">
                             @foreach ($table['footer'] as $i => $cell)
-                                <td class="px-5 py-3 {{ $table['columns'][$i][1] === 'text' ? '' : 'text-right' }}">{{ $fmt($cell, $table['columns'][$i][1]) }}</td>
+                                @php $colType = $table['columns'][$i][1]; @endphp
+                                <td class="px-3 sm:px-5 py-3 align-top {{ in_array($colType, ['text', 'menu']) ? '' : 'text-right whitespace-nowrap' }}">
+                                    @if ($colType === 'menu')
+                                        <span class="font-medium">{{ is_array($cell) ? ($cell['name'] ?? '') : $cell }}</span>
+                                        @if (is_array($cell) && ! empty($cell['toppings']))
+                                            <span class="text-xs text-woku-muted">
+                                                (with {{ count($cell['toppings']) === 1
+                                                    ? $cell['toppings'][0]
+                                                    : implode(', ', array_slice($cell['toppings'], 0, -1)).' and '.end($cell['toppings']) }})
+                                            </span>
+                                        @endif
+                                    @else
+                                        {{ $fmt($cell, $colType) }}
+                                    @endif
+                                </td>
                             @endforeach
                         </tr>
                     @endif

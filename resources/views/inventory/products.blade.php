@@ -15,7 +15,6 @@
                . 'w-full max-w-lg p-5 max-h-[90vh] overflow-y-auto';
         $pillOn = 'bg-woku-red text-white';
         $pillOff = 'bg-white dark:bg-woku-surface-dark text-woku-muted border border-black/5 dark:border-white/5';
-        $toggle = 'text-xs text-woku-muted dark:text-white/70 hover:text-woku-red';
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                  . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
 
@@ -29,8 +28,6 @@
 
         $ingredientNames = \App\Models\Ingredient::pluck('ingredient_name', 'ingredient_id');
 
-        // Extend the items payload with a `recipe` array and a `can_make`
-        // count, so the view modal can render without a server roundtrip.
         $itemsForJs = $menuItems->mapWithKeys(function ($i) use ($menuCapacity) {
             $cap = $menuCapacity[$i->menu_item_id] ?? ['cups' => null, 'limiting' => null];
 
@@ -79,12 +76,11 @@
     @endif
 
     @if ($errors->any())
-        <div class="mb-4 text-sm rounded-lg border text-woku-red bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-500/10 dark:border-red-500/20 px-4 py-2.5">{{ $errors->first() }}</div>
+        <div class="mb-4 text-sm rounded-lg px-4 py-2.5 border text-woku-red bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-500/10 dark:border-red-500/20">{{ $errors->first() }}</div>
     @endif
 
     <div x-data="productsApp()">
 
-        {{-- Filters + add --}}
         <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
             <div class="flex gap-2 overflow-x-auto pb-1">
                 @foreach ($tabs as $key => $tabLabel)
@@ -98,7 +94,6 @@
             <button type="button" @click="openAdd()" class="{{ $primary }}">+ Add Product</button>
         </div>
 
-        {{-- Menu items --}}
         @foreach ($menuItems->groupBy('category') as $category => $items)
             <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-2">{{ $categoryLabels[$category] ?? $category }}</p>
             <div class="{{ $card }} overflow-x-auto mb-6">
@@ -138,16 +133,16 @@
                                     @if ($item->is_active)
                                         <span class="woku-badge-ok">Enabled</span>
                                     @else
-                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Disabled</span>
+                                        <span class="woku-badge-neutral">Disabled</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-right whitespace-nowrap">
-                                    <button type="button" @click="openView({{ $item->menu_item_id }})" class="{{ $toggle }} mr-3">View</button>
-                                    <button type="button" @click="openPrice({{ $item->menu_item_id }})" class="{{ $toggle }} mr-3">Edit Price</button>
+                                    <button type="button" @click="openView({{ $item->menu_item_id }})" class="woku-btn-neutral mr-1.5">View</button>
+                                    <button type="button" @click="openPrice({{ $item->menu_item_id }})" class="woku-btn-neutral mr-1.5">Edit Price</button>
                                     <form method="POST" action="{{ route('products.toggle', $item) }}" class="inline">
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="{{ $toggle }}">{{ $item->is_active ? 'Disable' : 'Enable' }}</button>
+                                        <button type="submit" class="{{ $item->is_active ? 'woku-btn-warn' : 'woku-btn-ok' }}">{{ $item->is_active ? 'Disable' : 'Enable' }}</button>
                                     </form>
                                 </td>
                             </tr>
@@ -157,7 +152,6 @@
             </div>
         @endforeach
 
-        {{-- Toppings --}}
         @if ($filter === null || $filter === 'toppings')
             <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-2">Toppings</p>
             <div class="{{ $card }} overflow-x-auto">
@@ -197,14 +191,14 @@
                                     @if ($topping->is_active)
                                         <span class="woku-badge-ok">Enabled</span>
                                     @else
-                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Disabled</span>
+                                        <span class="woku-badge-neutral">Disabled</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-right">
                                     <form method="POST" action="{{ route('products.toppings.toggle', $topping) }}" class="inline">
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="{{ $toggle }}">{{ $topping->is_active ? 'Disable' : 'Enable' }}</button>
+                                        <button type="submit" class="{{ $topping->is_active ? 'woku-btn-warn' : 'woku-btn-ok' }}">{{ $topping->is_active ? 'Disable' : 'Enable' }}</button>
                                     </form>
                                 </td>
                             </tr>
@@ -380,6 +374,9 @@
                         </div>
                         <button type="button" @click="add.recipe.push({ ingredient_id: '', quantity: '' })"
                                 class="mt-2 text-xs text-woku-muted dark:text-white/70 hover:text-woku-red">+ Add Ingredient</button>
+                        <p class="text-xs text-woku-muted mt-2">
+                            How much of each ingredient one cup uses. Canned drinks are 1:1 with their can — pick the can ingredient and quantity 1.
+                        </p>
                     </div>
                 </div>
 

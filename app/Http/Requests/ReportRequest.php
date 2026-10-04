@@ -19,13 +19,17 @@ class ReportRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        // Cashiers are locked to their own end-of-shift report; ignore
-        // whatever the query string says and force the safe defaults.
+        // Cashiers are locked to their own end-of-shift report for TODAY.
+        // They cannot navigate to previous dates — the date picker is
+        // hidden in the view, and this override discards any date a
+        // crafted request might try to send. Admins keep full range
+        // across any date.
         if ($this->user()?->isCashier()) {
             $this->merge([
                 'report' => 'shift',
                 'period' => 'week',
                 'cashier_id' => $this->user()->user_id,
+                'date' => today()->toDateString(),
             ]);
         }
     }

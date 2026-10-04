@@ -15,18 +15,14 @@
                . 'w-full max-w-md p-5 max-h-[90vh] overflow-y-auto';
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                  . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
-        $link = 'text-xs text-woku-muted dark:text-white/70 hover:text-woku-red';
 
         $roleLabels = ['super_admin' => 'Super Admin', 'admin' => 'Admin', 'cashier' => 'Cashier'];
         $tabs = ['' => 'All', 'admin' => 'Admins', 'cashier' => 'Cashiers'];
 
-        // Regular admins can only create cashiers. Lead admin (CEO) can create either.
         $assignableRoles = auth()->user()->isLeadAdmin()
             ? ['admin', 'cashier']
             : ['cashier'];
 
-        // Precomputed for Alpine, keyed by user_id — every field the client-side
-        // row needs must live here, since the table body is now rendered by Alpine.
         $staffForJs = $staff->mapWithKeys(fn ($person) => [$person->user_id => [
             'id' => $person->user_id,
             'name' => $person->name,
@@ -41,7 +37,6 @@
 
         $defaultRole = $assignableRoles[0] ?? 'cashier';
 
-        // After a failed save, reopen the right modal with what was typed
         $showFormAgain = old('reset_id') === null && old('editing_id') !== null;
         $showResetAgain = old('reset_id') !== null;
         $formState = [
@@ -69,7 +64,6 @@
 
     <div x-data="usersApp()">
 
-        {{-- Tabs — underline style, matches inventory and audit --}}
         <div class="flex gap-6 border-b border-black/10 dark:border-white/10 mb-5">
             @foreach ($tabs as $key => $tabLabel)
                 <a href="{{ route('users.index', array_filter(['role' => $key, 'q' => $search])) }}"
@@ -79,7 +73,6 @@
             @endforeach
         </div>
 
-        {{-- Search + Add User --}}
         <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div class="relative">
                 <svg viewBox="0 0 24 24"
@@ -94,7 +87,6 @@
             <button type="button" @click="openAdd()" class="{{ $primary }}">+ Add User</button>
         </div>
 
-        {{-- Staff table — rows rendered client-side for live filtering --}}
         <div class="{{ $card }} overflow-x-auto">
             <table class="w-full text-sm">
                 <thead>
@@ -128,15 +120,16 @@
                                     <span class="woku-badge-ok">Active</span>
                                 </template>
                                 <template x-if="!person.is_active">
-                                    <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Inactive</span>
+                                    <span class="woku-badge-neutral">Inactive</span>
                                 </template>
                             </td>
                             <td class="px-4 py-3 text-right whitespace-nowrap">
                                 <template x-if="person.can_manage">
-                                    <div>
-                                        <button type="button" @click="openEdit(person.id)" class="{{ $link }} mr-3">Edit</button>
-                                        <button type="button" @click="openReset(person.id)" class="{{ $link }} mr-3">Reset Password</button>
-                                        <button type="button" @click="toggleStatus(person)" class="{{ $link }}"
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <button type="button" @click="openEdit(person.id)" class="woku-btn-neutral">Edit</button>
+                                        <button type="button" @click="openReset(person.id)" class="woku-btn-neutral">Reset Password</button>
+                                        <button type="button" @click="toggleStatus(person)"
+                                                :class="person.is_active ? 'woku-btn-warn' : 'woku-btn-ok'"
                                                 x-text="person.is_active ? 'Deactivate' : 'Activate'"></button>
                                     </div>
                                 </template>
@@ -147,7 +140,6 @@
                         </tr>
                     </template>
 
-                    {{-- Empty states --}}
                     <template x-if="filteredUsers.length === 0">
                         <tr>
                             <td colspan="6" class="px-4 py-8 text-center text-woku-muted">
@@ -160,7 +152,6 @@
             </table>
         </div>
 
-        {{-- Hidden form used by the live table's status toggle --}}
         <form method="POST" x-ref="statusForm" class="hidden">
             @csrf
             @method('PATCH')

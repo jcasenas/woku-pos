@@ -8,20 +8,20 @@
 <div class="<?php echo e($card); ?> overflow-hidden mb-5">
 
     
-    <div class="px-5 py-4 bg-woku-band dark:bg-woku-band-dark border-b border-woku-border dark:border-woku-border-dark">
+    <div class="px-4 sm:px-5 py-4 bg-woku-band dark:bg-woku-band-dark border-b border-woku-border dark:border-woku-border-dark">
         <h2 class="text-lg font-semibold"><?php echo e($report['title']); ?></h2>
         <p class="text-sm text-woku-ink/70 dark:text-white/70 mt-0.5"><?php echo e($report['subtitle']); ?></p>
     </div>
 
     
-    <div class="p-5">
+    <div class="p-4 sm:p-5">
         <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide mb-3">Summary</p>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="grid gap-3" style="grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));">
             <?php $__currentLoopData = $report['summary']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as [$label, $value, $type]): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
-                    <div class="flex items-baseline justify-between gap-3">
-                        <p class="text-xs font-semibold text-woku-ink/80 dark:text-white/70 uppercase tracking-wide min-w-0 truncate"><?php echo e($label); ?></p>
-                        <p class="text-lg font-semibold tabular-nums text-right shrink-0"><?php echo e($fmt($value, $type)); ?></p>
+                <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-3 sm:px-4 py-3">
+                    <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                        <p class="text-xs font-semibold text-woku-ink/80 dark:text-white/70 uppercase tracking-wide min-w-0 break-words"><?php echo e($label); ?></p>
+                        <p class="text-lg font-semibold tabular-nums sm:text-right shrink-0"><?php echo e($fmt($value, $type)); ?></p>
                     </div>
                 </div>
             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
@@ -34,7 +34,7 @@
     <div class="<?php echo e($card); ?> overflow-hidden mb-5 last:mb-0">
 
         
-        <div class="px-5 py-3 bg-woku-band dark:bg-woku-band-dark border-b border-woku-border dark:border-woku-border-dark">
+        <div class="px-4 sm:px-5 py-3 bg-woku-band dark:bg-woku-band-dark border-b border-woku-border dark:border-woku-border-dark">
             <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide"><?php echo e($table['title']); ?></p>
         </div>
 
@@ -44,7 +44,7 @@
                 <thead>
                     <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/10 dark:border-white/10">
                         <?php $__currentLoopData = $table['columns']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as [$colLabel, $colType]): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                            <th class="px-5 py-2.5 font-medium <?php echo e($colType === 'text' ? '' : 'text-right'); ?>"><?php echo e($colLabel); ?></th>
+                            <th class="px-3 sm:px-5 py-2.5 font-medium whitespace-nowrap <?php echo e(in_array($colType, ['text', 'menu']) ? '' : 'text-right'); ?>"><?php echo e($colLabel); ?></th>
                         <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                     </tr>
                 </thead>
@@ -52,19 +52,50 @@
                     <?php $__empty_1 = true; $__currentLoopData = $table['rows']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $row): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
                         <tr class="border-b border-black/5 dark:border-white/5 last:border-0 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition">
                             <?php $__currentLoopData = $row; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $i => $cell): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                                <td class="px-5 py-2.5 <?php echo e($table['columns'][$i][1] === 'text' ? '' : 'text-right'); ?>"><?php echo e($fmt($cell, $table['columns'][$i][1])); ?></td>
+                                <?php $colType = $table['columns'][$i][1]; ?>
+                                <td class="px-3 sm:px-5 py-2.5 align-top <?php echo e(in_array($colType, ['text', 'menu']) ? '' : 'text-right whitespace-nowrap'); ?>">
+                                    <?php if($colType === 'menu'): ?>
+                                        
+                                        <span class="font-medium"><?php echo e($cell['name'] ?? ''); ?></span>
+                                        <?php if(! empty($cell['toppings'])): ?>
+                                            <span class="text-xs text-woku-muted">
+                                                (with <?php echo e(count($cell['toppings']) === 1
+                                                    ? $cell['toppings'][0]
+                                                    : implode(', ', array_slice($cell['toppings'], 0, -1)).' and '.end($cell['toppings'])); ?>)
+                                            </span>
+                                        <?php endif; ?>
+                                    <?php else: ?>
+                                        <?php echo e($fmt($cell, $colType)); ?>
+
+                                    <?php endif; ?>
+                                </td>
                             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                         </tr>
                     <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
                         <tr>
-                            <td colspan="<?php echo e(count($table['columns'])); ?>" class="px-5 py-6 text-center text-woku-muted">No data for this period.</td>
+                            <td colspan="<?php echo e(count($table['columns'])); ?>" class="px-3 sm:px-5 py-6 text-center text-woku-muted">No data for this period.</td>
                         </tr>
                     <?php endif; ?>
 
                     <?php if(! empty($table['footer']) && count($table['rows']) > 0): ?>
                         <tr class="font-semibold bg-woku-bg/40 dark:bg-white/[0.04] border-t-2 border-black/15 dark:border-white/20">
                             <?php $__currentLoopData = $table['footer']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $i => $cell): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                                <td class="px-5 py-3 <?php echo e($table['columns'][$i][1] === 'text' ? '' : 'text-right'); ?>"><?php echo e($fmt($cell, $table['columns'][$i][1])); ?></td>
+                                <?php $colType = $table['columns'][$i][1]; ?>
+                                <td class="px-3 sm:px-5 py-3 align-top <?php echo e(in_array($colType, ['text', 'menu']) ? '' : 'text-right whitespace-nowrap'); ?>">
+                                    <?php if($colType === 'menu'): ?>
+                                        <span class="font-medium"><?php echo e(is_array($cell) ? ($cell['name'] ?? '') : $cell); ?></span>
+                                        <?php if(is_array($cell) && ! empty($cell['toppings'])): ?>
+                                            <span class="text-xs text-woku-muted">
+                                                (with <?php echo e(count($cell['toppings']) === 1
+                                                    ? $cell['toppings'][0]
+                                                    : implode(', ', array_slice($cell['toppings'], 0, -1)).' and '.end($cell['toppings'])); ?>)
+                                            </span>
+                                        <?php endif; ?>
+                                    <?php else: ?>
+                                        <?php echo e($fmt($cell, $colType)); ?>
+
+                                    <?php endif; ?>
+                                </td>
                             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                         </tr>
                     <?php endif; ?>

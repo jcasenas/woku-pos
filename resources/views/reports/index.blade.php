@@ -38,7 +38,10 @@
     @endphp
 
     {{-- ============================================================
-         FILTERS — inline, matching the receipts/inventory/audit style
+         FILTERS — inline, matching the receipts/inventory/audit style.
+         Cashiers only see the export buttons; the report is locked to
+         their own end-of-shift for today (enforced server-side in
+         ReportRequest::prepareForValidation).
          ============================================================ --}}
     <form method="GET" action="{{ route('reports.index') }}"
           x-data="{
@@ -92,10 +95,15 @@
                 </div>
             @endunless
 
-            <div class="shrink-0">
-                <label class="{{ $label }}">Date</label>
-                <input type="date" name="date" x-model="pickedDate" @change="$el.form.submit()" class="{{ $input }}">
-            </div>
+            {{-- Date is admin-only. A cashier's report is always their
+                 own shift for today — the server enforces this, and
+                 hiding the input keeps the intent obvious. --}}
+            @unless ($isCashier)
+                <div class="shrink-0">
+                    <label class="{{ $label }}">Date</label>
+                    <input type="date" name="date" x-model="pickedDate" @change="$el.form.submit()" class="{{ $input }}">
+                </div>
+            @endunless
 
             @unless ($isCashier)
                 <div x-show="report === 'shift'" class="min-w-[10rem] shrink-0">
@@ -119,7 +127,10 @@
             @endunless
         </div>
 
-        {{-- Resolved range caption below the row --}}
+        {{-- Resolved range caption below the row. Hidden for shift
+             reports (the date is self-evident from the header) and
+             hidden entirely for cashiers, whose report is always
+             today. --}}
         <p x-show="report !== 'shift'" x-cloak
            class="text-xs text-woku-muted mt-2"
            x-text="resolvedRangeLabel"></p>

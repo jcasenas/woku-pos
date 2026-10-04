@@ -99,10 +99,13 @@
                 </div>
             <?php endif; ?>
 
-            <div class="shrink-0">
-                <label class="<?php echo e($label); ?>">Date</label>
-                <input type="date" name="date" x-model="pickedDate" @change="$el.form.submit()" class="<?php echo e($input); ?>">
-            </div>
+            
+            <?php if (! ($isCashier)): ?>
+                <div class="shrink-0">
+                    <label class="<?php echo e($label); ?>">Date</label>
+                    <input type="date" name="date" x-model="pickedDate" @change="$el.form.submit()" class="<?php echo e($input); ?>">
+                </div>
+            <?php endif; ?>
 
             <?php if (! ($isCashier)): ?>
                 <div x-show="report === 'shift'" class="min-w-[10rem] shrink-0">

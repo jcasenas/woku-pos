@@ -24,16 +24,15 @@
             <h1 class="text-lg sm:text-xl font-semibold mb-1">How to use WokuPOS</h1>
             <?php if($isCashier): ?>
                 <p class="text-sm text-woku-muted">
-                    This is your guide to running the counter. It covers everything from logging in
-                    at the start of your shift to submitting your stock count at the end. Read it once
-                    when you're new, then keep it handy for the questions that come up.
+                    This guide explains how to run the counter. It starts with logging in and covers
+                    taking orders, taking payment, printing receipts, and submitting the stock count
+                    at the end of your shift.
                 </p>
             <?php else: ?>
                 <p class="text-sm text-woku-muted">
-                    This is your guide to running the business side of the stall. It covers setting up
-                    the menu, keeping ingredients accurate, watching what happens during the day, and
-                    pulling the reports you need. Read it once when you're new, then keep it handy for
-                    the questions that come up.
+                    This guide explains how to run the business side of the stall. It covers setting
+                    up the menu, keeping ingredients accurate, watching what happens during the day,
+                    and exporting the reports you need.
                 </p>
             <?php endif; ?>
         </div>
@@ -49,17 +48,16 @@
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
                         Open the app and type the <strong>username</strong> and <strong>password</strong>
-                        the owner gave you. Usernames are lowercase, and both fields are case-sensitive,
-                        so type carefully.
+                        the owner gave you. Usernames and passwords are case sensitive, so type them
+                        exactly as written.
                     </p>
                     <p class="text-sm">
-                        If you get the password wrong, you'll see a message telling you so. There's no
-                        limit on tries, but if you're stuck, ask the owner to reset it. You can't change
-                        your own password from this account.
+                        If the password is wrong, a message tells you so. There is no limit on tries.
+                        If you are still stuck, ask the owner to reset it. You cannot change your own
+                        password from this account.
                     </p>
                     <p class="text-sm text-woku-muted">
-                        Once you're in, you land on the <strong>POS</strong> screen. That's your home
-                        base for the whole shift.
+                        After you log in, the POS screen opens.
                     </p>
                 </div>
             </div>
@@ -70,17 +68,16 @@
                 </div>
                 <div class="<?php echo e($stepBody); ?>">
                     <ol class="text-sm space-y-2 list-decimal list-inside">
-                        <li>You're already on the POS screen when you log in. The menu items are grouped by category: Woku Fans, Fruit Soda, and Drinks. Tap a category tab to filter, or leave it on <strong>All</strong> to see everything.</li>
-                        <li>Tap a menu item to add it to the cart on the right. The cart is where the current order lives.</li>
-                        <li>If the item takes toppings, two dropdowns appear on its cart line: one for the <strong>base</strong> (Siomai or Lumpia) and one for the <strong>extra</strong> (Egg). You can pick one of each, or neither. The line total updates as soon as you choose.</li>
-                        <li>To change how many cups of an item, use the <strong>−</strong> and <strong>+</strong> buttons, or click into the quantity box and type a number directly. It won't let you go above what the ingredients can actually cover.</li>
-                        <li>If the customer changes their mind, tap the red <strong>×</strong> on that line to remove it. The cart clears entirely when they leave without buying.</li>
+                        <li>The POS screen opens after login. The menu is grouped by category: Woku Fans, Fruit Soda, and Drinks. Tap a category tab to narrow the list, or leave it on <strong>All</strong> to see everything.</li>
+                        <li>Tap a menu item to add it to the cart on the right. The cart holds the current order.</li>
+                        <li>If the item takes toppings, two dropdowns appear on the cart line: one for the <strong>base</strong> (Siomai or Lumpia) and one for the <strong>extra</strong> (Egg). Pick one of each, or neither. The line total updates as soon as you choose.</li>
+                        <li>To change the number of cups on a line, use the <strong>minus</strong> and <strong>plus</strong> buttons, or type a number into the quantity box. The system will not let you order more than the remaining ingredients can cover.</li>
+                        <li>If the customer changes their mind, tap the red <strong>X</strong> on that line to remove it. If they leave without buying, clear the whole cart.</li>
                     </ol>
                     <p class="text-sm text-woku-muted">
-                        Items that show <em>Out of stock</em> or <em>Not enough stock</em> can't be
-                        added. That's the system telling you the ingredients aren't there. If you
-                        believe the item should be available (you can see the cans on the shelf, for
-                        example), let the owner know so they can check the ingredient count.
+                        Items marked <em>Out of stock</em> or <em>Not enough stock</em> cannot be added.
+                        That means the ingredient counts on file are not enough to make the item. If you
+                        can see the ingredients on the shelf, tell the owner so the counts can be checked.
                     </p>
                 </div>
             </div>
@@ -91,15 +88,15 @@
                 </div>
                 <div class="<?php echo e($stepBody); ?>">
                     <ol class="text-sm space-y-2 list-decimal list-inside">
-                        <li>Under the <strong>Discount</strong> heading in the cart panel, tap <strong>Senior</strong> or <strong>PWD</strong>. The total updates right away with 20% off.</li>
+                        <li>Under the <strong>Discount</strong> heading in the cart panel, tap <strong>Senior</strong> or <strong>PWD</strong>. The total drops by 20 percent right away.</li>
                         <li>Two fields appear: <strong>Cardholder Name</strong> and <strong>ID Number</strong>. Both are required.</li>
-                        <li>Type the name exactly as it appears on the card. The system capitalizes each word for you as you type.</li>
-                        <li>For PWD IDs, type the numbers and dashes get inserted automatically. The format is <span class="font-mono break-all">RR-PPMM-BBB-NNNNNNN</span>, for example <span class="font-mono break-all">01-0203-000-0000001</span>. When it's valid, a green check appears.</li>
-                        <li>For Senior IDs, type whatever the card says. A 4-character minimum is enforced so you can't skip it.</li>
+                        <li>Type the name exactly as it appears on the card. Each word is automatically capitalized as you type.</li>
+                        <li>For PWD IDs, type only the numbers. The dashes are added for you in the correct format: <span class="font-mono break-all">RR-PPMM-BBB-NNNNNNN</span>, for example <span class="font-mono break-all">01-0203-000-0000001</span>. A green note appears when the format is valid.</li>
+                        <li>For Senior IDs, type whatever is printed on the card. There is a minimum of 4 characters.</li>
                     </ol>
                     <p class="text-sm text-woku-muted">
-                        If you tap the discount by accident, tap <strong>None</strong> to clear it.
-                        The name and ID fields will empty out too.
+                        If you tap the wrong discount, tap <strong>None</strong> to clear it. The name
+                        and ID fields empty out too.
                     </p>
                 </div>
             </div>
@@ -110,44 +107,43 @@
                 </div>
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
-                        Under <strong>Payment</strong>, choose the method the customer is using.
+                        Under <strong>Payment</strong>, choose how the customer is paying.
                     </p>
 
                     <p class="text-sm"><strong>Cash:</strong></p>
                     <ol class="text-sm space-y-2 list-decimal list-inside">
                         <li>Tap <strong>Cash</strong>.</li>
                         <li>Type the amount the customer handed you.</li>
-                        <li>The screen shows how much change you owe. If they hand you less than the total, the Confirm button stays disabled until you fix it.</li>
-                        <li>Hand the change back, then confirm the order.</li>
+                        <li>The screen shows the change to give back. If the amount is less than the total, the Confirm button stays disabled until you correct it.</li>
+                        <li>Hand the change back, then tap <strong>Confirm Order</strong>.</li>
                     </ol>
 
                     <p class="text-sm"><strong>GCash:</strong></p>
                     <p class="text-sm">
-                        GCash payments come in to the stall's GCash account. You'll need the GCash app
-                        open on the device that receives the payments (ask the owner which device
-                        that is, if it isn't the one you're on). The reference number you type into
-                        the POS comes from that app, not from the customer's phone.
+                        GCash payments go to the stall's GCash account. You need the GCash app open on
+                        the device that receives the payments. Ask the owner which device that is if
+                        it is not the one you are using. The reference number you type into the POS
+                        comes from that app, not from the customer's phone.
                     </p>
                     <ol class="text-sm space-y-2 list-decimal list-inside">
                         <li>Tap <strong>GCash</strong> in the POS.</li>
-                        <li>Tell the customer the amount and let them scan the stall's GCash QR code, or ask them to send the payment to the stall's GCash number.</li>
-                        <li>Wait for the payment to land. You'll see a notification on the GCash device saying "You received ₱X from [customer name]." Don't skip this step or confirm the order early.</li>
+                        <li>Tell the customer the amount, then have them scan the stall's GCash QR code or send the amount to the stall's GCash number.</li>
+                        <li>Wait for the payment to arrive. The GCash device shows a notification that reads something like "You received PHP X from [customer name]." Do not skip this step or confirm the order early.</li>
                         <li>Open the notification, or open the GCash app and find the transaction in the history.</li>
-                        <li>Read the <strong>13-digit reference number</strong> off the transaction detail. It's usually shown near the top, labeled as the reference number or transaction number.</li>
-                        <li>Type those 13 digits into the POS GCash field. The counter under the field tracks how many you've entered.</li>
-                        <li>Once all 13 digits are in, the Confirm button unlocks. Tap <strong>Confirm Order</strong>.</li>
+                        <li>Read the <strong>13-digit reference number</strong> from the transaction details. It is usually near the top, labeled as the reference number or transaction number.</li>
+                        <li>Type those 13 digits into the GCash field on the POS. The counter under the field tracks how many you have entered.</li>
+                        <li>When all 13 digits are in, the Confirm button unlocks. Tap <strong>Confirm Order</strong>.</li>
                     </ol>
                     <p class="text-sm text-woku-muted">
-                        If the GCash notification hasn't arrived within a minute or two, ask the
-                        customer to wait a moment, then check the GCash app's transaction history
-                        directly. Sometimes the push notification doesn't come through but the
-                        payment did. Never confirm the order until you can see the payment in the
-                        GCash app.
+                        If the GCash notification has not arrived after a minute or two, ask the customer
+                        to wait, then open the GCash app and check the transaction history directly.
+                        Push notifications sometimes fail even though the payment went through. Do not
+                        confirm the order until you can see the payment in the app.
                     </p>
 
                     <p class="text-sm text-woku-muted">
-                        In both cases, once you tap Confirm, the order is final. If you get to the
-                        wrong conclusion, ask the owner to void the order and start again.
+                        In both cases, once you tap Confirm, the order is final. If you find out later
+                        it was wrong, ask the owner to void it.
                     </p>
                 </div>
             </div>
@@ -158,17 +154,17 @@
                 </div>
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
-                        Right after you confirm, an <strong>Order Completed</strong> window appears
-                        showing the order number, the items, the total, and (for cash) the change you
-                        owe. Tap <strong>Print Receipt</strong> and the receipt goes to the printer.
+                        After you confirm an order, a window appears with the order number, the items,
+                        the total, and the change due (for cash sales). Tap <strong>Print Receipt</strong>
+                        and the receipt goes to the printer.
                     </p>
                     <p class="text-sm">
                         If the printer jams, press <strong>Escape</strong> to close the window. You can
-                        reprint later from the Receipts list. Don't re-take the order.
+                        print the receipt later from the Receipts list. Do not re-take the order.
                     </p>
                     <p class="text-sm text-woku-muted">
-                        If the customer is walking away and doesn't want a receipt, you can leave the
-                        window open or press Escape. The order is already recorded either way.
+                        If the customer does not want a receipt, press Escape or close the window. The
+                        order is already saved either way.
                     </p>
                 </div>
             </div>
@@ -180,16 +176,13 @@
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
                         Tap <strong>Receipts</strong> in the sidebar. The list shows your own orders
-                        for a chosen date, newest first. Today's date is picked by default.
+                        for the selected date, newest first. Today's date is selected by default.
                     </p>
                     <ol class="text-sm space-y-2 list-decimal list-inside">
                         <li>Change the date to look at a different day.</li>
-                        <li>Type part of an order number in the search box to narrow the list. The search
-                            only looks within the selected date, since order numbers repeat across days.</li>
-                        <li>Click the <strong>eye</strong> icon to open a receipt. Click the <strong>printer</strong>
-                            icon to reprint it.</li>
-                        <li>Use <strong>Print Receipts</strong> at the top to print every receipt in the
-                            current list in one go. Useful for end-of-day reconciliation.</li>
+                        <li>Type part of an order number into the search box to narrow the list. The search only looks within the selected date, because order numbers restart each day.</li>
+                        <li>Tap <strong>View</strong> to open a receipt. Tap <strong>Print</strong> to reprint it.</li>
+                        <li>Use <strong>Print Receipts</strong> at the top to print every receipt in the current list. Useful when reconciling at the end of the day.</li>
                     </ol>
                     <p class="text-sm text-woku-muted">
                         You only see your own receipts. Other cashiers' orders are visible to the owner,
@@ -204,23 +197,23 @@
                 </div>
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
-                        At the end of your shift, you count what's actually on the shelf so the owner
-                        can compare it against what the system thinks. This is how the numbers stay
-                        honest.
+                        At the end of your shift, count what is actually on the shelf so the owner can
+                        compare it with what the system thinks is there. This keeps the numbers
+                        accurate over time.
                     </p>
                     <ol class="text-sm space-y-2 list-decimal list-inside">
                         <li>Tap <strong>Stock Count</strong> in the sidebar.</li>
                         <li>Ingredients are grouped by category: Raw, Condiments, Beverages, and Disposables. Open a category to see its list.</li>
-                        <li>For each ingredient, count what you can physically see and enter the number. The unit is written under the name: <em>in pc</em> means count pieces or heads, <em>in bundle</em> means count bundles, <em>in kg</em> means kilograms, <em>in g</em> means grams, and so on.</li>
-                        <li>If something unusual happened (spoilage, spillage, misplacement), tap the note icon on that line and add a short remark. This goes on the record so the owner understands any big variances.</li>
-                        <li>Use the filter box at the top to jump to a specific ingredient if you want to check something.</li>
-                        <li>When you're done, tap <strong>Submit Count</strong>. The system saves what you found. It does <strong>not</strong> change the stock number by itself. That decision belongs to the owner.</li>
+                        <li>For each ingredient, count what you can physically see and type the number. The unit is written under the name. <em>in pc</em> means count pieces or heads, <em>in bundle</em> means count bundles, <em>in kg</em> means kilograms, <em>in g</em> means grams, and so on.</li>
+                        <li>If something unusual happened such as spoilage, spillage, or misplaced stock, tap the note icon on that line and add a short remark. This gets recorded so the owner understands any big differences.</li>
+                        <li>Use the filter box at the top to jump to a specific ingredient.</li>
+                        <li>When you are done, tap <strong>Submit Count</strong>. The system saves what you found. It does <strong>not</strong> change the stock number on its own. The owner decides whether to apply the correction.</li>
                     </ol>
                     <p class="text-sm text-woku-muted">
-                        This is a <em>blind count</em>: the system doesn't show you what it expects.
-                        That's deliberate. Your job is to enter what you actually see, not what you
-                        think the system wants to hear. If you're not sure about something, leave it
-                        blank and mention it to the owner.
+                        This is a <em>blind count</em>. The system does not show you what it expects.
+                        Your job is to enter what you actually see, not what you think the system
+                        wants to hear. If you are unsure about something, leave it blank and mention
+                        it to the owner.
                     </p>
                 </div>
             </div>
@@ -231,19 +224,19 @@
                 </div>
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
-                        Tap <strong>Reports</strong> in the sidebar. You land on your own shift report
-                        for the selected date. It shows:
+                        Tap <strong>Reports</strong> in the sidebar. Your end-of-shift report for today
+                        appears. It shows:
                     </p>
                     <ul class="text-sm space-y-1 list-disc list-inside">
                         <li>How many orders you took.</li>
-                        <li>How many cups you sold.</li>
+                        <li>How many items you sold.</li>
                         <li>Your gross sales, discounts, and net sales.</li>
-                        <li>How much was paid in cash versus GCash.</li>
-                        <li>The first and last order times.</li>
+                        <li>How much was paid in cash and how much by GCash.</li>
+                        <li>The time of the first and last order.</li>
                     </ul>
                     <p class="text-sm">
-                        Use <strong>Export PDF</strong> if you want to save or print it. Change the date
-                        at the top if you need a different day.
+                        Tap <strong>Export PDF</strong> if you want to save or print it. Your report is
+                        always for today. If you need a report for another day, ask the owner.
                     </p>
                 </div>
             </div>
@@ -256,8 +249,8 @@
                     <p class="text-sm">
                         Tap the logout icon at the bottom of the sidebar, then confirm. Always log out
                         at the end of your shift so the next cashier uses their own account. Every
-                        order in the system is tagged with the account that rang it up, and that
-                        matters for the reports.
+                        order is tagged with the account that rang it up, and that matters for the
+                        reports.
                     </p>
                 </div>
             </div>
@@ -271,13 +264,13 @@
                         A few situations that come up, and what to do:
                     </p>
                     <ul class="text-sm space-y-2 list-disc list-inside">
-                        <li><strong>Item shows out of stock but it's on the shelf.</strong> The ingredient count in the system is lower than reality. Note it for the owner. Don't try to fix it yourself.</li>
-                        <li><strong>Customer paid via GCash but no notification arrived.</strong> Don't confirm the order yet. Wait a moment, then open the GCash app and check the transaction history directly. Push notifications sometimes lag or fail. Only proceed once you can see the payment in the app.</li>
-                        <li><strong>GCash reference number doesn't fit.</strong> The field only accepts 13 digits. If the customer shows you a reference that's a different length, they might be looking at the wrong number. Ask them to check the confirmation screen in their app, or look up the transaction in the stall's GCash app instead.</li>
-                        <li><strong>Customer paid but the receipt won't print.</strong> Take the order anyway. The sale is recorded. Print it later from Receipts.</li>
-                        <li><strong>You rang up the wrong item and the customer already paid.</strong> Tell the owner. They have the tools to void the order. Don't try to ring up a compensating order to balance it out.</li>
+                        <li><strong>An item shows out of stock but you can see it on the shelf.</strong> The ingredient count on file is lower than reality. Tell the owner. Do not try to fix it yourself.</li>
+                        <li><strong>A customer paid by GCash but no notification arrived.</strong> Do not confirm the order yet. Wait a moment, then open the GCash app and check the transaction history directly. Push notifications sometimes fail. Only proceed once you can see the payment in the app.</li>
+                        <li><strong>The GCash reference number does not fit.</strong> The field only accepts 13 digits. If the number the customer shows is a different length, they may be looking at the wrong number. Ask them to check the confirmation screen, or look up the transaction in the stall's GCash app instead.</li>
+                        <li><strong>The customer paid but the receipt will not print.</strong> Take the order anyway. The sale is recorded. Print the receipt later from the Receipts list.</li>
+                        <li><strong>You rang up the wrong item and the customer already paid.</strong> Tell the owner. They can void the order. Do not try to balance it out by ringing up a second order.</li>
                         <li><strong>You forgot your password.</strong> Ask the owner. Only they can reset it.</li>
-                        <li><strong>The screen looks wrong or is frozen.</strong> Refresh the browser once. If it's still broken, tell the owner and use a pen and paper for the rest of the shift.</li>
+                        <li><strong>The screen looks wrong or is unresponsive.</strong> Refresh the browser once. If it is still broken, tell the owner and use pen and paper for the rest of the shift.</li>
                     </ul>
                 </div>
             </div>
@@ -292,21 +285,20 @@
                 </div>
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
-                        When you log in, you land on the <strong>Dashboard</strong>. This is your
-                        at-a-glance view of today: revenue, order count, cups sold, low-stock items,
-                        and a chart of the last 7 or 30 days. From here you can jump to any other
-                        part of the system through the sidebar.
+                        When you log in, the <strong>Dashboard</strong> opens. It shows today's revenue,
+                        order count, items sold, low-stock items, and a chart of the last 7 or 30 days.
+                        The sidebar links to every other part of the system.
                     </p>
                     <p class="text-sm">
-                        The sidebar has seven sections. In the order they appear:
+                        The sidebar has seven sections, in this order:
                     </p>
                     <ul class="text-sm space-y-1 list-disc list-inside">
-                        <li><strong>Home:</strong> today's numbers, the dashboard.</li>
-                        <li><strong>POS:</strong> the counter — owners can take orders directly, useful for covering a shift.</li>
-                        <li><strong>Inventory:</strong> ingredients, products, restocks.</li>
+                        <li><strong>Home:</strong> the dashboard with today's numbers.</li>
+                        <li><strong>POS:</strong> the counter. Owners can take orders here, which is useful when covering a shift.</li>
+                        <li><strong>Inventory:</strong> ingredients, products, and restocking.</li>
                         <li><strong>Stock Count:</strong> the physical count, also available to cashiers.</li>
                         <li><strong>Reports:</strong> sales, best sellers, stock variance, and more.</li>
-                        <li><strong>Audit:</strong> what happened, by whom, when.</li>
+                        <li><strong>Audit:</strong> what happened, who did it, and when.</li>
                         <li><strong>Users:</strong> staff accounts.</li>
                     </ul>
                 </div>
@@ -318,58 +310,59 @@
                 </div>
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
-                        The POS screen is the same one cashiers use, and you can reach it from the
-                        sidebar. Taking an order works exactly as described in the cashier's manual
-                        — tap an item, pick toppings, choose the payment method, confirm, print.
+                        The POS is the same screen cashiers use. You can open it from the sidebar.
+                        Taking an order works exactly as described in the cashier's manual: tap an
+                        item, pick toppings, choose the payment method, confirm, and print.
                     </p>
                     <p class="text-sm">
-                        A few things to keep in mind when <em>you</em> ring up a sale:
+                        A few things to keep in mind when you ring up a sale yourself:
                     </p>
                     <ul class="text-sm space-y-2 list-disc list-inside">
-                        <li>The order is recorded under <strong>your</strong> name, not a cashier's. That means it shows up in your shift figures and in the per-cashier summary on the Audit page. If you were covering someone's break, that's usually what you want — but if the sale belongs to a cashier, ring it up under their account instead.</li>
-                        <li>Everything else behaves the same: stock is reduced automatically, the receipt prints the same way, the void rules apply the same way.</li>
-                        <li>If you need to void an order you just took, do it from <strong>Audit → Orders</strong>. You don't have to re-enter your credentials, but the void is still logged.</li>
+                        <li>The order is recorded under <strong>your</strong> name, not a cashier's. It shows up in your shift figures and in the per-cashier summary on the Audit page. If you are covering a cashier's break, that is usually what you want. If the sale really belongs to the cashier, ring it up under their account instead.</li>
+                        <li>Everything else behaves the same. Stock is reduced automatically, the receipt prints the same way, and the void rules apply the same way.</li>
+                        <li>To void an order you just took, do it from <strong>Audit, then Orders</strong>. You do not need to re-enter your credentials, but the void is still recorded.</li>
                     </ul>
                     <p class="text-sm text-woku-muted">
-                        The POS is not a "test mode" — every sale is real. If you're exploring the
-                        screen for the first time, don't confirm the order.
+                        The POS is not a test screen. Every sale is real. If you are just exploring,
+                        do not confirm the order.
                     </p>
                 </div>
             </div>
 
             <div class="<?php echo e($card); ?> overflow-hidden">
                 <div class="<?php echo e($sectionBand); ?>">
-                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">3. Setting up your ingredients first</p>
+                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">3. Setting up ingredients first</p>
                 </div>
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
-                        Before you can add products, the ingredients they use need to exist. Go to
-                        <strong>Inventory</strong> and add each ingredient your menu touches.
+                        Ingredients need to exist before you can build products that use them. Go to
+                        <strong>Inventory</strong> and add every ingredient your menu touches.
                     </p>
                     <p class="text-sm">
-                        Every ingredient has two units you need to think about:
+                        Every ingredient has two units to think about:
                     </p>
                     <ul class="text-sm space-y-2 list-disc list-inside">
-                        <li><strong>Recipe unit:</strong> how your recipes measure it. If a Woku Fan uses "0.4 tbsp of cabbage," the recipe unit is tbsp.</li>
-                        <li><strong>Count unit:</strong> how you or the cashier count it on the shelf. If cabbage comes by the head, the count unit is pc (piece).</li>
+                        <li><strong>Recipe unit:</strong> how recipes measure the ingredient. If a Woku Fan uses "0.4 tablespoons of cabbage," the recipe unit is tbsp.</li>
+                        <li><strong>Count unit:</strong> how you or the cashier counts it on the shelf. If cabbage comes by the head, the count unit is pc (piece).</li>
                     </ul>
                     <p class="text-sm">
-                        If those two are different, set a factor that bridges them. For cabbage:
-                        one head yields about 128 tablespoons, so count unit = pc, factor = 128.
-                        The cashier counts heads; the system stores tablespoons. You don't have to
-                        change how the recipes are written.
+                        When those two differ, set a factor that links them. For cabbage, one head
+                        gives about 128 tablespoons, so the count unit is pc and the factor is 128.
+                        The cashier counts heads and the system stores tablespoons. Recipes do not
+                        need to change.
                     </p>
                     <p class="text-sm">
-                        Seasonings are the other case worth knowing: they're counted by weight in
-                        grams but measured by volume in recipes. Black Pepper, for example, has
-                        recipe unit <span class="font-mono">tbsp</span>, count unit
-                        <span class="font-mono">g</span>, factor <span class="font-mono">0.142857</span>
-                        — one gram is about 0.143 tablespoons. The cashier enters grams; the system
-                        stores tablespoons.
+                        Seasonings are a similar case. They are counted by weight in grams but
+                        measured by volume in recipes. Black Pepper, for example, has recipe unit
+                        <span class="font-mono">tbsp</span>, count unit <span class="font-mono">g</span>,
+                        and factor <span class="font-mono">0.142857</span>. That means one gram is
+                        about 0.143 tablespoons. The cashier enters grams, and the system stores
+                        tablespoons.
                     </p>
                     <p class="text-sm text-woku-muted">
-                        Ingredients you no longer use should be <strong>archived</strong>, not deleted.
-                        Past orders still reference them, and deleting would break the history.
+                        Ingredients you no longer use should be <strong>archived</strong>, not
+                        deleted. Past orders still reference them, and deleting would break the
+                        history.
                     </p>
                 </div>
             </div>
@@ -380,26 +373,26 @@
                 </div>
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
-                        Go to <strong>Inventory → Products</strong>. Every product is built from a
-                        recipe: the list of ingredients it consumes per cup. This is what drives
+                        Go to <strong>Inventory, then Products</strong>. Every product is built from
+                        a recipe: the list of ingredients it uses per cup. This is what drives the
                         automatic stock reduction when a sale happens.
                     </p>
                     <ol class="text-sm space-y-2 list-decimal list-inside">
                         <li>Tap <strong>Add Product</strong>.</li>
                         <li>Give it a name, a category (Woku Fan, Fruit Soda, or Canned Drink), and a base price.</li>
-                        <li>If the product takes toppings, check <em>Has toppings</em>. Woku Fans do; sodas and cans don't.</li>
-                        <li>Add the recipe. Pick each ingredient from the dropdown and enter how much of it one cup uses, in that ingredient's recipe unit.</li>
+                        <li>If the product takes toppings, check <em>Has toppings</em>. Woku Fans do. Sodas and cans do not.</li>
+                        <li>Add the recipe. Pick each ingredient from the dropdown, then enter how much one cup uses in that ingredient's recipe unit.</li>
                         <li>Save. The product appears in the list.</li>
                     </ol>
                     <p class="text-sm">
                         Every product needs a recipe, including canned drinks. A canned Coke's recipe
-                        is one line: 1 can of Coke. When the cashier sells one, the system reduces the
-                        can count by one.
+                        is one line: 1 can of Coke. When the cashier sells one, the can count drops
+                        by one.
                     </p>
                     <p class="text-sm text-woku-muted">
                         To take a product off the menu without losing its history, use the
-                        <strong>toggle</strong> on the product list. It disappears from the POS but
-                        stays in past orders.
+                        <strong>Disable</strong> button on the product list. It disappears from the
+                        POS but stays in past orders. Tap <strong>Enable</strong> to bring it back.
                     </p>
                 </div>
             </div>
@@ -410,20 +403,20 @@
                 </div>
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
-                        When new supplies arrive, log them so the system knows what's on the shelf.
+                        When new supplies arrive, log them so the system knows what is on the shelf.
                         From Inventory, tap <strong>Restock</strong>.
                     </p>
                     <ol class="text-sm space-y-2 list-decimal list-inside">
-                        <li>Pick the ingredient you're restocking.</li>
-                        <li>Enter the quantity you received. The field is in the ingredient's count unit (pieces, bundles, kilos, grams), which is easier than converting to the recipe unit yourself.</li>
+                        <li>Pick the ingredient you are restocking.</li>
+                        <li>Enter the quantity received. The field is in the ingredient's count unit (pieces, bundles, kilos, grams), which is easier than converting to the recipe unit yourself.</li>
                         <li>Enter the unit cost if you know it. This feeds the Inventory Cost report.</li>
-                        <li>Enter the date purchased and (optionally) the receipt number.</li>
-                        <li>For raw ingredients, you can also log an expiry date so future batches are tracked.</li>
-                        <li>Submit. Stock goes up immediately and the entry shows in the recent restocks list.</li>
+                        <li>Enter the date purchased and, optionally, the receipt number.</li>
+                        <li>For raw ingredients, you can also add an expiry date so future batches are tracked.</li>
+                        <li>Submit. Stock goes up immediately, and the entry shows in the recent restocks list.</li>
                     </ol>
                     <p class="text-sm text-woku-muted">
-                        If you don't know the cost, leave it blank. The restock still records; it just
-                        shows as ₱0.00 in the Inventory Cost report.
+                        If you do not know the cost, leave it blank. The restock still records; it just
+                        shows as zero pesos in the Inventory Cost report.
                     </p>
                 </div>
             </div>
@@ -439,21 +432,21 @@
                     </p>
                     <ul class="text-sm space-y-2 list-disc list-inside">
                         <li><strong>Cashier:</strong> runs the POS, sees their own receipts, submits stock counts. No access to Inventory, Audit, or Users.</li>
-                        <li><strong>Admin:</strong> runs the business side. Everything except managing other admins.</li>
-                        <li><strong>Lead admin:</strong> a regular admin plus the ability to manage other admin accounts. Usually the owner.</li>
+                        <li><strong>Admin:</strong> runs the business side. Everything except managing other admin accounts.</li>
+                        <li><strong>Lead admin:</strong> a regular admin, plus the ability to manage other admin accounts. Usually the owner.</li>
                     </ul>
                     <p class="text-sm">
                         To add someone, tap <strong>Add User</strong>, fill in their name, username,
                         role, and a starting password. Tell them the password in person.
                     </p>
                     <p class="text-sm">
-                        If someone leaves, <strong>deactivate</strong> their account instead of deleting
-                        it. They'll be signed out on their next action, and the audit trail keeps
-                        referencing them.
+                        When someone leaves, <strong>deactivate</strong> their account instead of
+                        deleting it. They are signed out on their next action, and the audit trail
+                        keeps referencing them.
                     </p>
                     <p class="text-sm text-woku-muted">
                         If a cashier forgets their password, use <strong>Reset Password</strong> on
-                        their row. You set a new one; they don't have to remember the old one.
+                        their row. You set a new one, and they do not need the old one.
                     </p>
                 </div>
             </div>
@@ -467,12 +460,13 @@
                         Two places to check during the day:
                     </p>
                     <p class="text-sm">
-                        <strong>Dashboard:</strong> the four KPI cards at the top tell you revenue,
-                        orders, cups, and any low-stock items, refreshed whenever you reload. The
-                        chart tracks the last 7 or 30 days.
+                        <strong>Dashboard:</strong> the four KPI cards at the top show revenue,
+                        orders, items sold, and low-stock items. They refresh whenever you reload
+                        the page. The chart tracks the last 7 or 30 days.
                     </p>
                     <p class="text-sm">
-                        <strong>Audit:</strong> this is where you see what actually happened. Four tabs:
+                        <strong>Audit:</strong> this is where you see what actually happened. Four
+                        tabs:
                     </p>
                     <ul class="text-sm space-y-1 list-disc list-inside">
                         <li><strong>Orders:</strong> every order in a date range, with the cashier who took it, and a per-cashier summary at the top.</li>
@@ -481,8 +475,8 @@
                         <li><strong>Activity:</strong> every action anyone took. Restocks, price changes, user edits, exports.</li>
                     </ul>
                     <p class="text-sm text-woku-muted">
-                        Use the date range and staff filter at the top to narrow any tab. Selecting a
-                        cashier in the filter shows only their activity.
+                        Use the date range and staff filter at the top to narrow any tab. Selecting
+                        a cashier in the filter shows only their activity.
                     </p>
                 </div>
             </div>
@@ -493,11 +487,11 @@
                 </div>
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
-                        Sometimes an order gets rung up wrong and the customer has already paid. Voiding
-                        cancels it so it drops out of your reports.
+                        Sometimes an order is rung up wrong and the customer has already paid.
+                        Voiding cancels it so it drops out of your reports.
                     </p>
                     <ol class="text-sm space-y-2 list-decimal list-inside">
-                        <li>Open <strong>Audit → Orders</strong> and find the order.</li>
+                        <li>Open <strong>Audit, then Orders</strong> and find the order.</li>
                         <li>Tap <strong>Void</strong>. A small window opens.</li>
                         <li>Pick a reason from the dropdown (wrong item, customer changed mind, and so on). Add a note if the reason needs context.</li>
                         <li>Enter your admin username and password. This is required for every void.</li>
@@ -507,12 +501,12 @@
                         Two things to remember:
                     </p>
                     <ul class="text-sm space-y-2 list-disc list-inside">
-                        <li><strong>Voiding does not refund money.</strong> Handle the refund yourself, outside the system. For a cash sale that means handing the customer their money back from the drawer. For a GCash sale that means sending the amount back through the GCash app, using the reference number from the original transaction to find it.</li>
-                        <li><strong>Voiding does not restore stock.</strong> If the food was made, the ingredients were used. If it wasn't made, the next stock count will catch it.</li>
+                        <li><strong>Voiding does not refund money.</strong> Handle the refund yourself, outside the system. For a cash sale, hand the customer their money back from the drawer. For a GCash sale, send the amount back through the GCash app, using the reference number from the original transaction to find it.</li>
+                        <li><strong>Voiding does not restore stock.</strong> If the food was made, the ingredients were used. If it was not made, the next stock count will pick it up.</li>
                     </ul>
                     <p class="text-sm text-woku-muted">
-                        Only admins can void. Cashiers can't do it from their own account, which
-                        keeps the audit trail clean.
+                        Only admins can void. Cashiers cannot do it from their own account, which
+                        keeps the audit trail clear.
                     </p>
                 </div>
             </div>
@@ -524,21 +518,21 @@
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
                         Cashiers count the shelf at the end of their shifts. Their counts are
-                        observations, not corrections, so the stock number in the system doesn't
+                        observations, not corrections, so the stock number in the system does not
                         change when they submit. What changes is that you now have a comparison.
                     </p>
                     <p class="text-sm">
-                        The last 10 counts appear at the top of <strong>Inventory</strong>, one row per
-                        ingredient, showing what the system expected (left number) versus what the
-                        cashier found (right number).
+                        The last ten counts appear at the top of <strong>Inventory</strong>, one row
+                        per ingredient, showing what the system expected on the left and what the
+                        cashier found on the right.
                     </p>
                     <p class="text-sm">
-                        For a fuller picture, run <strong>Reports → Stock Variance</strong> over a date
-                        range. It shows:
+                        For a fuller picture, run <strong>Reports, then Stock Variance</strong> over a
+                        date range. It shows:
                     </p>
                     <ul class="text-sm space-y-1 list-disc list-inside">
                         <li>Which ingredients had the biggest differences.</li>
-                        <li>Whether the same ingredient is off repeatedly (recipe needs tuning) or once (spillage, miscount).</li>
+                        <li>Whether the same ingredient is off repeatedly, which means the recipe needs adjusting, or only once, which suggests spillage or a miscount.</li>
                         <li>Which cashier submitted each count.</li>
                     </ul>
                     <p class="text-sm">
@@ -560,15 +554,15 @@
                     </p>
                     <ul class="text-sm space-y-2 list-disc list-inside">
                         <li><strong>Sales:</strong> daily and total figures for a week or month, broken down by payment method and discount type.</li>
-                        <li><strong>Best Sellers:</strong> which menu items and toppings sold most, ranked by cups and revenue.</li>
+                        <li><strong>Best Sellers:</strong> which menu items and toppings sold most, ranked by items sold and revenue.</li>
                         <li><strong>Inventory Cost:</strong> what you spent on restocks in the period, grouped by ingredient and category.</li>
                         <li><strong>Stock Variance:</strong> how far off the system's estimates are from the cashiers' physical counts.</li>
                         <li><strong>End-of-Shift:</strong> a per-cashier view of one day's orders.</li>
                     </ul>
                     <p class="text-sm">
-                        Pick a report, a period, and a date. The report renders on screen immediately.
-                        To save a copy, tap <strong>Export PDF</strong> (readable printout) or
-                        <strong>Export Excel</strong> (data you can analyze).
+                        Pick a report, a period, and a date. The report renders on screen right away.
+                        To save a copy, tap <strong>Export PDF</strong> for a printout or
+                        <strong>Export Excel</strong> for data you can analyze.
                     </p>
                     <p class="text-sm">
                         Every export is logged. The most recent ten show at the bottom of the page,
@@ -584,8 +578,8 @@
                 <div class="<?php echo e($stepBody); ?>">
                     <p class="text-sm">
                         Tap the logout icon at the bottom of the sidebar and confirm. Always log out
-                        when you leave the terminal, even for a short break, so nobody uses your
-                        account to do something they shouldn't.
+                        when you leave the terminal, even for a short break, so nobody else uses your
+                        account.
                     </p>
                 </div>
             </div>
@@ -599,13 +593,13 @@
                         A few situations that come up, and what to do:
                     </p>
                     <ul class="text-sm space-y-2 list-disc list-inside">
-                        <li><strong>A cashier says an item is out of stock but you can see it on the shelf.</strong> Open Inventory and check that ingredient's current stock. If it's wrong, correct it from the modal with a reason. The next count will confirm.</li>
-                        <li><strong>A cashier reports a printing problem.</strong> Receipts open in a new tab and print through the browser. Check the printer is connected and set as default.</li>
-                        <li><strong>A GCash payment came in but the reference number won't fit.</strong> The POS expects exactly 13 digits. If the transaction in the GCash app shows a different length, they may be looking at the wrong number. Open the transaction detail and check the field labeled "Ref No." or similar.</li>
-                        <li><strong>You need to void something but can't remember your password.</strong> You can reset any staff password from Users, including your own, using the Reset Password button. Then sign out and back in.</li>
-                        <li><strong>An ingredient's count is consistently off.</strong> Run a Stock Variance report and look for the pattern. If it's always the same direction and roughly the same size, the recipe's portion is probably wrong and needs adjusting.</li>
-                        <li><strong>Something in the reports doesn't match what you expect.</strong> Check the date range first. The default is the last 7 days, not today.</li>
-                        <li><strong>An expiry badge is stuck on an ingredient you know is fresh.</strong> Open Inventory, edit the ingredient, and correct its stock to zero with a reason. Then restock the new batch with its correct expiry. The old badge will clear.</li>
+                        <li><strong>A cashier says an item is out of stock but you can see it on the shelf.</strong> Open Inventory and check that ingredient's current stock. If it is wrong, correct it from the modal with a reason. The next count will confirm.</li>
+                        <li><strong>A cashier reports a printing problem.</strong> Receipts open in a new tab and print through the browser. Check that the printer is connected and set as the default.</li>
+                        <li><strong>A GCash payment came in but the reference number does not fit.</strong> The POS expects exactly 13 digits. If the transaction in the GCash app shows a different length, they may be looking at the wrong number. Open the transaction details and check the field labeled "Ref No." or similar.</li>
+                        <li><strong>You need to void something but cannot remember your password.</strong> You can reset any staff password from Users, including your own, using the Reset Password button. Then sign out and back in.</li>
+                        <li><strong>An ingredient's count is consistently off.</strong> Run a Stock Variance report and look for the pattern. If it is always off in the same direction and by roughly the same amount, the recipe's portion is probably wrong and needs adjusting.</li>
+                        <li><strong>Something in the reports does not match what you expect.</strong> Check the date range first. The default is the last 7 days, not today.</li>
+                        <li><strong>An expiry badge is stuck on an ingredient you know is fresh.</strong> Open Inventory, edit the ingredient, and correct its stock to zero with a reason. Then restock the new batch with its correct expiry. The old badge clears.</li>
                     </ul>
                 </div>
             </div>
@@ -615,7 +609,7 @@
         
         <div class="<?php echo e($card); ?> p-4 sm:p-5">
             <p class="text-xs text-woku-muted">
-                Something unclear? Something broken? Note the exact screen and what you were doing,
+                If something is unclear, or broken, note the exact screen and what you were doing,
                 then pass it on to the person who maintains the system.
             </p>
         </div>

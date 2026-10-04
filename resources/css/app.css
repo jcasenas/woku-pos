@@ -117,4 +117,57 @@ input[type="number"] {
                bg-woku-neutral-bg text-woku-neutral-fg
                dark:bg-woku-neutral-bg-dark dark:text-woku-neutral-fg-dark;
     }
+
+    /* ------------------------------------------------------------------
+   Row-action buttons
+
+   Small pills used for per-row actions in tables (Edit, Archive,
+   View, Enable, Disable, Restore, Print, Void). Padding and border
+   give them a clickable shape; the color signals what kind of action
+   it is:
+
+     neutral  — safe, read-only or neutral change (Edit, View, Print)
+     ok       — re-enabling / restoring (Enable, Restore)
+     warn     — reversible but consequential (Archive, Disable)
+     danger   — destructive or requires approval (Void, Delete)
+
+   All four share the same footprint, so a row of them reads as a
+   group of equal-weight controls rather than mixed text and buttons.
+   ------------------------------------------------------------------ */
+    .woku-btn {
+        @apply inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-md
+            text-xs font-medium border transition whitespace-nowrap;
+    }
+
+    .woku-btn-neutral {
+        @apply woku-btn
+            border-black/20 text-woku-muted
+            hover:border-woku-red/40 hover:text-woku-red hover:bg-woku-red/5
+            dark:border-white/20 dark:text-white/70
+            dark:hover:border-woku-red/40 dark:hover:text-red-300 dark:hover:bg-woku-red/10;
+    }
+
+    .woku-btn-ok {
+        @apply woku-btn
+            border-emerald-600/30 text-emerald-700
+            hover:border-emerald-600/60 hover:bg-emerald-50
+            dark:border-emerald-400/30 dark:text-emerald-300
+            dark:hover:border-emerald-400/60 dark:hover:bg-emerald-500/10;
+    }
+
+    .woku-btn-warn {
+        @apply woku-btn
+            border-amber-500/40 text-amber-700
+            hover:border-amber-500/70 hover:bg-amber-50
+            dark:border-amber-400/40 dark:text-amber-300
+            dark:hover:border-amber-400/70 dark:hover:bg-amber-500/10;
+    }
+
+    .woku-btn-danger {
+        @apply woku-btn
+            border-woku-red/40 text-woku-red
+            hover:border-woku-red hover:bg-red-50
+            dark:border-woku-red/50 dark:text-red-300
+            dark:hover:border-red-400 dark:hover:bg-red-500/10;
+    }
 }

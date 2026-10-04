@@ -27,22 +27,11 @@
         $pillOn = 'bg-woku-red text-white';
         $pillOff = 'bg-white dark:bg-woku-surface-dark text-woku-muted border border-black/5 dark:border-white/5';
 
-        // Tabs mirror the ingredient categories. Order is the same as the
-        // enum in the migration: raw → condiments → beverages → disposables.
         $tabs = ['' => 'All', 'condiments' => 'Condiments', 'raw' => 'Raw', 'beverages' => 'Beverages', 'disposables' => 'Disposables'];
         $units = ['g', 'kg', 'ml', 'l', 'pc', 'tbsp', 'tsp', 'pack', 'bundle'];
 
         $stockParam = $stockParam ?? null;
 
-        // Stock filter definitions. Each entry carries the exact query
-        // parameters it needs — built from scratch, not merged into the
-        // current query string. That's what makes clicking any item
-        // idempotent: "All stock levels" drops the archived flag, and
-        // Archived drops the stock flag, so the two can never stack.
-        //
-        // Mutually exclusive in the UI because a stock-level filter and
-        // the archived switch describe different things — a table can't
-        // sensibly be "Low Stock" AND "Archived" at once.
         $stockFilters = [
             ''         => ['label' => 'All stock levels', 'params' => ['category' => $category]],
             'low'      => ['label' => 'Low Stock',        'params' => ['category' => $category, 'stock' => 'low']],
@@ -50,8 +39,6 @@
             'expiring' => ['label' => 'Near Expiry',      'params' => ['category' => $category, 'stock' => 'expiring']],
         ];
 
-        // Archived is a sibling switch, not a stock level. Clicking it
-        // drops any active stock-level filter.
         $archivedParams = ['category' => $category, 'archived' => 1];
 
         $ingredientsForJs = $ingredients->mapWithKeys(fn ($i) => [$i->ingredient_id => [
@@ -65,8 +52,6 @@
             'stock_threshold' => (float) $i->stock_threshold,
         ]]);
 
-        // Search catalog: only id and lowercase name. Kept as a flat list
-        // so the Alpine filter can walk it cheaply.
         $searchCatalog = $ingredients->map(fn ($i) => [
             'id' => $i->ingredient_id,
             'name' => strtolower($i->ingredient_name),
@@ -99,7 +84,6 @@
         $storeUrl = route('inventory.store');
         $updateUrl = route('inventory.update', ['ingredient' => '__ID__']);
 
-        // Copy shown above the table so the user knows what "view" they're in.
         $viewLabel = match (true) {
             $outOnly      => 'Showing out-of-stock ingredients only.',
             $lowOnly      => 'Showing ingredients that are low but not yet out.',
@@ -108,9 +92,6 @@
             default       => null,
         };
 
-        // Label shown on the collapsed dropdown trigger. Archived takes
-        // priority because clicking it drops any stock-level filter, so
-        // it's the only thing that can be "on" while it's on.
         $stockTriggerLabel = match (true) {
             $showArchived => 'Archived',
             $outOnly      => 'Out of Stock',
@@ -161,7 +142,6 @@
 
                 <span class="inv-divider" aria-hidden="true"></span>
 
-                
                 <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
                     <button type="button" @click="open = !open"
                             aria-haspopup="true" :aria-expanded="open"
@@ -180,12 +160,6 @@
                          class="absolute z-30 mt-2 min-w-[13rem] rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-woku-surface-dark shadow-lg overflow-hidden">
                         <?php $__currentLoopData = $stockFilters; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $key => $filter): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                             <?php
-                                // Checkmark shows only when this item is the
-                                // active state. Stock items are "active" only
-                                // when archived is off — the two flags are
-                                // mutually exclusive in the UI, so a stock
-                                // item can never look active while archived
-                                // is on.
                                 $isActive = ! $showArchived
                                     && (($key === '' && ! $stockFilterActive) || ($key !== '' && $stockParam === $key));
                             ?>
@@ -204,7 +178,6 @@
 
                         <div class="border-t border-black/5 dark:border-white/5"></div>
 
-                        
                         <a href="<?php echo e(route('inventory.index', array_filter($archivedParams))); ?>"
                            @click="open = false"
                            class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm transition
@@ -232,12 +205,10 @@
             </div>
         </div>
 
-        
         <?php if($viewLabel): ?>
             <p class="mb-4 text-sm text-woku-muted"><?php echo e($viewLabel); ?></p>
         <?php endif; ?>
 
-        
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
             <div class="<?php echo e($card); ?> p-4 sm:p-5">
                 <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent restocks</p>
@@ -293,7 +264,6 @@
             </div>
         </div>
 
-        
         <div class="mb-4">
             <div class="relative max-w-md">
                 <svg viewBox="0 0 24 24" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-woku-muted pointer-events-none"
@@ -360,15 +330,15 @@
                                     <form method="POST" action="<?php echo e(route('inventory.unarchive', $i)); ?>" class="inline">
                                         <?php echo csrf_field(); ?>
                                         <?php echo method_field('PATCH'); ?>
-                                        <button type="submit" class="text-xs text-woku-muted dark:text-white/70 hover:text-woku-red">Restore</button>
+                                        <button type="submit" class="woku-btn-ok">Restore</button>
                                     </form>
                                 <?php else: ?>
-                                    <button type="button" @click="openEdit(<?php echo e($i->ingredient_id); ?>)" class="text-xs text-woku-muted dark:text-white/70 hover:text-woku-red mr-3">Edit</button>
+                                    <button type="button" @click="openEdit(<?php echo e($i->ingredient_id); ?>)" class="woku-btn-neutral mr-1.5">Edit</button>
                                     <form method="POST" action="<?php echo e(route('inventory.archive', $i)); ?>" class="inline"
                                           onsubmit="return confirm('Archive this ingredient?')">
                                         <?php echo csrf_field(); ?>
                                         <?php echo method_field('PATCH'); ?>
-                                        <button type="submit" class="text-xs text-woku-muted dark:text-white/70 hover:text-woku-red">Archive</button>
+                                        <button type="submit" class="woku-btn-warn">Archive</button>
                                     </form>
                                 <?php endif; ?>
                             </td>
@@ -391,7 +361,6 @@
                         </tr>
                     <?php endif; ?>
 
-                    
                     <tr x-show="query !== '' && visibleCount === 0" x-cloak>
                         <td colspan="5" class="px-4 py-8 text-center text-woku-muted">
                             No ingredients match &ldquo;<span class="font-medium text-woku-ink dark:text-white" x-text="query"></span>&rdquo;.
@@ -437,7 +406,7 @@
                 <h3 class="font-semibold mb-4" x-text="form.id ? 'Edit Ingredient' : 'Add Ingredient'"></h3>
 
                 <?php if($errors->any()): ?>
-                    <p class="mb-3 text-sm rounded-lg border text-woku-red bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-500/10 dark:border-red-500/20 px-3 py-2"><?php echo e($errors->first()); ?></p>
+                    <p class="mb-3 text-sm rounded-lg px-3 py-2 border text-woku-red bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-500/10 dark:border-red-500/20"><?php echo e($errors->first()); ?></p>
                 <?php endif; ?>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -477,7 +446,6 @@
                         <p class="text-xs text-woku-muted mt-1">How the cashier counts it on the shelf.</p>
                     </div>
 
-                    
                     <div x-show="form.stock_unit" x-cloak>
                         <label class="<?php echo e($label); ?>">Factor</label>
                         <input type="number" step="0.000001" min="0.000001" name="stock_unit_factor"
@@ -538,11 +506,6 @@
                         && Number(this.form.current_stock) !== Number(this.form.original_quantity);
                 },
 
-                // Factor values can have up to 6 decimal places in storage
-                // (0.142857). Display them trimmed so the hint next to the
-                // factor input reads "1 g = 0.142857 tbsp" instead of
-                // "1 g = 0.142857000000 tbsp". Whole numbers (10, 14, 128)
-                // come out as "10", "14", "128".
                 trimFactor(value) {
                     const n = Number(value);
                     if (! isFinite(n) || n === 0) return '0';

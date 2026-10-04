@@ -13,7 +13,6 @@
         $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                  . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
-        $link = 'text-xs text-woku-muted dark:text-white/70 hover:text-woku-red';
 
         $tabs = ['orders' => 'Orders', 'voids' => 'Voids', 'logins' => 'Logins', 'activity' => 'Activity'];
         $roleLabels = ['super_admin' => 'Super Admin', 'admin' => 'Admin', 'cashier' => 'Cashier'];
@@ -164,18 +163,20 @@
                                     <td class="px-4 py-3 text-woku-muted">{{ $methods[$order->payment_method] ?? $order->payment_method }}</td>
                                     <td class="px-4 py-3 text-right font-medium">₱{{ number_format($order->total, 2) }}</td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
-                                        <a href="{{ route('receipts.show', $order) }}" class="{{ $link }} mr-3">View Receipt</a>
-                                        @if ($order->order_status === 'completed')
-                                            <button type="button"
-                                                    @click="$dispatch('open-void', {
-                                                        id: {{ $order->order_id }},
-                                                        number: '{{ $order->order_number }}',
-                                                        total: '₱{{ number_format((float) $order->total, 2) }}',
-                                                    })"
-                                                    class="{{ $link }}">
-                                                Void
-                                            </button>
-                                        @endif
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <a href="{{ route('receipts.show', $order) }}" class="woku-btn-neutral">View Receipt</a>
+                                            @if ($order->order_status === 'completed')
+                                                <button type="button"
+                                                        @click="$dispatch('open-void', {
+                                                            id: {{ $order->order_id }},
+                                                            number: '{{ $order->order_number }}',
+                                                            total: '₱{{ number_format((float) $order->total, 2) }}',
+                                                        })"
+                                                        class="woku-btn-danger">
+                                                    Void
+                                                </button>
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @empty
@@ -270,7 +271,7 @@
                         </div>
 
                         <div class="mt-3 text-right">
-                            <a href="{{ route('receipts.show', $order) }}" class="{{ $link }}">View Voided Receipt &rarr;</a>
+                            <a href="{{ route('receipts.show', $order) }}" class="woku-btn-neutral">View Voided Receipt &rarr;</a>
                         </div>
                     </div>
                 @empty
@@ -307,7 +308,7 @@
                                     @if ($entry->action === 'auth.login')
                                         <span class="woku-badge-ok">Logged in</span>
                                     @elseif ($entry->action === 'auth.logout')
-                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Logged out</span>
+                                        <span class="woku-badge-neutral">Logged out</span>
                                     @else
                                         {{ $entry->label() }}
                                     @endif

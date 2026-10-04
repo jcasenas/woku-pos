@@ -22,7 +22,6 @@
         $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                  . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
-        $link = 'text-xs text-woku-muted dark:text-white/70 hover:text-woku-red';
 
         $tabs = ['orders' => 'Orders', 'voids' => 'Voids', 'logins' => 'Logins', 'activity' => 'Activity'];
         $roleLabels = ['super_admin' => 'Super Admin', 'admin' => 'Admin', 'cashier' => 'Cashier'];
@@ -175,18 +174,20 @@
                                     <td class="px-4 py-3 text-woku-muted"><?php echo e($methods[$order->payment_method] ?? $order->payment_method); ?></td>
                                     <td class="px-4 py-3 text-right font-medium">₱<?php echo e(number_format($order->total, 2)); ?></td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
-                                        <a href="<?php echo e(route('receipts.show', $order)); ?>" class="<?php echo e($link); ?> mr-3">View Receipt</a>
-                                        <?php if($order->order_status === 'completed'): ?>
-                                            <button type="button"
-                                                    @click="$dispatch('open-void', {
-                                                        id: <?php echo e($order->order_id); ?>,
-                                                        number: '<?php echo e($order->order_number); ?>',
-                                                        total: '₱<?php echo e(number_format((float) $order->total, 2)); ?>',
-                                                    })"
-                                                    class="<?php echo e($link); ?>">
-                                                Void
-                                            </button>
-                                        <?php endif; ?>
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <a href="<?php echo e(route('receipts.show', $order)); ?>" class="woku-btn-neutral">View Receipt</a>
+                                            <?php if($order->order_status === 'completed'): ?>
+                                                <button type="button"
+                                                        @click="$dispatch('open-void', {
+                                                            id: <?php echo e($order->order_id); ?>,
+                                                            number: '<?php echo e($order->order_number); ?>',
+                                                            total: '₱<?php echo e(number_format((float) $order->total, 2)); ?>',
+                                                        })"
+                                                        class="woku-btn-danger">
+                                                    Void
+                                                </button>
+                                            <?php endif; ?>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
@@ -286,7 +287,7 @@
                         </div>
 
                         <div class="mt-3 text-right">
-                            <a href="<?php echo e(route('receipts.show', $order)); ?>" class="<?php echo e($link); ?>">View Voided Receipt &rarr;</a>
+                            <a href="<?php echo e(route('receipts.show', $order)); ?>" class="woku-btn-neutral">View Voided Receipt &rarr;</a>
                         </div>
                     </div>
                 <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
@@ -323,7 +324,7 @@
                                     <?php if($entry->action === 'auth.login'): ?>
                                         <span class="woku-badge-ok">Logged in</span>
                                     <?php elseif($entry->action === 'auth.logout'): ?>
-                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Logged out</span>
+                                        <span class="woku-badge-neutral">Logged out</span>
                                     <?php else: ?>
                                         <?php echo e($entry->label()); ?>
 
