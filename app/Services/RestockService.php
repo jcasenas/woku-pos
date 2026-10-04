@@ -19,6 +19,15 @@ use Illuminate\Support\Facades\DB;
  * Unit cost is per count unit (what the supplier charged per pack, per
  * bundle, per head), not per recipe unit. This matches how receipts and
  * purchase orders are actually written.
+ *
+ * Expiry handling: when a new batch lands, every *earlier* stock-in for
+ * that ingredient has its expiry_date nulled. Rationale: once the shelf
+ * is restocked, the physical stock is consolidated — the stall doesn't
+ * track per-batch consumption (there's no FIFO ledger), so the only
+ * expiry that means anything is the newest batch's. Clearing the older
+ * anchors also means a fully consumed batch can't linger in the UI as a
+ * phantom "expires tomorrow" badge just because nobody zeroed the
+ * ingredient at the moment of consumption.
  */
 class RestockService
 {
@@ -52,6 +61,13 @@ class RestockService
                 'receipt_no'  => $data['receipt_no'] ?? null,
             ]);
 
+            // The shelf just got restocked, so the stock on hand is the
+            // new batch (plus whatever wasn't consumed from older ones —
+            // but the stall has no per-batch ledger to say which). Null
+            // every earlier batch's expiry_date so only this batch drives
+            // the "expires in N days" badge from here on.
+            $this->clearEarlierExpiryAnchors($ingredient, $transaction->transaction_id);
+
             $ingredient->increment('current_stock', $added);
 
             $countUnit = $ingredient->countUnit();
@@ -71,6 +87,33 @@ class RestockService
 
             return "Restock recorded: {$what}{$converted}.";
         });
+    }
+
+    /**
+     * Null the expiry_date on every stock-in for this ingredient older
+     * than the one just created. Rows themselves are preserved so the
+     * restock history (cost, receipt number, date purchased) stays intact
+     * — only the expiry anchor is dropped, since a stale batch's expiry
+     * no longer describes what's on the shelf.
+     */
+    private function clearEarlierExpiryAnchors(Ingredient $ingredient, int $keepTransactionId): void
+    {
+        $transactionIds = InventoryTransaction::query()
+            ->where('ingredient_id', $ingredient->ingredient_id)
+            ->where('transaction_type', 'stock_in')
+            ->where('transaction_id', '!=', $keepTransactionId)
+            ->pluck('transaction_id');
+
+        if ($transactionIds->isEmpty()) {
+            return;
+        }
+
+        // Single UPDATE against the child table. Scoped to rows that
+        // actually have an expiry so the affected count stays honest
+        // and MySQL doesn't rewrite untouched rows.
+        \App\Models\StockIn::whereIn('transaction_id', $transactionIds)
+            ->whereNotNull('expiry_date')
+            ->update(['expiry_date' => null]);
     }
 
     private function fmt(float $number): string

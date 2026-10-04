@@ -62,7 +62,7 @@
                         @unless ($isCashier)
                             <th class="px-4 py-3 font-medium">Cashier</th>
                         @endunless
-                        <th class="px-4 py-3 font-medium text-right">Cups</th>
+                        <th class="px-4 py-3 font-medium text-right">Items Sold</th>
                         <th class="px-4 py-3 font-medium">Payment</th>
                         <th class="px-4 py-3 font-medium text-right">Total</th>
                         <th class="px-4 py-3"></th>

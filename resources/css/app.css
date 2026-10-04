@@ -72,3 +72,49 @@ input[type="number"] {
 .dark .cart-select {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23a1a1aa'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
 }
+
+/* ------------------------------------------------------------------
+   Badges / pills
+
+   One class covers both color modes. The tokens live in
+   tailwind.config.js under colors.woku.*-bg / *-fg and their dark
+   variants. Applying them here means the blade stays readable
+   (a single woku-badge-danger) and the palette lives in one place.
+
+   woku-badge-* is intended for short labels — "Low", "Out of stock",
+   "Enabled". Long text should not use these; they're intentionally
+   small and uppercase.
+
+   The dark values are translucent tints of the same hue on top of
+   the card surface (#1A1A1A), with a bright foreground value so
+   contrast holds in both directions.
+   ------------------------------------------------------------------ */
+@layer components {
+    .woku-badge {
+        @apply inline-flex items-center text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded;
+    }
+
+    .woku-badge-danger {
+        @apply woku-badge
+               bg-woku-danger-bg text-woku-danger-fg
+               dark:bg-woku-danger-bg-dark dark:text-woku-danger-fg-dark;
+    }
+
+    .woku-badge-warn {
+        @apply woku-badge
+               bg-woku-warn-bg text-woku-warn-fg
+               dark:bg-woku-warn-bg-dark dark:text-woku-warn-fg-dark;
+    }
+
+    .woku-badge-ok {
+        @apply woku-badge
+               bg-woku-ok-bg text-woku-ok-fg
+               dark:bg-woku-ok-bg-dark dark:text-woku-ok-fg-dark;
+    }
+
+    .woku-badge-neutral {
+        @apply woku-badge
+               bg-woku-neutral-bg text-woku-neutral-fg
+               dark:bg-woku-neutral-bg-dark dark:text-woku-neutral-fg-dark;
+    }
+}

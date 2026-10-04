@@ -57,12 +57,16 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 });
 
 // ----------------------------------------------------------------
-// The counter: POS + the cashier's own receipts
+// The counter: cashiers run it day-to-day; admins can open it too
+// so an owner can ring up a sale or cover a shift. Receipts stay
+// cashier-only — an admin reaches any receipt from Audit instead.
 // ----------------------------------------------------------------
-Route::middleware(['auth', 'role:cashier'])->group(function () {
+Route::middleware(['auth', 'role:cashier,admin'])->group(function () {
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
     Route::post('/pos', [PosController::class, 'store'])->name('pos.store');
+});
 
+Route::middleware(['auth', 'role:cashier'])->group(function () {
     Route::get('/receipts', [ReceiptController::class, 'index'])->name('receipts.index');
     Route::get('/receipts/search', [ReceiptController::class, 'search'])->name('receipts.search');
     Route::get('/receipts/print', [ReceiptController::class, 'printAll'])->name('receipts.print');

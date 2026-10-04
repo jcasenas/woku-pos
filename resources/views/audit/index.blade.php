@@ -155,7 +155,7 @@
                                     <td class="px-4 py-3 font-medium">
                                         #{{ $order->order_number }}
                                         @if ($order->order_status !== 'completed')
-                                            <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-red-50 text-woku-red">Voided</span>
+                                            <span class="ml-1.5 woku-badge-danger">Voided</span>
                                         @endif
                                     </td>
                                     <td class="px-4 py-3 text-woku-muted">{{ $order->created_at->format('M j, g:i A') }}</td>
@@ -228,7 +228,7 @@
                             <div class="min-w-0">
                                 <p class="font-medium">
                                     #{{ $order->order_number }}
-                                    <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-red-50 text-woku-red">Voided</span>
+                                    <span class="ml-1.5 woku-badge-danger">Voided</span>
                                 </p>
                                 <p class="text-xs text-woku-muted mt-0.5">
                                     Rung up {{ $order->created_at->format('M j, g:i A') }} by {{ $order->cashier->name ?? '—' }}
@@ -305,7 +305,7 @@
                                 </td>
                                 <td class="px-4 py-3">
                                     @if ($entry->action === 'auth.login')
-                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Logged in</span>
+                                        <span class="woku-badge-ok">Logged in</span>
                                     @elseif ($entry->action === 'auth.logout')
                                         <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Logged out</span>
                                     @else

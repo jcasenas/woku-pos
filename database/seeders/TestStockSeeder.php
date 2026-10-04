@@ -27,8 +27,10 @@ class TestStockSeeder extends Seeder
             'Rice'         => 25,     // ~100 cups at 250 g/cup
             'Chicken'      => 15,     // ~375 cups at 40 g/cup
             'Beef'         => 12,     // ~300 cups at 40 g/cup
-            'Cooking Oil'  => 10,
             'Sugar'        => 10,
+
+            // Liquids (ml) — 1 L of cooking oil ≈ 100 cups at 10 ml/cup
+            'Cooking Oil'  => 1000,
 
             // Base recipe
             'Garlic'             => 300,

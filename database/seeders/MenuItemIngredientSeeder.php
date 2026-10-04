@@ -24,7 +24,7 @@ class MenuItemIngredientSeeder extends Seeder
             'Salt'               => 0.2,    // 0.2 tbsp (omitted for Nasi Goreng)
             'Chicken Seasoning'  => 0.4,    // 0.4 tsp
             'Egg'                => 0.6,    // 0.6 pc mixed into rice
-            'Cooking Oil'        => 0.025,  // 25 g
+            'Cooking Oil'        => 10,     // 10 ml per cup (single serving)
         ];
 
         // Packaging consumed with every rice dish: the container it goes

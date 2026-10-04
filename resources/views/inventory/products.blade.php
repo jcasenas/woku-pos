@@ -79,7 +79,7 @@
     @endif
 
     @if ($errors->any())
-        <div class="mb-4 text-sm text-woku-red bg-red-50 rounded-lg px-4 py-2.5">{{ $errors->first() }}</div>
+        <div class="mb-4 text-sm rounded-lg border text-woku-red bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-500/10 dark:border-red-500/20 px-4 py-2.5">{{ $errors->first() }}</div>
     @endif
 
     <div x-data="productsApp()">
@@ -136,7 +136,7 @@
                                 </td>
                                 <td class="px-4 py-3">
                                     @if ($item->is_active)
-                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Enabled</span>
+                                        <span class="woku-badge-ok">Enabled</span>
                                     @else
                                         <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Disabled</span>
                                     @endif
@@ -195,7 +195,7 @@
                                 </td>
                                 <td class="px-4 py-3">
                                     @if ($topping->is_active)
-                                        <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Enabled</span>
+                                        <span class="woku-badge-ok">Enabled</span>
                                     @else
                                         <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Disabled</span>
                                     @endif
@@ -380,9 +380,6 @@
                         </div>
                         <button type="button" @click="add.recipe.push({ ingredient_id: '', quantity: '' })"
                                 class="mt-2 text-xs text-woku-muted dark:text-white/70 hover:text-woku-red">+ Add Ingredient</button>
-                        <p class="text-xs text-woku-muted mt-2">
-                            How much of each ingredient one cup uses. Canned drinks are 1:1 with their can — pick the can ingredient and quantity 1.
-                        </p>
                     </div>
                 </div>
 

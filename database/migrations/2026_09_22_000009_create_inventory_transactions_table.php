@@ -16,6 +16,11 @@ return new class extends Migration
      * which unit that was (matches the ERD; useful for auditing if an
      * ingredient's canonical unit ever changes).
      *
+     * `unit` includes 'bundle' — the ingredient table already allows it
+     * (Spring Onion is seeded with stock_unit = 'bundle'), so the ledger
+     * has to allow it too or restocking/counting Spring Onion throws an
+     * enum violation on MySQL/MariaDB.
+     *
      * No updated_at: append-only log, same pattern as audit_logs.
      */
     public function up(): void
@@ -27,10 +32,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users', 'user_id')->restrictOnDelete();
             $table->date('transaction_date');
             $table->decimal('quantity', 10, 2);
-            // Column position in CREATE TABLE is declaration order, so `unit`
-            // naturally sits right after `quantity` — no ->after() needed
-            // (and MariaDB/MySQL reject ->after() inside CREATE TABLE).
-            $table->enum('unit', ['g', 'kg', 'ml', 'l', 'pc', 'tbsp', 'tsp', 'pack']);
+            $table->enum('unit', ['g', 'kg', 'ml', 'l', 'pc', 'tbsp', 'tsp', 'pack', 'bundle']);
             $table->enum('transaction_type', ['stock_in', 'stock_count']);
             $table->timestamp('created_at')->useCurrent();
         });

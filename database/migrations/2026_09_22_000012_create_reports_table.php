@@ -12,8 +12,9 @@ return new class extends Migration
      * inventory_transactions). report_type is what the app should check
      * against $user->role — cashiers may only ever generate 'shift_report'.
      *
-     * Untouched by the final ERD; only the generated_by FK target changed
-     * (users.user_id instead of users.id).
+     * `report_type` includes 'stock_variance' — ReportService::logType()
+     * returns that value for the Stock Variance report, so the enum has
+     * to include it or exporting that report throws an enum violation.
      */
     public function up(): void
     {
@@ -26,6 +27,7 @@ return new class extends Migration
                 'sales_monthly',
                 'inventory_cost',
                 'best_seller',
+                'stock_variance',
             ]);
             $table->date('period_start');
             $table->date('period_end');

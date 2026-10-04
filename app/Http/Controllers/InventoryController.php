@@ -28,23 +28,34 @@ class InventoryController extends Controller
 {
     public function index(Request $request): View
     {
-        $category = in_array($request->query('category'), ['raw', 'condiments', 'disposables'], true)
+        $category = in_array($request->query('category'), ['raw', 'condiments', 'beverages', 'disposables'], true)
             ? $request->query('category')
             : null;
 
         $showArchived = $request->boolean('archived');
 
-        // Single "stock" query param drives both filters: ?stock=low or
-        // ?stock=expiring. Only one can be active at a time.
-        $stockFilter = in_array($request->query('stock'), ['low', 'expiring'], true)
+        // Single "stock" query param drives the three stock filters:
+        // ?stock=low, ?stock=out, or ?stock=expiring. Only one can be
+        // active at a time.
+        //
+        // low and out are deliberately separate:
+        //   low  → 0 < current_stock <= stock_threshold
+        //   out  → current_stock <= 0
+        // Mixing them made the "Low" chip include zero-stock items, which
+        // reads wrong on screen — an empty shelf isn't "low", it's gone.
+        $stockFilter = in_array($request->query('stock'), ['low', 'out', 'expiring'], true)
             ? $request->query('stock')
             : null;
         $lowOnly = $stockFilter === 'low';
+        $outOnly = $stockFilter === 'out';
         $expiringOnly = $stockFilter === 'expiring';
 
         $ingredients = Ingredient::where('is_active', ! $showArchived)
             ->when($category, fn ($query) => $query->where('category', $category))
-            ->when($lowOnly, fn ($query) => $query->whereColumn('current_stock', '<=', 'stock_threshold'))
+            ->when($lowOnly, fn ($query) => $query
+                ->where('current_stock', '>', 0)
+                ->whereColumn('current_stock', '<=', 'stock_threshold'))
+            ->when($outOnly, fn ($query) => $query->where('current_stock', '<=', 0))
             ->orderBy('category')
             ->orderBy('ingredient_name')
             ->get();
@@ -77,9 +88,14 @@ class InventoryController extends Controller
             ->limit(10)
             ->get();
 
+        // Drinks running low — same definitions as the main filter above,
+        // scoped to the beverages category. Only shows on the Low Stock
+        // view; the Out of Stock view doesn't need this panel because the
+        // main table already makes zeros obvious.
         $lowCans = $lowOnly
             ? Ingredient::where('is_active', true)
-                ->where('ingredient_name', 'like', 'Canned %')
+                ->where('category', 'beverages')
+                ->where('current_stock', '>', 0)
                 ->whereColumn('current_stock', '<=', 'stock_threshold')
                 ->orderBy('current_stock')
                 ->get()
@@ -90,6 +106,7 @@ class InventoryController extends Controller
             'category' => $category,
             'showArchived' => $showArchived,
             'lowOnly' => $lowOnly,
+            'outOnly' => $outOnly,
             'expiringOnly' => $expiringOnly,
             'stockParam' => $stockFilter,
             'recentRestocks' => $recentRestocks,

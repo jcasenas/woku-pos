@@ -4,15 +4,15 @@
     @php
         $isCashier = auth()->user()->isCashier();
         $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
-        $sectionBand = 'px-5 py-4 bg-woku-band dark:bg-woku-band-dark border-b border-woku-border dark:border-woku-border-dark';
-        $stepBody = 'p-5 space-y-4';
+        $sectionBand = 'px-4 sm:px-5 py-3 sm:py-4 bg-woku-band dark:bg-woku-band-dark border-b border-woku-border dark:border-woku-border-dark';
+        $stepBody = 'p-4 sm:p-5 space-y-4';
     @endphp
 
-    <div class="max-w-3xl space-y-5">
+    <div class="max-w-3xl space-y-4 sm:space-y-5">
 
         {{-- Intro --}}
-        <div class="{{ $card }} p-6">
-            <h1 class="text-xl font-semibold mb-1">How to use WokuPOS</h1>
+        <div class="{{ $card }} p-5 sm:p-6">
+            <h1 class="text-lg sm:text-xl font-semibold mb-1">How to use WokuPOS</h1>
             @if ($isCashier)
                 <p class="text-sm text-woku-muted">
                     This is your guide to running the counter. It covers everything from logging in
@@ -85,7 +85,7 @@
                         <li>Under the <strong>Discount</strong> heading in the cart panel, tap <strong>Senior</strong> or <strong>PWD</strong>. The total updates right away with 20% off.</li>
                         <li>Two fields appear: <strong>Cardholder Name</strong> and <strong>ID Number</strong>. Both are required.</li>
                         <li>Type the name exactly as it appears on the card. The system capitalizes each word for you as you type.</li>
-                        <li>For PWD IDs, type the numbers and dashes get inserted automatically. The format is <span class="font-mono">RR-PPMM-BBB-NNNNNNN</span>, for example <span class="font-mono">01-0203-000-0000001</span>. When it's valid, a green check appears.</li>
+                        <li>For PWD IDs, type the numbers and dashes get inserted automatically. The format is <span class="font-mono break-all">RR-PPMM-BBB-NNNNNNN</span>, for example <span class="font-mono break-all">01-0203-000-0000001</span>. When it's valid, a green check appears.</li>
                         <li>For Senior IDs, type whatever the card says. A 4-character minimum is enforced so you can't skip it.</li>
                     </ol>
                     <p class="text-sm text-woku-muted">
@@ -201,8 +201,8 @@
                     </p>
                     <ol class="text-sm space-y-2 list-decimal list-inside">
                         <li>Tap <strong>Stock Count</strong> in the sidebar.</li>
-                        <li>Ingredients are grouped by category: Raw, Condiments, and Disposables. Open a category to see its list.</li>
-                        <li>For each ingredient, count what you can physically see and enter the number. The unit is written under the name: <em>in pc</em> means count pieces or heads, <em>in bundle</em> means count bundles, <em>in kg</em> means kilograms, and so on.</li>
+                        <li>Ingredients are grouped by category: Raw, Condiments, Beverages, and Disposables. Open a category to see its list.</li>
+                        <li>For each ingredient, count what you can physically see and enter the number. The unit is written under the name: <em>in pc</em> means count pieces or heads, <em>in bundle</em> means count bundles, <em>in kg</em> means kilograms, <em>in g</em> means grams, and so on.</li>
                         <li>If something unusual happened (spoilage, spillage, misplacement), tap the note icon on that line and add a short remark. This goes on the record so the owner understands any big variances.</li>
                         <li>Use the filter box at the top to jump to a specific ingredient if you want to check something.</li>
                         <li>When you're done, tap <strong>Submit Count</strong>. The system saves what you found. It does <strong>not</strong> change the stock number by itself. That decision belongs to the owner.</li>
@@ -289,14 +289,15 @@
                         part of the system through the sidebar.
                     </p>
                     <p class="text-sm">
-                        The sidebar has six sections. In order of how often you'll use them:
+                        The sidebar has seven sections. In the order they appear:
                     </p>
                     <ul class="text-sm space-y-1 list-disc list-inside">
-                        <li><strong>Dashboard:</strong> today's numbers.</li>
-                        <li><strong>Audit:</strong> what happened, by whom, when.</li>
+                        <li><strong>Home:</strong> today's numbers, the dashboard.</li>
+                        <li><strong>POS:</strong> the counter — owners can take orders directly, useful for covering a shift.</li>
                         <li><strong>Inventory:</strong> ingredients, products, restocks.</li>
+                        <li><strong>Stock Count:</strong> the physical count, also available to cashiers.</li>
                         <li><strong>Reports:</strong> sales, best sellers, stock variance, and more.</li>
-                        <li><strong>Stock Count:</strong> also available to cashiers for their physical counts.</li>
+                        <li><strong>Audit:</strong> what happened, by whom, when.</li>
                         <li><strong>Users:</strong> staff accounts.</li>
                     </ul>
                 </div>
@@ -304,7 +305,32 @@
 
             <div class="{{ $card }} overflow-hidden">
                 <div class="{{ $sectionBand }}">
-                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">2. Setting up your ingredients first</p>
+                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">2. Using the POS as an owner</p>
+                </div>
+                <div class="{{ $stepBody }}">
+                    <p class="text-sm">
+                        The POS screen is the same one cashiers use, and you can reach it from the
+                        sidebar. Taking an order works exactly as described in the cashier's manual
+                        — tap an item, pick toppings, choose the payment method, confirm, print.
+                    </p>
+                    <p class="text-sm">
+                        A few things to keep in mind when <em>you</em> ring up a sale:
+                    </p>
+                    <ul class="text-sm space-y-2 list-disc list-inside">
+                        <li>The order is recorded under <strong>your</strong> name, not a cashier's. That means it shows up in your shift figures and in the per-cashier summary on the Audit page. If you were covering someone's break, that's usually what you want — but if the sale belongs to a cashier, ring it up under their account instead.</li>
+                        <li>Everything else behaves the same: stock is reduced automatically, the receipt prints the same way, the void rules apply the same way.</li>
+                        <li>If you need to void an order you just took, do it from <strong>Audit → Orders</strong>. You don't have to re-enter your credentials, but the void is still logged.</li>
+                    </ul>
+                    <p class="text-sm text-woku-muted">
+                        The POS is not a "test mode" — every sale is real. If you're exploring the
+                        screen for the first time, don't confirm the order.
+                    </p>
+                </div>
+            </div>
+
+            <div class="{{ $card }} overflow-hidden">
+                <div class="{{ $sectionBand }}">
+                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">3. Setting up your ingredients first</p>
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
@@ -324,6 +350,14 @@
                         The cashier counts heads; the system stores tablespoons. You don't have to
                         change how the recipes are written.
                     </p>
+                    <p class="text-sm">
+                        Seasonings are the other case worth knowing: they're counted by weight in
+                        grams but measured by volume in recipes. Black Pepper, for example, has
+                        recipe unit <span class="font-mono">tbsp</span>, count unit
+                        <span class="font-mono">g</span>, factor <span class="font-mono">0.142857</span>
+                        — one gram is about 0.143 tablespoons. The cashier enters grams; the system
+                        stores tablespoons.
+                    </p>
                     <p class="text-sm text-woku-muted">
                         Ingredients you no longer use should be <strong>archived</strong>, not deleted.
                         Past orders still reference them, and deleting would break the history.
@@ -333,7 +367,7 @@
 
             <div class="{{ $card }} overflow-hidden">
                 <div class="{{ $sectionBand }}">
-                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">3. Building the menu</p>
+                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">4. Building the menu</p>
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
@@ -363,7 +397,7 @@
 
             <div class="{{ $card }} overflow-hidden">
                 <div class="{{ $sectionBand }}">
-                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">4. Recording a restock</p>
+                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">5. Recording a restock</p>
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
@@ -372,7 +406,7 @@
                     </p>
                     <ol class="text-sm space-y-2 list-decimal list-inside">
                         <li>Pick the ingredient you're restocking.</li>
-                        <li>Enter the quantity you received. The field is in the ingredient's count unit (pieces, bundles, kilos), which is easier than converting to the recipe unit yourself.</li>
+                        <li>Enter the quantity you received. The field is in the ingredient's count unit (pieces, bundles, kilos, grams), which is easier than converting to the recipe unit yourself.</li>
                         <li>Enter the unit cost if you know it. This feeds the Inventory Cost report.</li>
                         <li>Enter the date purchased and (optionally) the receipt number.</li>
                         <li>For raw ingredients, you can also log an expiry date so future batches are tracked.</li>
@@ -387,7 +421,7 @@
 
             <div class="{{ $card }} overflow-hidden">
                 <div class="{{ $sectionBand }}">
-                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">5. Managing staff accounts</p>
+                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">6. Managing staff accounts</p>
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
@@ -417,7 +451,7 @@
 
             <div class="{{ $card }} overflow-hidden">
                 <div class="{{ $sectionBand }}">
-                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">6. Watching the day as it happens</p>
+                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">7. Watching the day as it happens</p>
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
@@ -429,12 +463,13 @@
                         chart tracks the last 7 or 30 days.
                     </p>
                     <p class="text-sm">
-                        <strong>Audit:</strong> this is where you see what actually happened. Three tabs:
+                        <strong>Audit:</strong> this is where you see what actually happened. Four tabs:
                     </p>
                     <ul class="text-sm space-y-1 list-disc list-inside">
                         <li><strong>Orders:</strong> every order in a date range, with the cashier who took it, and a per-cashier summary at the top.</li>
+                        <li><strong>Voids:</strong> every voided order, with the reason and who approved it.</li>
                         <li><strong>Logins:</strong> who signed in and out, and when.</li>
-                        <li><strong>Activity:</strong> every action anyone took. Restocks, price changes, voids, user edits, exports.</li>
+                        <li><strong>Activity:</strong> every action anyone took. Restocks, price changes, user edits, exports.</li>
                     </ul>
                     <p class="text-sm text-woku-muted">
                         Use the date range and staff filter at the top to narrow any tab. Selecting a
@@ -445,7 +480,7 @@
 
             <div class="{{ $card }} overflow-hidden">
                 <div class="{{ $sectionBand }}">
-                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">7. Voiding an order</p>
+                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">8. Voiding an order</p>
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
@@ -475,7 +510,7 @@
 
             <div class="{{ $card }} overflow-hidden">
                 <div class="{{ $sectionBand }}">
-                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">8. Reviewing stock counts</p>
+                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">9. Reviewing stock counts</p>
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
@@ -508,7 +543,7 @@
 
             <div class="{{ $card }} overflow-hidden">
                 <div class="{{ $sectionBand }}">
-                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">9. Reports and exports</p>
+                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">10. Reports and exports</p>
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
@@ -535,7 +570,7 @@
 
             <div class="{{ $card }} overflow-hidden">
                 <div class="{{ $sectionBand }}">
-                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">10. Logging out</p>
+                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">11. Logging out</p>
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
@@ -548,7 +583,7 @@
 
             <div class="{{ $card }} overflow-hidden">
                 <div class="{{ $sectionBand }}">
-                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">11. When something goes wrong</p>
+                    <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide">12. When something goes wrong</p>
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
@@ -561,6 +596,7 @@
                         <li><strong>You need to void something but can't remember your password.</strong> You can reset any staff password from Users, including your own, using the Reset Password button. Then sign out and back in.</li>
                         <li><strong>An ingredient's count is consistently off.</strong> Run a Stock Variance report and look for the pattern. If it's always the same direction and roughly the same size, the recipe's portion is probably wrong and needs adjusting.</li>
                         <li><strong>Something in the reports doesn't match what you expect.</strong> Check the date range first. The default is the last 7 days, not today.</li>
+                        <li><strong>An expiry badge is stuck on an ingredient you know is fresh.</strong> Open Inventory, edit the ingredient, and correct its stock to zero with a reason. Then restock the new batch with its correct expiry. The old badge will clear.</li>
                     </ul>
                 </div>
             </div>
@@ -568,7 +604,7 @@
         @endif
 
         {{-- Footer --}}
-        <div class="{{ $card }} p-5">
+        <div class="{{ $card }} p-4 sm:p-5">
             <p class="text-xs text-woku-muted">
                 Something unclear? Something broken? Note the exact screen and what you were doing,
                 then pass it on to the person who maintains the system.

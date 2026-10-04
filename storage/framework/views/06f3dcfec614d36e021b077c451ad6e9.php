@@ -26,14 +26,14 @@
 
             <?php
                 $navItems = [
-                    ['route' => 'dashboard', 'label' => 'Home', 'roles' => ['admin']],
-                    ['route' => 'pos.index', 'label' => 'POS', 'roles' => ['cashier']],
+                    ['route' => 'dashboard',          'label' => 'Home',        'roles' => ['admin']],
+                    ['route' => 'pos.index',          'label' => 'POS',         'roles' => ['cashier', 'admin']],
+                    ['route' => 'inventory.index',    'label' => 'Inventory',   'roles' => ['admin'], 'match' => ['inventory.*', 'products.*']],
                     ['route' => 'stock-count.create', 'label' => 'Stock Count', 'roles' => ['cashier', 'admin'], 'match' => ['stock-count.*']],
-                    ['route' => 'receipts.index', 'label' => 'Receipts', 'roles' => ['cashier']],
-                    ['route' => 'audit.index', 'label' => 'Audit', 'roles' => ['admin']],
-                    ['route' => 'inventory.index', 'label' => 'Inventory', 'roles' => ['admin'], 'match' => ['inventory.*', 'products.*']],
-                    ['route' => 'reports.index', 'label' => 'Reports', 'roles' => ['cashier', 'admin']],
-                    ['route' => 'users.index', 'label' => 'Users', 'roles' => ['admin']],
+                    ['route' => 'reports.index',      'label' => 'Reports',     'roles' => ['cashier', 'admin']],
+                    ['route' => 'audit.index',        'label' => 'Audit',       'roles' => ['admin']],
+                    ['route' => 'users.index',        'label' => 'Users',       'roles' => ['admin']],
+                    ['route' => 'receipts.index',     'label' => 'Receipts',    'roles' => ['cashier']],
                 ];
             ?>
 
@@ -51,6 +51,10 @@
                         <?php if($item['route'] === 'dashboard'): ?>
                             <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
                             <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                        <?php elseif($item['route'] === 'pos.index'): ?>
+                            
+                            <path d="M3 3h2l2.4 12.3a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"/>
+                            <circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>
                         <?php elseif($item['route'] === 'audit.index'): ?>
                             <path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="M9 12h6M9 16h4"/>
                         <?php elseif($item['route'] === 'receipts.index'): ?>

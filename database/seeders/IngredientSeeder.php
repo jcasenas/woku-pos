@@ -19,9 +19,14 @@ class IngredientSeeder extends Seeder
      * multiplies by the factor to get the recipe unit. When null, the
      * cashier counts in the recipe unit as before.
      *
-     * Factor rule: "one [stock_unit] = N [recipe unit]." Where the recipe
-     * unit is a volume (tbsp/ml) and the shelf item is a weight (g/kg),
-     * N is an approximation based on the ingredient's typical density.
+     * Factor rule: "one [stock_unit] = N [recipe unit]."
+     *
+     *   - When the shelf item is a container (a pack of ham, a bundle of
+     *     spring onion), N is a whole number: 1 pack = 10 pc.
+     *   - When the recipe unit is a volume (tbsp, tsp) and the shelf item
+     *     is a weight (g), N is the per-gram volume — 1 g of Black Pepper
+     *     ≈ 0.142857 tbsp. Those factors are decimal(14,6) in the schema.
+     *
      * The recipe math only cares about internal consistency, not physical
      * precision — a cup of cabbage doesn't care whether you called it
      * 0.4 tbsp or 6 g.
@@ -39,7 +44,7 @@ class IngredientSeeder extends Seeder
             ['ingredient_name' => 'Rice',         'category' => 'raw', 'unit' => 'kg', 'stock_threshold' => 5,     'current_stock' => 25],
             ['ingredient_name' => 'Chicken',      'category' => 'raw', 'unit' => 'kg', 'stock_threshold' => 3,     'current_stock' => 15],
             ['ingredient_name' => 'Beef',         'category' => 'raw', 'unit' => 'kg', 'stock_threshold' => 3,     'current_stock' => 12],
-            ['ingredient_name' => 'Cooking Oil',  'category' => 'condiments', 'unit' => 'kg', 'stock_threshold' => 2, 'current_stock' => 10],
+            ['ingredient_name' => 'Cooking Oil',  'category' => 'condiments', 'unit' => 'ml', 'stock_threshold' => 1000, 'current_stock' => 1000],
             ['ingredient_name' => 'Sugar',        'category' => 'condiments', 'unit' => 'kg', 'stock_threshold' => 2, 'current_stock' => 10],
 
             // ----------------------------------------------------------
@@ -59,21 +64,26 @@ class IngredientSeeder extends Seeder
             ['ingredient_name' => 'Cabbage',            'category' => 'raw', 'unit' => 'tbsp', 'stock_threshold' => 200, 'current_stock' => 1000,
                 'stock_unit' => 'pc', 'stock_unit_factor' => 128],
 
-            // Dry spices counted by weight; factor is tbsp-per-kg, based on
-            // each spice's typical density. Rough but internally consistent
-            // with the recipe (which measures in tbsp).
+            // Dry spices counted by weight in grams; the factor is 1 g
+            // expressed in the recipe unit (tbsp or tsp). So a factor of
+            // 0.142857 means "1 g = 0.142857 tbsp".
+            //
+            // True-to-math weights (per the proportioning report):
+            //   Black Pepper      ≈ 7 g  per tbsp  → 1/7  = 0.142857
+            //   Vetsin            ≈ 10 g per tbsp  → 1/10 = 0.100000
+            //   White Pepper      ≈ 7 g  per tbsp  → 1/7  = 0.142857
+            //   Salt              ≈ 18 g per tbsp  → 1/18 = 0.055556
+            //   Chicken Seasoning ≈ 4 g  per tsp   → 1/4  = 0.250000
             ['ingredient_name' => 'Black Pepper',       'category' => 'condiments', 'unit' => 'tbsp', 'stock_threshold' => 40, 'current_stock' => 200,
-                'stock_unit' => 'kg', 'stock_unit_factor' => 140],
+                'stock_unit' => 'g', 'stock_unit_factor' => 0.142857],
             ['ingredient_name' => 'Vetsin',             'category' => 'condiments', 'unit' => 'tbsp', 'stock_threshold' => 20, 'current_stock' => 100,
-                'stock_unit' => 'kg', 'stock_unit_factor' => 100],
+                'stock_unit' => 'g', 'stock_unit_factor' => 0.100000],
             ['ingredient_name' => 'White Pepper',       'category' => 'condiments', 'unit' => 'tbsp', 'stock_threshold' => 20, 'current_stock' => 100,
-                'stock_unit' => 'kg', 'stock_unit_factor' => 140],
+                'stock_unit' => 'g', 'stock_unit_factor' => 0.142857],
             ['ingredient_name' => 'Salt',               'category' => 'condiments', 'unit' => 'tbsp', 'stock_threshold' => 20, 'current_stock' => 100,
-                'stock_unit' => 'kg', 'stock_unit_factor' => 55],
-
-            // 1 kg ≈ 250 tsp of seasoning powder
+                'stock_unit' => 'g', 'stock_unit_factor' => 0.055556],
             ['ingredient_name' => 'Chicken Seasoning',  'category' => 'condiments', 'unit' => 'tsp',  'stock_threshold' => 40, 'current_stock' => 200,
-                'stock_unit' => 'kg', 'stock_unit_factor' => 250],
+                'stock_unit' => 'g', 'stock_unit_factor' => 0.250000],
 
             ['ingredient_name' => 'Egg',                'category' => 'raw', 'unit' => 'pc',   'stock_threshold' => 20,  'current_stock' => 100],
 
@@ -93,7 +103,7 @@ class IngredientSeeder extends Seeder
             // Toppings ingredients
             // ----------------------------------------------------------
             ['ingredient_name' => 'Siomai',  'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 30, 'current_stock' => 150],
-            ['ingredient_name' => 'Lumpia',  'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 30, 'current_stock' => 150],
+            ['ingredient_name' => 'Lumpia Shanghai',  'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 30, 'current_stock' => 150],
 
             // ----------------------------------------------------------
             // Fruit soda syrups — 1:1 with soda menu items
@@ -113,13 +123,15 @@ class IngredientSeeder extends Seeder
                 'stock_unit' => 'pack', 'stock_unit_factor' => 50],
 
             // ----------------------------------------------------------
-            // Canned drinks — 1:1 with canned drink menu items
-            // Served as the can. No cup, no transfer.
+            // Canned drinks — 1:1 with canned drink menu items.
+            // Category is 'beverages' so low-stock / out-of-stock views
+            // can tell them apart from raw ingredients without matching
+            // on ingredient_name.
             // ----------------------------------------------------------
-            ['ingredient_name' => 'Canned Coke',    'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 12, 'current_stock' => 48],
-            ['ingredient_name' => 'Canned Sprite',  'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 12, 'current_stock' => 48],
-            ['ingredient_name' => 'Canned Pepsi',   'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 12, 'current_stock' => 48],
-            ['ingredient_name' => 'Canned Royal',   'category' => 'raw', 'unit' => 'pc', 'stock_threshold' => 12, 'current_stock' => 36],
+            ['ingredient_name' => 'Canned Coke',    'category' => 'beverages', 'unit' => 'pc', 'stock_threshold' => 12, 'current_stock' => 48],
+            ['ingredient_name' => 'Canned Sprite',  'category' => 'beverages', 'unit' => 'pc', 'stock_threshold' => 12, 'current_stock' => 48],
+            ['ingredient_name' => 'Canned Pepsi',   'category' => 'beverages', 'unit' => 'pc', 'stock_threshold' => 12, 'current_stock' => 48],
+            ['ingredient_name' => 'Canned Royal',   'category' => 'beverages', 'unit' => 'pc', 'stock_threshold' => 12, 'current_stock' => 36],
 
             // ----------------------------------------------------------
             // Bulk condiments — customer-added, NEVER auto-decremented

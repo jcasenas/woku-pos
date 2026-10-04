@@ -65,15 +65,22 @@
                                 : 'bg-white dark:bg-woku-surface-dark border-black/25 dark:border-white/25 shadow-sm hover:border-woku-red hover:shadow-md'">
                         <p class="font-medium text-sm leading-snug" x-text="item.name"></p>
                         <p class="text-xs text-woku-muted mt-1">From ₱<span x-text="item.base_price.toFixed(2)"></span></p>
-                        <template x-if="shortage(item)">
-                            <span class="inline-block mt-2 text-[10px] uppercase tracking-wide text-woku-red" x-text="shortage(item)"></span>
-                        </template>
-                        <template x-if="!shortage(item) && item.has_toppings">
-                            <span class="inline-block mt-2 text-[10px] uppercase tracking-wide text-woku-red">+ toppings</span>
-                        </template>
-                        <template x-if="!shortage(item) && lowLeft(item)">
-                            <span class="inline-block mt-2 ml-2 text-[10px] uppercase tracking-wide text-woku-muted" x-text="'Only ' + lowLeft(item) + ' left'"></span>
-                        </template>
+
+                        <div class="flex items-center gap-2 mt-2 flex-wrap">
+                            <template x-if="item.has_toppings">
+                                <span class="text-[10px] uppercase tracking-wide text-woku-red">+ toppings</span>
+                            </template>
+
+                            <template x-if="leftLabel(item) !== null">
+                                <span class="text-[10px] uppercase tracking-wide"
+                                      :class="{
+                                          'text-woku-red': itemLeft(item) === 0,
+                                          'text-amber-600': itemLeft(item) > 0 && itemLeft(item) <= 5,
+                                          'text-woku-muted': itemLeft(item) > 5,
+                                      }"
+                                      x-text="leftLabel(item)"></span>
+                            </template>
+                        </div>
                     </button>
                 </template>
 
@@ -269,7 +276,10 @@
                                 class="w-full rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5
                                         text-woku-ink dark:text-white placeholder:text-woku-muted text-sm
                                         focus:border-woku-red focus:ring-woku-red">
-                            <p class="text-xs text-woku-muted mt-1">Change: ₱<span x-text="change.toFixed(2)"></span></p>
+                            <div class="flex justify-between items-baseline mt-2">
+                                <span class="text-sm font-medium">Change</span>
+                                <span class="text-base font-semibold tabular-nums">₱<span x-text="change.toFixed(2)"></span></span>
+                            </div>
                             <p class="text-xs text-woku-red mt-1" x-show="amountTendered && tenderShort">Amount tendered is less than the total due.</p>
                         </div>
                     </template>
@@ -647,6 +657,14 @@
                     const left = this.itemLeft(item);
                     if (left === null || left > 0) return null;
                     return item.left === 0 ? 'Out of stock' : 'Not enough stock';
+                },
+
+                leftLabel(item) {
+                    if (item.left === null) return null;
+                    const left = this.itemLeft(item);
+                    if (left === 0) return 'Out of stock';
+                    if (left === 1) return '1 left';
+                    return left + ' left';
                 },
 
                 lowLeft(item) {

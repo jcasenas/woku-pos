@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AuditLog;
 use App\Models\Ingredient;
 use App\Models\InventoryTransaction;
+use App\Models\StockIn;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -87,10 +88,10 @@ class StockCountService
      * writes current_stock immediately — the admin is overriding the
      * system's number, not observing it.
      *
-     * The value the admin entered is in the count unit; it gets converted
-     * to the recipe unit before being written to current_stock.
+     * The value the admin entered is in the recipe unit, matching the
+     * "On hand" column in Inventory. No unit conversion happens here.
      *
-     * @param  array<int, numeric>  $counts   ingredient_id => new_quantity (in count unit)
+     * @param  array<int, numeric>  $counts   ingredient_id => new_quantity (in recipe unit)
      * @param  array<int, ?string>  $remarks  ingredient_id => remarks
      * @return array{counted: int, variances: int}
      */
@@ -110,9 +111,6 @@ class StockCountService
                     continue;
                 }
 
-                // The admin's value is already in the recipe unit — it's the
-                // same number they see in the Inventory table's "On hand"
-                // column. No conversion needed here.
                 $newQuantity = (float) $newQuantity;
 
                 $systemEstimate = (float) $ingredient->current_stock;
@@ -139,6 +137,18 @@ class StockCountService
                 ]);
 
                 $ingredient->update(['current_stock' => $newQuantity]);
+
+                // If the correction zeroes the ingredient out, drop the
+                // expiry anchors on its historical stock-ins. The rows
+                // stay for audit, but their expiry_date becomes null so
+                // they stop being considered by nextExpiringBatch().
+                //
+                // Without this, zeroing Ham and then restocking it would
+                // resurrect the old batch's expiry date once current_stock
+                // went positive again.
+                if ($newQuantity <= 0) {
+                    $this->clearExpiryAnchors($ingredient);
+                }
             }
 
             $counted = count($counts);
@@ -153,5 +163,33 @@ class StockCountService
 
             return ['counted' => $counted, 'variances' => $varianceCount];
         });
+    }
+
+    /**
+     * Set expiry_date to null on every stock-in row for this ingredient
+     * that still has one. Called when a correction drops current_stock to
+     * zero — nothing on the shelf means nothing to expire.
+     *
+     * The stock-in rows themselves are preserved so the restock history
+     * (cost, receipt number, date purchased) stays intact.
+     *
+     * Implemented as a single bulk UPDATE against the child table so a
+     * malformed relation (a stock_in transaction with no stock_ins row)
+     * can't throw halfway through and leave some anchors uncleared.
+     */
+    private function clearExpiryAnchors(Ingredient $ingredient): void
+    {
+        $transactionIds = InventoryTransaction::query()
+            ->where('ingredient_id', $ingredient->ingredient_id)
+            ->where('transaction_type', 'stock_in')
+            ->pluck('transaction_id');
+
+        if ($transactionIds->isEmpty()) {
+            return;
+        }
+
+        StockIn::whereIn('transaction_id', $transactionIds)
+            ->whereNotNull('expiry_date')
+            ->update(['expiry_date' => null]);
     }
 }

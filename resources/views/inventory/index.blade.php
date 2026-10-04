@@ -18,10 +18,32 @@
         $pillOn = 'bg-woku-red text-white';
         $pillOff = 'bg-white dark:bg-woku-surface-dark text-woku-muted border border-black/5 dark:border-white/5';
 
-        $tabs = ['' => 'All', 'condiments' => 'Condiments', 'raw' => 'Raw', 'disposables' => 'Disposables'];
+        // Tabs mirror the ingredient categories. Order is the same as the
+        // enum in the migration: raw → condiments → beverages → disposables.
+        $tabs = ['' => 'All', 'condiments' => 'Condiments', 'raw' => 'Raw', 'beverages' => 'Beverages', 'disposables' => 'Disposables'];
         $units = ['g', 'kg', 'ml', 'l', 'pc', 'tbsp', 'tsp', 'pack', 'bundle'];
 
         $stockParam = $stockParam ?? null;
+
+        // Stock filter definitions. Each entry carries the exact query
+        // parameters it needs — built from scratch, not merged into the
+        // current query string. That's what makes clicking any item
+        // idempotent: "All stock levels" drops the archived flag, and
+        // Archived drops the stock flag, so the two can never stack.
+        //
+        // Mutually exclusive in the UI because a stock-level filter and
+        // the archived switch describe different things — a table can't
+        // sensibly be "Low Stock" AND "Archived" at once.
+        $stockFilters = [
+            ''         => ['label' => 'All stock levels', 'params' => ['category' => $category]],
+            'low'      => ['label' => 'Low Stock',        'params' => ['category' => $category, 'stock' => 'low']],
+            'out'      => ['label' => 'Out of Stock',     'params' => ['category' => $category, 'stock' => 'out']],
+            'expiring' => ['label' => 'Near Expiry',      'params' => ['category' => $category, 'stock' => 'expiring']],
+        ];
+
+        // Archived is a sibling switch, not a stock level. Clicking it
+        // drops any active stock-level filter.
+        $archivedParams = ['category' => $category, 'archived' => 1];
 
         $ingredientsForJs = $ingredients->mapWithKeys(fn ($i) => [$i->ingredient_id => [
             'id' => $i->ingredient_id,
@@ -67,6 +89,27 @@
 
         $storeUrl = route('inventory.store');
         $updateUrl = route('inventory.update', ['ingredient' => '__ID__']);
+
+        // Copy shown above the table so the user knows what "view" they're in.
+        $viewLabel = match (true) {
+            $outOnly      => 'Showing out-of-stock ingredients only.',
+            $lowOnly      => 'Showing ingredients that are low but not yet out.',
+            $expiringOnly => 'Showing raw ingredients nearing expiry.',
+            $showArchived => 'Showing archived ingredients.',
+            default       => null,
+        };
+
+        // Label shown on the collapsed dropdown trigger. Archived takes
+        // priority because clicking it drops any stock-level filter, so
+        // it's the only thing that can be "on" while it's on.
+        $stockTriggerLabel = match (true) {
+            $showArchived => 'Archived',
+            $outOnly      => 'Out of Stock',
+            $lowOnly      => 'Low Stock',
+            $expiringOnly => 'Near Expiry',
+            default       => 'All stock levels',
+        };
+        $stockFilterActive = $lowOnly || $outOnly || $expiringOnly || $showArchived;
     @endphp
 
     @include('inventory._tabs')
@@ -93,10 +136,7 @@
             .inv-label { margin-right: 0.25rem; }
             .inv-chip { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.875rem; border-radius: 9999px;
                         font-size: 0.875rem; font-weight: 500; white-space: nowrap; transition: background-color .15s, color .15s; }
-            .inv-check { width: 1rem; height: 1rem; border-radius: 0.25rem; border: 1.5px solid currentColor; opacity: 0.55;
-                         display: inline-flex; align-items: center; justify-content: center; }
             .inv-chip.is-on { color: #E1382D; border-color: rgba(225, 56, 45, 0.45); background: rgba(225, 56, 45, 0.08); }
-            .inv-chip.is-on .inv-check { background: #E1382D; border-color: #E1382D; color: #fff; opacity: 1; }
         </style>
 
         <div class="inv-toolbar">
@@ -110,28 +150,68 @@
 
                 <span class="inv-divider" aria-hidden="true"></span>
 
-                <span class="inv-label text-xs font-medium text-woku-muted uppercase tracking-wide">Show</span>
+                {{-- Stock-level filter, collapsed into a dropdown. The
+                     trigger shows the active filter's label so the state
+                     is legible without opening the menu. --}}
+                <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+                    <button type="button" @click="open = !open"
+                            aria-haspopup="true" :aria-expanded="open"
+                            class="inv-chip border transition
+                                   {{ $stockFilterActive
+                                        ? 'is-on'
+                                        : 'border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red' }}">
+                        <span>Show:&nbsp;<span class="font-semibold">{{ $stockTriggerLabel }}</span></span>
+                        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 transition-transform" :class="open ? 'rotate-180' : ''"
+                             fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 9l6 6 6-6"/>
+                        </svg>
+                    </button>
 
-                <a href="{{ route('inventory.index', array_filter(['category' => $category, 'archived' => $showArchived ? 1 : null, 'stock' => $lowOnly ? null : 'low'])) }}"
-                   aria-pressed="{{ $lowOnly ? 'true' : 'false' }}"
-                   class="inv-chip border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red {{ $lowOnly ? 'is-on' : '' }}">
-                    <span class="inv-check">@if ($lowOnly)<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>@endif</span>
-                    Low Stock
-                </a>
+                    <div x-show="open" x-cloak x-transition.origin.top.left
+                         class="absolute z-30 mt-2 min-w-[13rem] rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-woku-surface-dark shadow-lg overflow-hidden">
+                        @foreach ($stockFilters as $key => $filter)
+                            @php
+                                // Checkmark shows only when this item is the
+                                // active state. Stock items are "active" only
+                                // when archived is off — the two flags are
+                                // mutually exclusive in the UI, so a stock
+                                // item can never look active while archived
+                                // is on.
+                                $isActive = ! $showArchived
+                                    && (($key === '' && ! $stockFilterActive) || ($key !== '' && $stockParam === $key));
+                            @endphp
+                            <a href="{{ route('inventory.index', array_filter($filter['params'])) }}"
+                               @click="open = false"
+                               class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm transition
+                                      {{ $isActive ? 'text-woku-red font-medium' : 'text-woku-ink dark:text-white hover:bg-black/5 dark:hover:bg-white/5' }}">
+                                <span>{{ $filter['label'] }}</span>
+                                @if ($isActive)
+                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M5 12.5l4.5 4.5L19 7"/>
+                                    </svg>
+                                @endif
+                            </a>
+                        @endforeach
 
-                <a href="{{ route('inventory.index', array_filter(['category' => $category, 'archived' => $showArchived ? 1 : null, 'stock' => $expiringOnly ? null : 'expiring'])) }}"
-                   aria-pressed="{{ $expiringOnly ? 'true' : 'false' }}"
-                   class="inv-chip border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red {{ $expiringOnly ? 'is-on' : '' }}">
-                    <span class="inv-check">@if ($expiringOnly)<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>@endif</span>
-                    Near Expiry
-                </a>
+                        <div class="border-t border-black/5 dark:border-white/5"></div>
 
-                <a href="{{ route('inventory.index', array_filter(['category' => $category, 'archived' => $showArchived ? null : 1, 'stock' => $stockParam])) }}"
-                   aria-pressed="{{ $showArchived ? 'true' : 'false' }}"
-                   class="inv-chip border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red {{ $showArchived ? 'is-on' : '' }}">
-                    <span class="inv-check">@if ($showArchived)<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>@endif</span>
-                    Archived
-                </a>
+                        {{-- Archived is a separate switch, not a stock level —
+                             visually grouped below the divider. Clicking it
+                             drops any active stock filter, and clicking any
+                             stock filter drops archived. --}}
+                        <a href="{{ route('inventory.index', array_filter($archivedParams)) }}"
+                           @click="open = false"
+                           class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm transition
+                                  {{ $showArchived ? 'text-woku-red font-medium' : 'text-woku-ink dark:text-white hover:bg-black/5 dark:hover:bg-white/5' }}">
+                            <span>Archived</span>
+                            @if ($showArchived)
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M5 12.5l4.5 4.5L19 7"/>
+                                </svg>
+                            @endif
+                        </a>
+                    </div>
+                </div>
             </div>
 
             <div class="inv-actions">
@@ -145,6 +225,12 @@
                 </a>
             </div>
         </div>
+
+        {{-- Context banner: tells the user which stock view they're in.
+             Only rendered when a stock filter is active. --}}
+        @if ($viewLabel)
+            <p class="mb-4 text-sm text-woku-muted">{{ $viewLabel }}</p>
+        @endif
 
         {{-- Recent activity --}}
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
@@ -242,17 +328,17 @@
                             <td class="px-4 py-3">
                                 <span class="font-medium">{{ $i->ingredient_name }}</span>
                                 @if ($out)
-                                    <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-red-50 text-woku-red">Out of stock</span>
+                                    <span class="ml-1.5 woku-badge-danger">Out of stock</span>
                                 @elseif ($low)
-                                    <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">Low</span>
+                                    <span class="ml-1.5 woku-badge-warn">Low</span>
                                 @endif
                                 @if (! is_null($daysToExpiry))
                                     @if ($daysToExpiry < 0)
-                                        <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-red-50 text-woku-red">Expired</span>
+                                        <span class="ml-1.5 woku-badge-danger">Expired</span>
                                     @elseif ($daysToExpiry === 0)
-                                        <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">Expires today</span>
+                                        <span class="ml-1.5 woku-badge-warn">Expires today</span>
                                     @else
-                                        <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">{{ $daysToExpiry }}d to expiry</span>
+                                        <span class="ml-1.5 woku-badge-warn">{{ $daysToExpiry }}d to expiry</span>
                                     @endif
                                 @endif
                             </td>
@@ -279,7 +365,19 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-4 py-8 text-center text-woku-muted">No ingredients in this view.</td>
+                            <td colspan="5" class="px-4 py-8 text-center text-woku-muted">
+                                @if ($outOnly)
+                                    Nothing is out of stock right now.
+                                @elseif ($lowOnly)
+                                    Nothing is running low right now.
+                                @elseif ($expiringOnly)
+                                    Nothing is close to expiring right now.
+                                @elseif ($showArchived)
+                                    No archived ingredients.
+                                @else
+                                    No ingredients in this view.
+                                @endif
+                            </td>
                         </tr>
                     @endforelse
 
@@ -329,7 +427,7 @@
                 <h3 class="font-semibold mb-4" x-text="form.id ? 'Edit Ingredient' : 'Add Ingredient'"></h3>
 
                 @if ($errors->any())
-                    <p class="mb-3 text-sm text-woku-red bg-red-50 rounded-lg px-3 py-2">{{ $errors->first() }}</p>
+                    <p class="mb-3 text-sm rounded-lg border text-woku-red bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-500/10 dark:border-red-500/20 px-3 py-2">{{ $errors->first() }}</p>
                 @endif
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -343,6 +441,7 @@
                         <select name="category" x-model="form.category" class="{{ $select }}">
                             <option value="raw" class="{{ $option }}">Raw</option>
                             <option value="condiments" class="{{ $option }}">Condiments</option>
+                            <option value="beverages" class="{{ $option }}">Beverages</option>
                             <option value="disposables" class="{{ $option }}">Disposables</option>
                         </select>
                     </div>
@@ -368,13 +467,18 @@
                         <p class="text-xs text-woku-muted mt-1">How the cashier counts it on the shelf.</p>
                     </div>
 
+                    {{-- Factor step is 0.000001 so fractional per-gram factors
+                         (0.142857, 0.055556) survive the browser's native
+                         numeric validation. The hint below trims trailing
+                         zeros so it reads "1 g = 0.142857 tbsp" rather than
+                         "1 g = 0.142857000000 tbsp". --}}
                     <div x-show="form.stock_unit" x-cloak>
                         <label class="{{ $label }}">Factor</label>
-                        <input type="number" step="0.01" min="0.01" name="stock_unit_factor"
+                        <input type="number" step="0.000001" min="0.000001" name="stock_unit_factor"
                                x-model="form.stock_unit_factor" class="{{ $input }}">
                         <p class="text-xs text-woku-muted mt-1">
                             1 <span x-text="form.stock_unit || 'unit'"></span> =
-                            <span x-text="form.stock_unit_factor"></span> <span x-text="form.unit"></span>
+                            <span x-text="trimFactor(form.stock_unit_factor)"></span> <span x-text="form.unit"></span>
                         </p>
                     </div>
 
@@ -426,6 +530,17 @@
                 get quantityEdited() {
                     return !!this.form.id
                         && Number(this.form.current_stock) !== Number(this.form.original_quantity);
+                },
+
+                // Factor values can have up to 6 decimal places in storage
+                // (0.142857). Display them trimmed so the hint next to the
+                // factor input reads "1 g = 0.142857 tbsp" instead of
+                // "1 g = 0.142857000000 tbsp". Whole numbers (10, 14, 128)
+                // come out as "10", "14", "128".
+                trimFactor(value) {
+                    const n = Number(value);
+                    if (! isFinite(n) || n === 0) return '0';
+                    return String(parseFloat(n.toFixed(6)));
                 },
 
                 get visibleCount() {

@@ -125,7 +125,7 @@
                             <td class="px-4 py-3 text-woku-muted" x-text="person.position || '—'"></td>
                             <td class="px-4 py-3">
                                 <template x-if="person.is_active">
-                                    <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Active</span>
+                                    <span class="woku-badge-ok">Active</span>
                                 </template>
                                 <template x-if="!person.is_active">
                                     <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">Inactive</span>
@@ -180,7 +180,7 @@
                 <h3 class="font-semibold mb-4" x-text="form.id ? 'Edit User' : 'Add User'"></h3>
 
                 @if ($errors->any() && $showFormAgain)
-                    <p class="mb-3 text-sm text-woku-red bg-red-50 rounded-lg px-3 py-2">{{ $errors->first() }}</p>
+                    <p class="mb-3 text-sm rounded-lg border text-woku-red bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-500/10 dark:border-red-500/20 px-3 py-2">{{ $errors->first() }}</p>
                 @endif
 
                 <div class="space-y-3">
@@ -249,7 +249,7 @@
                 <p class="text-sm text-woku-muted mb-4">Set a new password for <span class="font-medium" x-text="reset.name"></span>.</p>
 
                 @if ($errors->any() && $showResetAgain)
-                    <p class="mb-3 text-sm text-woku-red bg-red-50 rounded-lg px-3 py-2">{{ $errors->first() }}</p>
+                    <p class="mb-3 text-sm rounded-lg border text-woku-red bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-500/10 dark:border-red-500/20 px-3 py-2">{{ $errors->first() }}</p>
                 @endif
 
                 <div>

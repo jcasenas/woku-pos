@@ -19,6 +19,7 @@
         $categoryLabels = [
             'raw' => 'Raw',
             'condiments' => 'Condiments',
+            'beverages' => 'Beverages',
             'disposables' => 'Disposables',
         ];
 
@@ -71,7 +72,7 @@
             <?php endif; ?>
 
             <?php if($errors->any()): ?>
-                <div class="mb-4 text-sm text-woku-red bg-red-50 rounded-lg px-4 py-2.5">
+                <div class="mb-4 text-sm rounded-lg border text-woku-red bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-500/10 dark:border-red-500/20 px-4 py-2.5">
                     <?php echo e($errors->first()); ?>
 
                 </div>

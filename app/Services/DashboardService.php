@@ -7,16 +7,6 @@ use App\Models\Order;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
-/**
- * Numbers for the admin dashboard landing page.
- *
- * Shape contract for dashboard/index.blade.php:
- *   $kpis      → ['revenue', 'revenue_change', 'orders', 'cups']
- *   $low       → ['total', 'ingredients', 'drinks', 'items']
- *   $nearExpiry → ['total', 'items']
- *   $chart     → ['width','height','left','right','baseline','ticks','bars','line','dots','x_labels','totals']
- *   $range     → 7 or 30 (day window for the chart)
- */
 class DashboardService
 {
     /** Days before expiry an ingredient is considered "near expiry" */
@@ -42,19 +32,31 @@ class DashboardService
             'revenue' => $revenue,
             'revenue_change' => $change,
             'orders' => $orders->count(),
-            'cups' => (int) $orders->sum('items_sum_quantity'),
+            'items' => (int) $orders->sum('items_sum_quantity'),
         ];
     }
 
+    /**
+     * Ingredients strictly above zero and at or below their threshold.
+     * Out-of-stock ingredients are excluded here and reported separately
+     * by outOfStock().
+     *
+     * Drinks are ingredients with category 'beverages' — not everything
+     * whose name starts with "Canned ", which was brittle and coupled
+     * the dashboard to the seeder's naming.
+     *
+     * @return array{total: int, ingredients: int, drinks: int, items: Collection}
+     */
     public function lowStock(): array
     {
         $low = Ingredient::where('is_active', true)
+            ->where('current_stock', '>', 0)
             ->whereColumn('current_stock', '<=', 'stock_threshold')
             ->orderByRaw('current_stock - stock_threshold ASC')
             ->get();
 
-        $drinks = $low->filter(fn ($i) => str_starts_with($i->ingredient_name, 'Canned '));
-        $ingredients = $low->reject(fn ($i) => str_starts_with($i->ingredient_name, 'Canned '));
+        $drinks = $low->where('category', 'beverages');
+        $ingredients = $low->where('category', '!=', 'beverages');
 
         return [
             'total' => $low->count(),
@@ -65,23 +67,36 @@ class DashboardService
     }
 
     /**
+     * Ingredients at zero or below. Separate from lowStock() because the
+     * stall can't sell anything that uses these, which is a different
+     * urgency than "getting low."
+     *
+     * @return array{total: int, ingredients: int, drinks: int, items: Collection}
+     */
+    public function outOfStock(): array
+    {
+        $out = Ingredient::where('is_active', true)
+            ->where('current_stock', '<=', 0)
+            ->orderBy('ingredient_name')
+            ->get();
+
+        $drinks = $out->where('category', 'beverages');
+        $ingredients = $out->where('category', '!=', 'beverages');
+
+        return [
+            'total' => $out->count(),
+            'ingredients' => $ingredients->count(),
+            'drinks' => $drinks->count(),
+            'items' => $out->take(10),
+        ];
+    }
+
+    /**
      * Raw ingredients with a stock_in batch expiring within
-     * EXPIRY_WARNING_DAYS, sorted by soonest expiry. Batches already
-     * past their date are included with a negative days count so the
-     * view can render them differently.
+     * EXPIRY_WARNING_DAYS, sorted by soonest expiry.
      *
-     * Only raw ingredients are considered — canned drinks, condiments,
-     * and disposables either don't expire or have long enough shelf
-     * lives that a 5-day warning would be noise.
-     *
-     * @return array{total: int, items: Collection<int, array{
-     *     ingredient: Ingredient,
-     *     expiry_date: \Carbon\Carbon,
-     *     days_left: int,
-     *     expired: bool,
-     *     quantity: float,
-     *     unit: string,
-     * }>}
+     * Kept in place for future use even though the current dashboard no
+     * longer renders the Expiring Soon card. Called by nothing today.
      */
     public function nearExpiry(): array
     {
@@ -123,6 +138,9 @@ class DashboardService
         ];
     }
 
+    /**
+     * Kept for future use. Not called by the current dashboard.
+     */
     public function recentOrders(int $limit = 10): Collection
     {
         return Order::completed()
@@ -133,6 +151,9 @@ class DashboardService
             ->get();
     }
 
+    /**
+     * Kept for future use. Not called by the current dashboard.
+     */
     public function topSellers(Carbon $from, Carbon $to, int $limit = 5): array
     {
         return Order::completed()

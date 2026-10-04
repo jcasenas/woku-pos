@@ -20,7 +20,13 @@
         {{-- Sidebar: black chrome in both themes. Red is reserved for
              the active state and brand accents, never a large surface.
              Inactive icons sit at 80% white — 60% reads too faint
-             against pure black next to a bright content area. --}}
+             against pure black next to a bright content area.
+
+             Nav order is by day-to-day importance:
+               Home → POS → Inventory → Stock Count → Reports → Audit → Users
+             Receipts is cashier-only and sits last, below the fold on
+             purpose — a cashier reaches it from the post-sale receipt
+             screen far more often than from here. --}}
         <aside class="hidden sm:flex sm:flex-col w-20 shrink-0 bg-woku-black border-r border-woku-border dark:border-woku-border-dark items-center py-4 gap-1">
             {{-- Logo: no container color. It sits directly on the black
                  sidebar, so a red circle behind it would only show as a rim. --}}
@@ -30,14 +36,14 @@
 
             @php
                 $navItems = [
-                    ['route' => 'dashboard', 'label' => 'Home', 'roles' => ['admin']],
-                    ['route' => 'pos.index', 'label' => 'POS', 'roles' => ['cashier']],
+                    ['route' => 'dashboard',          'label' => 'Home',        'roles' => ['admin']],
+                    ['route' => 'pos.index',          'label' => 'POS',         'roles' => ['cashier', 'admin']],
+                    ['route' => 'inventory.index',    'label' => 'Inventory',   'roles' => ['admin'], 'match' => ['inventory.*', 'products.*']],
                     ['route' => 'stock-count.create', 'label' => 'Stock Count', 'roles' => ['cashier', 'admin'], 'match' => ['stock-count.*']],
-                    ['route' => 'receipts.index', 'label' => 'Receipts', 'roles' => ['cashier']],
-                    ['route' => 'audit.index', 'label' => 'Audit', 'roles' => ['admin']],
-                    ['route' => 'inventory.index', 'label' => 'Inventory', 'roles' => ['admin'], 'match' => ['inventory.*', 'products.*']],
-                    ['route' => 'reports.index', 'label' => 'Reports', 'roles' => ['cashier', 'admin']],
-                    ['route' => 'users.index', 'label' => 'Users', 'roles' => ['admin']],
+                    ['route' => 'reports.index',      'label' => 'Reports',     'roles' => ['cashier', 'admin']],
+                    ['route' => 'audit.index',        'label' => 'Audit',       'roles' => ['admin']],
+                    ['route' => 'users.index',        'label' => 'Users',       'roles' => ['admin']],
+                    ['route' => 'receipts.index',     'label' => 'Receipts',    'roles' => ['cashier']],
                 ];
             @endphp
 
@@ -55,6 +61,10 @@
                         @if ($item['route'] === 'dashboard')
                             <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
                             <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                        @elseif ($item['route'] === 'pos.index')
+                            {{-- Shopping cart — the counter. --}}
+                            <path d="M3 3h2l2.4 12.3a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"/>
+                            <circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>
                         @elseif ($item['route'] === 'audit.index')
                             <path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="M9 12h6M9 16h4"/>
                         @elseif ($item['route'] === 'receipts.index')

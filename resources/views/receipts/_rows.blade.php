@@ -10,7 +10,7 @@
             <td class="px-4 py-3 font-medium">
                 #{{ $order->order_number }}
                 @if ($order->order_status !== 'completed')
-                    <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-red-50 text-woku-red">Voided</span>
+                    <span class="ml-1.5 woku-badge-danger">Voided</span>
                 @endif
             </td>
             <td class="px-4 py-3 text-woku-muted">{{ $order->created_at->format('M j, g:i A') }}</td>

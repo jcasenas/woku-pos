@@ -14,6 +14,8 @@
         <div class="center">{{ $businessLine }}</div>
     @endforeach
 
+    <div class="center provisional">Provisional Receipt</div>
+
     <div class="rule"></div>
 
     @if ($receipt['order']['voided'])
@@ -21,7 +23,6 @@
     @endif
     <div class="row"><span>Order No.</span><span>#{{ $receipt['order']['number'] }}</span></div>
     <div class="row"><span>Date</span><span>{{ $receipt['order']['date'] }} {{ $receipt['order']['time'] }}</span></div>
-    <div class="row"><span>Cashier</span><span>{{ $receipt['order']['cashier'] }}</span></div>
 
     @foreach ($receipt['discount'] as [$label, $value, $type])
         <div class="row"><span>{{ $label }}</span><span>{{ $fmt($value, $type) }}</span></div>
@@ -61,6 +62,10 @@
     @endforeach
 
     <div class="rule"></div>
+
+    <div class="center cashier">Served by {{ $receipt['order']['cashier'] }}</div>
+
+    <div class="footer-gap"></div>
 
     <div class="center">{{ $receipt['footer'] }}</div>
 </div>

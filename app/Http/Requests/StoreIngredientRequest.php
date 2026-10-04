@@ -20,13 +20,13 @@ class StoreIngredientRequest extends FormRequest
 
         return [
             'ingredient_name' => ['required', 'string', 'max:100'],
-            'category' => ['required', Rule::in(['raw', 'condiments', 'disposables'])],
+            'category' => ['required', Rule::in(['raw', 'condiments', 'beverages', 'disposables'])],
             'unit' => ['required', Rule::in($units)],
 
             // Optional shelf-count override. When null, the cashier counts
             // in the recipe unit and the factor is ignored.
             'stock_unit' => ['nullable', Rule::in($units)],
-            'stock_unit_factor' => ['nullable', 'numeric', 'min:0.01'],
+            'stock_unit_factor' => ['nullable', 'numeric', 'min:0.000001'],
 
             'stock_threshold' => ['required', 'numeric', 'min:0'],
             'current_stock' => [$creating ? 'required' : 'nullable', 'numeric', 'min:0'],

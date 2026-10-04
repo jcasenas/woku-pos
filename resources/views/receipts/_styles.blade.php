@@ -12,6 +12,7 @@
     .receipt .total { font-weight: bold; font-size: 1.15em; }
     .receipt .rule { border-top: 1px dashed #111; margin: 5px 0; }
     .receipt .void { text-align: center; font-weight: bold; border: 1px solid #111; margin: 4px 0; padding: 2px 0; }
+    .receipt .provisional { font-size: 0.95em; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 3px; padding: 2px 0; }
     .receipt-sheet { margin-bottom: 16px; }
 
     @media print {

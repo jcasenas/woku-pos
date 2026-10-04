@@ -154,7 +154,7 @@ class ReportService
             'subtitle' => ($period === 'month' ? 'Monthly' : 'Weekly').' · '.$this->rangeLabel($from, $to),
             'summary' => [
                 ['Orders', $orders->count(), 'int'],
-                ['Cups Sold', $cups($orders), 'int'],
+                ['Items Sold', $cups($orders), 'int'],
                 ['Gross Sales', $gross, 'money'],
                 ['Discounts', $discounts, 'money'],
                 ['Net Sales', $net, 'money'],
@@ -164,7 +164,7 @@ class ReportService
             'tables' => [
                 [
                     'title' => 'Daily Sales',
-                    'columns' => [['Date', 'text'], ['Orders', 'int'], ['Cups', 'int'], ['Gross Sales', 'money'], ['Discounts', 'money'], ['Net Sales', 'money']],
+                    'columns' => [['Date', 'text'], ['Orders', 'int'], ['Items', 'int'], ['Gross Sales', 'money'], ['Discounts', 'money'], ['Net Sales', 'money']],
                     'rows' => $daily,
                     'footer' => ['Total', $orders->count(), $cups($orders), $gross, $discounts, $net],
                 ],
@@ -234,26 +234,26 @@ class ReportService
             'title' => 'Best Sellers',
             'subtitle' => ($period === 'month' ? 'Monthly' : 'Weekly').' · '.$this->rangeLabel($from, $to),
             'summary' => [
-                ['Cups Sold', (int) $items->sum('cups'), 'int'],
+                ['Items Sold', (int) $items->sum('cups'), 'int'],
                 ['Menu Items Sold', $items->count(), 'int'],
                 ['Top Seller', $items->first()['name'] ?? 'None', 'text'],
             ],
             'tables' => [
                 [
                     'title' => 'Menu Items Ranked',
-                    'columns' => [['#', 'int'], ['Item', 'text'], ['Category', 'text'], ['Cups Sold', 'int'], ['Revenue', 'money']],
+                    'columns' => [['#', 'int'], ['Item', 'text'], ['Category', 'text'], ['Items Sold', 'int'], ['Revenue', 'money']],
                     'rows' => $itemRows,
                     'footer' => null,
                 ],
                 [
                     'title' => 'Toppings Chosen',
-                    'columns' => [['Topping', 'text'], ['Cups', 'int']],
+                    'columns' => [['Topping', 'text'], ['Items', 'int']],
                     'rows' => $toppingRows,
                     'footer' => null,
                 ],
                 [
                     'title' => 'By Category',
-                    'columns' => [['Category', 'text'], ['Cups Sold', 'int'], ['Revenue', 'money']],
+                    'columns' => [['Category', 'text'], ['Items Sold', 'int'], ['Revenue', 'money']],
                     'rows' => $categoryRows,
                     'footer' => null,
                 ],
@@ -575,7 +575,7 @@ class ReportService
             'subtitle' => $date->format('l, F j, Y').' · '.$cashierName,
             'summary' => [
                 ['Orders', $orders->count(), 'int'],
-                ['Cups Sold', $cups($orders), 'int'],
+                ['Items Sold', $cups($orders), 'int'],
                 ['Gross Sales', (float) $orders->sum('subtotal'), 'money'],
                 ['Discounts', (float) $orders->sum('discount_amount'), 'money'],
                 ['Net Sales', $net, 'money'],
@@ -588,13 +588,13 @@ class ReportService
             'tables' => [
                 [
                     'title' => 'Orders',
-                    'columns' => [['Order No.', 'text'], ['Time', 'text'], ['Cashier', 'text'], ['Cups', 'int'], ['Payment', 'text'], ['Discount', 'text'], ['Total', 'money']],
+                    'columns' => [['Order No.', 'text'], ['Time', 'text'], ['Cashier', 'text'], ['Items', 'int'], ['Payment', 'text'], ['Discount', 'text'], ['Total', 'money']],
                     'rows' => $orderRows,
                     'footer' => ['Total', '', '', $cups($orders), '', '', $net],
                 ],
                 [
                     'title' => 'Items Sold',
-                    'columns' => [['Item', 'text'], ['Cups', 'int'], ['Revenue', 'money']],
+                    'columns' => [['Item', 'text'], ['Items', 'int'], ['Revenue', 'money']],
                     'rows' => $itemRows,
                     'footer' => null,
                 ],
