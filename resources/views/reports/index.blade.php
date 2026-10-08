@@ -11,8 +11,6 @@
                 . 'text-woku-ink dark:text-white text-sm focus:border-woku-red focus:ring-woku-red '
                 . 'dark:[color-scheme:dark]';
 
-        // Primary export buttons — solid red, matching the app's
-        // main-action treatment (Confirm Order, Apply, Save).
         $button = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                 . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
 
@@ -23,8 +21,7 @@
         $reportOptions = [
             'sales' => 'Sales',
             'best_sellers' => 'Best Sellers',
-            'inventory_cost' => 'Inventory Cost',
-            'stock_variance' => 'Stock Variance',
+            'inventory' => 'Inventory',
             'shift' => 'End-of-Shift',
         ];
 
@@ -37,12 +34,6 @@
         ]);
     @endphp
 
-    {{-- ============================================================
-         FILTERS — inline, matching the receipts/inventory/audit style.
-         Cashiers only see the export buttons; the report is locked to
-         their own end-of-shift for today (enforced server-side in
-         ReportRequest::prepareForValidation).
-         ============================================================ --}}
     <form method="GET" action="{{ route('reports.index') }}"
           x-data="{
               report: '{{ $reportKey }}',
@@ -73,7 +64,6 @@
           }"
           class="mb-5">
 
-        {{-- Flex row: all inputs and buttons on one line --}}
         <div class="flex flex-nowrap items-end gap-3 overflow-x-auto pb-1">
 
             @unless ($isCashier)
@@ -95,9 +85,6 @@
                 </div>
             @endunless
 
-            {{-- Date is admin-only. A cashier's report is always their
-                 own shift for today — the server enforces this, and
-                 hiding the input keeps the intent obvious. --}}
             @unless ($isCashier)
                 <div class="shrink-0">
                     <label class="{{ $label }}">Date</label>
@@ -117,20 +104,14 @@
                 </div>
             @endunless
 
-            {{-- Spacer pushes exports to the far right --}}
             <div class="flex-1 min-w-[1rem]"></div>
 
-            {{-- Exports --}}
             <a href="{{ route('reports.export', ['format' => 'pdf'] + $exportQuery) }}" class="{{ $button }} shrink-0">Export PDF</a>
             @unless ($isCashier)
                 <a href="{{ route('reports.export', ['format' => 'xlsx'] + $exportQuery) }}" class="{{ $button }} shrink-0">Export Excel</a>
             @endunless
         </div>
 
-        {{-- Resolved range caption below the row. Hidden for shift
-             reports (the date is self-evident from the header) and
-             hidden entirely for cashiers, whose report is always
-             today. --}}
         <p x-show="report !== 'shift'" x-cloak
            class="text-xs text-woku-muted mt-2"
            x-text="resolvedRangeLabel"></p>
@@ -142,29 +123,20 @@
         </div>
     @endif
 
-    {{-- ============================================================
-         REPORT CONTENT
-         ============================================================ --}}
     @include('reports._report')
 
-    {{-- ============================================================
-         RECENT EXPORTS
-         ============================================================ --}}
     <div class="{{ $card }} mt-5 overflow-hidden">
-
-        {{-- Header strip --}}
         <div class="px-5 py-3 border-b border-black/10 dark:border-white/10 bg-woku-bg dark:bg-white/5 flex items-center justify-between">
             <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Recent Exports</p>
             <p class="text-xs text-woku-muted">{{ $history->count() }} {{ \Illuminate\Support\Str::plural('entry', $history->count()) }}</p>
         </div>
 
-        {{-- Rows --}}
         <div class="divide-y divide-black/10 dark:divide-white/10">
             @forelse ($history as $item)
                 <div class="px-5 py-3 flex items-center justify-between gap-4 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition">
                     <div class="min-w-0">
                         <p class="text-sm font-medium truncate">
-                            {{ \App\Services\ReportService::TYPE_LABELS[$item->report_type] }}
+                            {{ \App\Services\ReportService::TYPE_LABELS[$item->report_type] ?? $item->report_type }}
                         </p>
                         <p class="text-xs text-woku-muted">
                             {{ $item->period_start->isSameDay($item->period_end)

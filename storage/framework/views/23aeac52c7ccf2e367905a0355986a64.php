@@ -20,8 +20,6 @@
                 . 'text-woku-ink dark:text-white text-sm focus:border-woku-red focus:ring-woku-red '
                 . 'dark:[color-scheme:dark]';
 
-        // Primary export buttons — solid red, matching the app's
-        // main-action treatment (Confirm Order, Apply, Save).
         $button = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                 . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
 
@@ -32,8 +30,7 @@
         $reportOptions = [
             'sales' => 'Sales',
             'best_sellers' => 'Best Sellers',
-            'inventory_cost' => 'Inventory Cost',
-            'stock_variance' => 'Stock Variance',
+            'inventory' => 'Inventory',
             'shift' => 'End-of-Shift',
         ];
 
@@ -46,7 +43,6 @@
         ]);
     ?>
 
-    
     <form method="GET" action="<?php echo e(route('reports.index')); ?>"
           x-data="{
               report: '<?php echo e($reportKey); ?>',
@@ -77,7 +73,6 @@
           }"
           class="mb-5">
 
-        
         <div class="flex flex-nowrap items-end gap-3 overflow-x-auto pb-1">
 
             <?php if (! ($isCashier)): ?>
@@ -99,7 +94,6 @@
                 </div>
             <?php endif; ?>
 
-            
             <?php if (! ($isCashier)): ?>
                 <div class="shrink-0">
                     <label class="<?php echo e($label); ?>">Date</label>
@@ -119,17 +113,14 @@
                 </div>
             <?php endif; ?>
 
-            
             <div class="flex-1 min-w-[1rem]"></div>
 
-            
             <a href="<?php echo e(route('reports.export', ['format' => 'pdf'] + $exportQuery)); ?>" class="<?php echo e($button); ?> shrink-0">Export PDF</a>
             <?php if (! ($isCashier)): ?>
                 <a href="<?php echo e(route('reports.export', ['format' => 'xlsx'] + $exportQuery)); ?>" class="<?php echo e($button); ?> shrink-0">Export Excel</a>
             <?php endif; ?>
         </div>
 
-        
         <p x-show="report !== 'shift'" x-cloak
            class="text-xs text-woku-muted mt-2"
            x-text="resolvedRangeLabel"></p>
@@ -142,25 +133,20 @@
         </div>
     <?php endif; ?>
 
-    
     <?php echo $__env->make('reports._report', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 
-    
     <div class="<?php echo e($card); ?> mt-5 overflow-hidden">
-
-        
         <div class="px-5 py-3 border-b border-black/10 dark:border-white/10 bg-woku-bg dark:bg-white/5 flex items-center justify-between">
             <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Recent Exports</p>
             <p class="text-xs text-woku-muted"><?php echo e($history->count()); ?> <?php echo e(\Illuminate\Support\Str::plural('entry', $history->count())); ?></p>
         </div>
 
-        
         <div class="divide-y divide-black/10 dark:divide-white/10">
             <?php $__empty_1 = true; $__currentLoopData = $history; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $item): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
                 <div class="px-5 py-3 flex items-center justify-between gap-4 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition">
                     <div class="min-w-0">
                         <p class="text-sm font-medium truncate">
-                            <?php echo e(\App\Services\ReportService::TYPE_LABELS[$item->report_type]); ?>
+                            <?php echo e(\App\Services\ReportService::TYPE_LABELS[$item->report_type] ?? $item->report_type); ?>
 
                         </p>
                         <p class="text-xs text-woku-muted">

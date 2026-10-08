@@ -7,8 +7,7 @@
         /* DejaVu Sans ships with Dompdf and has the peso sign; the default fonts do not */
         body { font-family: 'DejaVu Sans', sans-serif; font-size: 10px; color: #201F1C; }
         h1 { font-size: 16px; margin: 0; }
-        h2 { font-size: 13px; margin: 14px 0 2px; }
-        h3 { font-size: 10px; margin: 14px 0 4px; text-transform: uppercase; color: #6B6963; }
+        h3 { font-size: 10px; margin: 14px 0 4px; text-transform: uppercase; color: #1F1F1C; background: #E8E8EC; padding: 4px 6px; font-weight: bold; }
         .muted { color: #6B6963; }
         table { width: 100%; border-collapse: collapse; }
         th { text-align: left; background: #F1F0EC; border-bottom: 1px solid #9A978F; padding: 4px 6px; font-size: 9px; text-transform: uppercase; }
@@ -26,13 +25,30 @@
            600 triggers a fallback that visibly changes the glyphs.
            Distinction is muted grey and one point of size only. */
         .menu-detail { font-size: 9px; color: #6B6963; }
+
+        /* Category heading inside an inventory table. Light band across
+           the full width so the reader sees the category boundary
+           without a separate sub-table. */
+        .category-heading td {
+            background: #F8F8F9;
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #9A978F;
+            padding: 3px 6px;
+            border-bottom: 1px solid #E5E3DD;
+        }
     </style>
 </head>
 <body>
     <h1>Woku Asian Food</h1>
 
-    <h2>{{ $report['title'] }}</h2>
-    <div class="muted">{{ $report['subtitle'] }}</div>
+    {{-- Report title block — light grey band matching the web view's
+         table title and report header bands. Dark text on light. --}}
+    <div style="background: #E8E8EC; padding: 8px 10px; margin: 8px 0;">
+        <div style="font-size: 13px; font-weight: bold; color: #1F1F1C;">{{ $report['title'] }}</div>
+        <div style="font-size: 9px; color: #6B6963; margin-top: 2px;">{{ $report['subtitle'] }}</div>
+    </div>
 
     <h3>Summary</h3>
     <table class="summary">
@@ -61,20 +77,32 @@
             </thead>
             <tbody>
                 @forelse ($table['rows'] as $row)
-                    <tr>
-                        @foreach ($row as $i => $cell)
-                            @php $colType = $table['columns'][$i][1]; @endphp
-                            <td class="{{ in_array($colType, ['text', 'menu']) ? '' : 'r' }}">
-                                @if ($colType === 'menu')
-                                    {{ $cell['name'] ?? '' }}@if (! empty($cell['toppings']))<span class="menu-detail"> (with {{ count($cell['toppings']) === 1
-                                                ? $cell['toppings'][0]
-                                                : implode(', ', array_slice($cell['toppings'], 0, -1)).' and '.end($cell['toppings']) }})</span>@endif
-                                @else
-                                    {{ \App\Services\ReportService::formatValue($cell, $colType) }}
-                                @endif
+                    @php
+                        $isHeading = is_string($row[0] ?? null) && str_starts_with($row[0], '__heading__');
+                    @endphp
+
+                    @if ($isHeading)
+                        <tr class="category-heading">
+                            <td colspan="{{ count($table['columns']) }}">
+                                {{ substr($row[0], strlen('__heading__')) }}
                             </td>
-                        @endforeach
-                    </tr>
+                        </tr>
+                    @else
+                        <tr>
+                            @foreach ($row as $i => $cell)
+                                @php $colType = $table['columns'][$i][1]; @endphp
+                                <td class="{{ in_array($colType, ['text', 'menu']) ? '' : 'r' }}">
+                                    @if ($colType === 'menu')
+                                        {{ $cell['name'] ?? '' }}@if (! empty($cell['toppings']))<span class="menu-detail"> (with {{ count($cell['toppings']) === 1
+                                                    ? $cell['toppings'][0]
+                                                    : implode(', ', array_slice($cell['toppings'], 0, -1)).' and '.end($cell['toppings']) }})</span>@endif
+                                    @else
+                                        {{ \App\Services\ReportService::formatValue($cell, $colType) }}
+                                    @endif
+                                </td>
+                            @endforeach
+                        </tr>
+                    @endif
                 @empty
                     <tr>
                         <td colspan="{{ count($table['columns']) }}" class="muted">No data for this period.</td>
@@ -101,8 +129,6 @@
         </table>
     @endforeach
 
-    {{-- Generated by is a footer, not a header — it describes the file,
-         not the report. --}}
     <div class="footer">
         <div class="muted">Generated by {{ $generatedBy }} on {{ $generatedAt->format('M j, Y g:i A') }}</div>
     </div>

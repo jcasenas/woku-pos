@@ -7,14 +7,13 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Audit-trail log of generated reports, not the report data itself
-     * (that's always computed live from orders/order_items/ingredients/
-     * inventory_transactions). report_type is what the app should check
-     * against $user->role — cashiers may only ever generate 'shift_report'.
+     * Audit-trail log of generated reports. The report content itself is
+     * always computed live from orders/order_items/ingredients/
+     * inventory_transactions, so this table only records that an export
+     * happened, of what type, for what period, and where the file landed.
      *
-     * `report_type` includes 'stock_variance' — ReportService::logType()
-     * returns that value for the Stock Variance report, so the enum has
-     * to include it or exporting that report throws an enum violation.
+     * report_type values map 1:1 to the dropdown on /reports plus the
+     * cashier-locked shift report.
      */
     public function up(): void
     {
@@ -25,9 +24,9 @@ return new class extends Migration
                 'shift_report',
                 'sales_weekly',
                 'sales_monthly',
-                'inventory_cost',
                 'best_seller',
                 'stock_variance',
+                'inventory',
             ]);
             $table->date('period_start');
             $table->date('period_end');

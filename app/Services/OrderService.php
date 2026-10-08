@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\InsufficientStockException;
 use App\Models\AuditLog;
 use App\Models\Ingredient;
+use App\Models\InventoryTransaction;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Topping;
@@ -26,6 +27,16 @@ use Illuminate\Validation\ValidationException;
  * Discount note: the stall is not VAT-registered and prices do not include
  * VAT. Senior and PWD discounts are therefore a flat 20% off the subtotal —
  * no VAT stripping, no VAT-exempt sale line on the receipt.
+ *
+ * Ledger note: every decrement writes a stock_out row into
+ * inventory_transactions with order_id pointing at the sale. This is what
+ * the Inventory Report reads to compute daily movement, and it's what
+ * NativePHP/cloud sync will eventually reconcile against.
+ *
+ * Availability note: an archived ingredient anywhere in a product's
+ * recipe makes the product unorderable. The POS filters those products
+ * out of the UI, but this service re-checks before writing anything —
+ * defense in depth against a crafted request.
  */
 class OrderService
 {
@@ -69,12 +80,31 @@ class OrderService
                     throw ValidationException::withMessages(['items' => "Menu item #{$line['menu_item_id']} is unavailable."]);
                 }
 
+                // Defense in depth: the POS hides products whose recipe
+                // contains an archived ingredient, but re-check here so a
+                // crafted POST can't slip one through.
+                if ($menuItem->ingredients->contains(fn ($ing) => ! $ing->is_active)) {
+                    throw ValidationException::withMessages([
+                        'items' => "{$menuItem->menu_name} uses an ingredient that is no longer stocked and cannot be ordered.",
+                    ]);
+                }
+
                 $quantity = (int) $line['quantity'];
 
                 $selected = collect($line['topping_ids'] ?? [])->filter()->map(fn ($id) => $toppings->get($id));
 
                 if ($selected->contains(null)) {
                     throw ValidationException::withMessages(['items' => 'Selected topping is unavailable.']);
+                }
+
+                // Same check for toppings — a topping whose ingredient
+                // was archived can't be added.
+                foreach ($selected as $topping) {
+                    if ($topping->ingredients->contains(fn ($ing) => ! $ing->is_active)) {
+                        throw ValidationException::withMessages([
+                            'items' => "The {$topping->topping_name} topping uses an ingredient that is no longer stocked and cannot be added.",
+                        ]);
+                    }
                 }
 
                 if ($selected->isNotEmpty() && ! $menuItem->has_toppings) {
@@ -138,8 +168,6 @@ class OrderService
                 $gcashTransNo = $data['gcash_trans_no'];
             }
 
-            $this->decrementIngredients($ingredientUsage);
-
             $order = Order::create([
                 'order_number' => Order::nextOrderNumber(),
                 'cashier_id' => $cashier->user_id,
@@ -155,6 +183,8 @@ class OrderService
                 'change_due' => $changeDue,
                 'order_status' => 'completed',
             ]);
+
+            $this->decrementIngredients($ingredientUsage, $order, $cashier);
 
             foreach ($lineItems as $item) {
                 $orderItem = $order->items()->create([
@@ -181,9 +211,7 @@ class OrderService
      * Senior and PWD discounts are a flat 20% off the subtotal.
      *
      * The stall is not VAT-registered and prices do not include VAT, so
-     * there is no VAT to strip and no VAT-exempt sale to compute. This is
-     * different from the earlier version, which assumed VAT-inclusive
-     * pricing and stripped 12% before applying the 20%.
+     * there is no VAT to strip and no VAT-exempt sale to compute.
      *
      * @return array{0: float, 1: float} [discount_amount, total]
      */
@@ -200,9 +228,19 @@ class OrderService
     }
 
     /**
-     * @param  array<int, float>  $usage  ingredient_id => quantity to decrement
+     * Decrement stock and write the matching stock_out ledger rows.
+     *
+     * The validation pass locks the ingredient rows and checks that each
+     * one has enough on hand before any writes happen, so a partially
+     * fulfilled order can't happen. The decrement and the ledger write
+     * then happen in the same loop, in the same transaction. If anything
+     * throws, the whole sale rolls back.
+     *
+     * @param  array<int, float>  $usage   ingredient_id => quantity to decrement
+     * @param  Order              $order   the sale that caused the usage
+     * @param  User               $cashier the account ringing the sale
      */
-    private function decrementIngredients(array $usage): void
+    private function decrementIngredients(array $usage, Order $order, User $cashier): void
     {
         if (empty($usage)) {
             return;
@@ -224,7 +262,22 @@ class OrderService
         }
 
         foreach ($usage as $ingredientId => $qty) {
+            $ingredient = $ingredients->get($ingredientId);
+            if (! $ingredient) {
+                continue;
+            }
+
             Ingredient::where('ingredient_id', $ingredientId)->decrement('current_stock', $qty);
+
+            InventoryTransaction::create([
+                'ingredient_id'    => $ingredientId,
+                'user_id'          => $cashier->user_id,
+                'order_id'         => $order->order_id,
+                'transaction_date' => today(),
+                'quantity'         => $qty,
+                'unit'             => $ingredient->unit,
+                'transaction_type' => 'stock_out',
+            ]);
         }
     }
 }

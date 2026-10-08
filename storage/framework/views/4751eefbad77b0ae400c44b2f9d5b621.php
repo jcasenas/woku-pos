@@ -34,8 +34,7 @@
         <h3 class="font-semibold mb-1">Void order <span x-text="'#' + number"></span>?</h3>
         <p class="text-sm text-woku-muted mb-4">
             This will cancel <span class="font-medium" x-text="total"></span> from the period's
-            sales. Canned drinks are put back in stock while food is not restored. If a cup wasn't
-            actually made, the next stock count will catch it.
+            sales.
         </p>
 
         <?php if($errors->any()): ?>

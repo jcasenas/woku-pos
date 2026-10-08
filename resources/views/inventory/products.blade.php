@@ -10,7 +10,10 @@
                 . 'dark:[color-scheme:dark]';
         $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
-        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
+
+        // Card outline bumped to match the Report module.
+        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/[0.08] dark:border-white/5';
+
         $modal = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
                . 'w-full max-w-lg p-5 max-h-[90vh] overflow-y-auto';
         $pillOn = 'bg-woku-red text-white';
@@ -29,7 +32,7 @@
         $ingredientNames = \App\Models\Ingredient::pluck('ingredient_name', 'ingredient_id');
 
         $itemsForJs = $menuItems->mapWithKeys(function ($i) use ($menuCapacity) {
-            $cap = $menuCapacity[$i->menu_item_id] ?? ['cups' => null, 'limiting' => null];
+            $cap = $menuCapacity[$i->menu_item_id] ?? ['cups' => null, 'limiting' => null, 'unavailable' => false];
 
             $recipe = $i->ingredients->map(fn ($ing) => [
                 'name' => $ing->ingredient_name,
@@ -48,6 +51,7 @@
                 'recipe' => $recipe,
                 'can_make' => $cap['cups'],
                 'can_make_limiting' => $cap['limiting'],
+                'unavailable' => (bool) ($cap['unavailable'] ?? false),
             ]];
         });
 
@@ -95,11 +99,21 @@
         </div>
 
         @foreach ($menuItems->groupBy('category') as $category => $items)
-            <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-2">{{ $categoryLabels[$category] ?? $category }}</p>
+            {{-- Category header band — same treatment as the report's
+                 in-table category headings. Light band with a top and
+                 bottom border so it reads as a section divider rather
+                 than a floating text label. --}}
+            <div class="bg-woku-bg dark:bg-white/[0.04] border-y border-black/[0.06] dark:border-white/5 px-4 py-2 rounded-lg mb-2">
+                <p class="text-xs font-semibold text-woku-muted uppercase tracking-wide">{{ $categoryLabels[$category] ?? $category }}</p>
+            </div>
+
             <div class="{{ $card }} overflow-x-auto mb-6">
                 <table class="w-full text-sm">
                     <thead>
-                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
+                        {{-- Column header row carries a light grey band so
+                             it reads as a header, not as another data row.
+                             Same treatment as Inventory and Reports. --}}
+                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.06] border-b border-black/[0.08] dark:border-white/5">
                             <th class="px-4 py-3 font-medium">Product</th>
                             <th class="px-4 py-3 font-medium text-right">Price</th>
                             <th class="px-4 py-3 font-medium">Can Make</th>
@@ -110,15 +124,18 @@
                     <tbody>
                         @foreach ($items as $item)
                             @php
-                                $cap = $menuCapacity[$item->menu_item_id] ?? ['cups' => null, 'limiting' => null];
+                                $cap = $menuCapacity[$item->menu_item_id] ?? ['cups' => null, 'limiting' => null, 'unavailable' => false];
                                 $cups = $cap['cups'];
                                 $limiting = $cap['limiting'];
+                                $unavailable = $cap['unavailable'] ?? false;
                             @endphp
                             <tr class="border-b border-black/5 dark:border-white/5 last:border-0 {{ $item->is_active ? '' : 'opacity-60' }}">
                                 <td class="px-4 py-3 font-medium">{{ $item->menu_name }}</td>
                                 <td class="px-4 py-3 text-right text-woku-muted">₱{{ number_format($item->base_price, 2) }}</td>
                                 <td class="px-4 py-3">
-                                    @if ($cups === null)
+                                    @if ($unavailable)
+                                        <span class="woku-badge-danger">Ingredient archived</span>
+                                    @elseif ($cups === null)
                                         <span class="text-woku-muted">Not tracked</span>
                                     @else
                                         <span class="font-medium {{ $cups === 0 ? 'text-woku-red' : ($cups <= 5 ? 'text-amber-600' : '') }}">
@@ -153,11 +170,15 @@
         @endforeach
 
         @if ($filter === null || $filter === 'toppings')
-            <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-2">Toppings</p>
+            {{-- Toppings category band — same treatment. --}}
+            <div class="bg-woku-bg dark:bg-white/[0.04] border-y border-black/[0.06] dark:border-white/5 px-4 py-2 rounded-lg mb-2">
+                <p class="text-xs font-semibold text-woku-muted uppercase tracking-wide">Toppings</p>
+            </div>
+
             <div class="{{ $card }} overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
-                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
+                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.06] border-b border-black/[0.08] dark:border-white/5">
                             <th class="px-4 py-3 font-medium">Topping</th>
                             <th class="px-4 py-3 font-medium text-right">Price</th>
                             <th class="px-4 py-3 font-medium">Can Serve</th>
@@ -168,15 +189,18 @@
                     <tbody>
                         @foreach ($toppings as $topping)
                             @php
-                                $cap = $toppingCapacity[$topping->topping_id] ?? ['cups' => null, 'limiting' => null];
+                                $cap = $toppingCapacity[$topping->topping_id] ?? ['cups' => null, 'limiting' => null, 'unavailable' => false];
                                 $servings = $cap['cups'];
                                 $limiting = $cap['limiting'];
+                                $unavailable = $cap['unavailable'] ?? false;
                             @endphp
                             <tr class="border-b border-black/5 dark:border-white/5 last:border-0 {{ $topping->is_active ? '' : 'opacity-60' }}">
                                 <td class="px-4 py-3 font-medium">{{ $topping->topping_name }}</td>
                                 <td class="px-4 py-3 text-right text-woku-muted">₱{{ number_format($topping->price, 2) }}</td>
                                 <td class="px-4 py-3">
-                                    @if ($servings === null)
+                                    @if ($unavailable)
+                                        <span class="woku-badge-danger">Ingredient archived</span>
+                                    @elseif ($servings === null)
                                         <span class="text-woku-muted">Not tracked</span>
                                     @else
                                         <span class="font-medium {{ $servings === 0 ? 'text-woku-red' : ($servings <= 5 ? 'text-amber-600' : '') }}">
@@ -216,7 +240,10 @@
                 <div class="flex items-start justify-between gap-3 mb-4">
                     <div class="min-w-0">
                         <h3 class="font-semibold text-lg leading-snug" x-text="view.name"></h3>
-                        <template x-if="! view.is_active">
+                        <template x-if="view.unavailable">
+                            <p class="text-xs text-woku-red mt-0.5">Unavailable — an ingredient in the recipe is archived</p>
+                        </template>
+                        <template x-if="! view.is_active && ! view.unavailable">
                             <p class="text-xs text-woku-muted mt-0.5">Disabled on POS</p>
                         </template>
                     </div>
@@ -236,10 +263,13 @@
                     </div>
                     <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
                         <p class="{{ $label }} mb-0">Can Make</p>
-                        <template x-if="view.can_make === null">
+                        <template x-if="view.unavailable">
+                            <p class="text-lg font-semibold text-woku-red">Unavailable</p>
+                        </template>
+                        <template x-if="! view.unavailable && view.can_make === null">
                             <p class="text-lg font-semibold text-woku-muted">Not tracked</p>
                         </template>
-                        <template x-if="view.can_make !== null">
+                        <template x-if="! view.unavailable && view.can_make !== null">
                             <p class="text-lg font-semibold tabular-nums">
                                 <span x-text="view.can_make"></span>
                                 <span class="text-sm font-normal text-woku-muted" x-text="view.can_make === 1 ? ' cup' : ' cups'"></span>
@@ -398,7 +428,7 @@
                 viewOpen: false,
                 priceOpen: @json($modalAgain === 'price'),
                 addOpen: @json($modalAgain === 'add'),
-                view: { id: null, name: '', category_label: '', base_price: 0, has_toppings: false, is_active: true, recipe: [], can_make: null, can_make_limiting: null },
+                view: { id: null, name: '', category_label: '', base_price: 0, has_toppings: false, is_active: true, recipe: [], can_make: null, can_make_limiting: null, unavailable: false },
                 price: @json($priceState),
                 add: @json($addState),
                 priceUrl: @json($priceUrl),

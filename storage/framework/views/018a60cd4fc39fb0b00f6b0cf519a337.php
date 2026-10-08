@@ -150,27 +150,6 @@
                 <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
             </svg>
         </div>
-
-        <div class="grid grid-cols-3 gap-3 mt-4">
-            <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
-                <div class="flex items-baseline justify-between gap-3">
-                    <p class="text-xs text-woku-muted uppercase tracking-wide">Revenue</p>
-                    <p class="text-lg font-semibold tabular-nums text-right">₱<?php echo e(number_format($chart['totals']['revenue'], 2)); ?></p>
-                </div>
-            </div>
-            <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
-                <div class="flex items-baseline justify-between gap-3">
-                    <p class="text-xs text-woku-muted uppercase tracking-wide">Orders</p>
-                    <p class="text-lg font-semibold tabular-nums text-right"><?php echo e(number_format($chart['totals']['orders'])); ?></p>
-                </div>
-            </div>
-            <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
-                <div class="flex items-baseline justify-between gap-3">
-                    <p class="text-xs text-woku-muted uppercase tracking-wide">Average Per Day</p>
-                    <p class="text-lg font-semibold tabular-nums text-right">₱<?php echo e(number_format($chart['totals']['average'], 2)); ?></p>
-                </div>
-            </div>
-        </div>
     </div>
  <?php echo $__env->renderComponent(); ?>
 <?php endif; ?>

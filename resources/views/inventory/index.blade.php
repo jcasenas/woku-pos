@@ -12,7 +12,12 @@
                 . 'dark:[color-scheme:dark]';
         $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
-        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
+
+        // Card outline bumped to match the Report module — 8% black in
+        // light mode so cards read as distinct panels from the page
+        // background, same as the report cards.
+        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/[0.08] dark:border-white/5';
+
         $modal = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
                . 'w-full max-w-lg p-4 sm:p-5 max-h-[90vh] overflow-y-auto';
         $pillOn = 'bg-woku-red text-white';
@@ -198,53 +203,26 @@
             <p class="mb-4 text-sm text-woku-muted">{{ $viewLabel }}</p>
         @endif
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
-            <div class="{{ $card }} p-4 sm:p-5">
-                <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent restocks</p>
-                <div class="space-y-2 text-sm">
-                    @forelse ($recentRestocks as $t)
-                        <div class="flex flex-wrap justify-between gap-x-3 gap-y-1">
-                            <span class="min-w-0">
-                                {{ $t->ingredient?->ingredient_name ?? '—' }}
-                                <span class="text-woku-muted">+{{ $fmt($t->quantity) }} {{ $t->unit }}</span>
-                            </span>
-                            <span class="text-xs text-woku-muted whitespace-nowrap">
-                                {{ $t->transaction_date->format('M j') }} &middot; {{ $t->user?->name ?? '—' }}
-                            </span>
-                        </div>
-                    @empty
-                        <p class="text-woku-muted">Nothing yet.</p>
-                    @endforelse
-                </div>
-            </div>
-
-            <div class="{{ $card }} p-4 sm:p-5">
-                <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent stock counts</p>
-                <div class="space-y-2 text-sm">
-                    @forelse ($recentCounts as $t)
-                        @php $c = $t->stockCount; @endphp
-                        <div>
-                            <div class="flex flex-wrap justify-between gap-x-3 gap-y-1">
-                                <span class="min-w-0">
-                                    {{ $t->ingredient?->ingredient_name ?? '—' }}
-                                    @if ($c)
-                                        <span class="text-woku-muted">
-                                            {{ $fmt($c->system_est_quantity) }} &rarr; {{ $fmt($c->counted_quantity) }} {{ $t->unit }}
-                                        </span>
-                                    @endif
-                                </span>
-                                <span class="text-xs text-woku-muted whitespace-nowrap">
-                                    {{ $t->created_at->format('M j, g:i A') }} &middot; {{ $t->user?->name ?? '—' }}
-                                </span>
-                            </div>
-                            @if ($c && $c->remarks)
-                                <p class="text-xs text-woku-muted">{{ $c->remarks }}</p>
-                            @endif
-                        </div>
-                    @empty
-                        <p class="text-woku-muted">Nothing yet.</p>
-                    @endforelse
-                </div>
+        {{-- Recent activity. Only the restocks panel now — the stock counts
+             panel was removed when the Stock Count module was unlinked from
+             the sidebar. The query in InventoryController is still available
+             if it needs to come back. --}}
+        <div class="{{ $card }} p-4 sm:p-5 mb-5">
+            <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent restocks</p>
+            <div class="space-y-2 text-sm">
+                @forelse ($recentRestocks as $t)
+                    <div class="flex flex-wrap justify-between gap-x-3 gap-y-1">
+                        <span class="min-w-0">
+                            {{ $t->ingredient?->ingredient_name ?? '—' }}
+                            <span class="text-woku-muted">+{{ $fmt($t->quantity) }} {{ $t->unit }}</span>
+                        </span>
+                        <span class="text-xs text-woku-muted whitespace-nowrap">
+                            {{ $t->transaction_date->format('M j') }} &middot; {{ $t->user?->name ?? '—' }}
+                        </span>
+                    </div>
+                @empty
+                    <p class="text-woku-muted">Nothing yet.</p>
+                @endforelse
             </div>
         </div>
 
@@ -272,7 +250,11 @@
         <div class="{{ $card }} overflow-x-auto">
             <table class="w-full text-sm">
                 <thead>
-                    <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
+                    {{-- Header row carries a light grey band so it reads as a
+                         column header rather than another data row. The
+                         bottom border is bumped to match the report
+                         module's table dividers. --}}
+                    <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.04] border-b border-black/[0.08] dark:border-white/5">
                         <th class="px-4 py-3 font-medium">Ingredient</th>
                         <th class="px-4 py-3 font-medium hidden md:table-cell">Category</th>
                         <th class="px-4 py-3 font-medium text-right">On hand</th>

@@ -37,6 +37,11 @@ export default {
                     'border-dark':  '#2A2A2A',
 
                     // -------------------------------------------------
+                    // Report header tier — medium dark grey.
+                    // -------------------------------------------------
+                    'header-band': '#E8E8EC',
+
+                    // -------------------------------------------------
                     // Badge tokens — paired *_bg / *_fg values, each with
                     // a light and a dark version. Consumed by the
                     // woku-badge-* component classes in resources/css/app.css.

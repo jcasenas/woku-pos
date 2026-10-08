@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Ingredient;
+use App\Models\InventoryTransaction;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -67,8 +68,10 @@ class OrderController extends Controller
         // back in the fridge; food that was already prepared cannot be
         // un-made. Non-canned ingredients are left as-is — if a food cup
         // was rung up but not actually made, the next stock count will
-        // surface the discrepancy.
-        $restocked = $this->restockCannedDrinks($order);
+        // surface the discrepancy. Food stock_out rows stay linked to the
+        // voided order, and the Inventory Report excludes voided orders
+        // from its movement totals so they don't count as consumption.
+        $restocked = $this->restockCannedDrinks($order, $approver);
 
         $order->update(['order_status' => 'voided']);
 
@@ -102,8 +105,12 @@ class OrderController extends Controller
      * number of cans restored (for the audit line). Only canned_drink
      * items are touched — a can is unambiguous physical goods, unlike a
      * prepared cup.
+     *
+     * The increment and the ledger row happen together. The stock_in row
+     * carries the voided order's id, so the movement report can see both
+     * sides of the story: the original stock_out and the reversal.
      */
-    private function restockCannedDrinks(Order $order): int
+    private function restockCannedDrinks(Order $order, User $approver): int
     {
         $order->loadMissing('items.menuItem.ingredients');
 
@@ -116,14 +123,25 @@ class OrderController extends Controller
                 continue;
             }
 
-            // Canned drinks have a one-line recipe (the can). But we walk
-            // the recipe anyway so if the schema ever changes to track
-            // multiple ingredients per can, this code still works.
+            // Canned drinks have a one-line recipe (the can). We walk the
+            // recipe anyway so if the schema ever changes to track multiple
+            // ingredients per can, this code still works.
             foreach ($menu->ingredients as $ingredient) {
                 $portion = (float) $ingredient->pivot->estimate_portion;
+                $restored = $portion * $item->quantity;
 
                 Ingredient::where('ingredient_id', $ingredient->ingredient_id)
-                    ->increment('current_stock', $portion * $item->quantity);
+                    ->increment('current_stock', $restored);
+
+                InventoryTransaction::create([
+                    'ingredient_id'    => $ingredient->ingredient_id,
+                    'user_id'          => $approver->user_id,
+                    'order_id'         => $order->order_id,
+                    'transaction_date' => today(),
+                    'quantity'         => $restored,
+                    'unit'             => $ingredient->unit,
+                    'transaction_type' => 'stock_in',
+                ]);
             }
 
             $cans += $item->quantity;

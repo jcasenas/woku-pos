@@ -39,7 +39,7 @@
                     ['route' => 'dashboard',          'label' => 'Home',        'roles' => ['admin']],
                     ['route' => 'pos.index',          'label' => 'POS',         'roles' => ['cashier', 'admin']],
                     ['route' => 'inventory.index',    'label' => 'Inventory',   'roles' => ['admin'], 'match' => ['inventory.*', 'products.*']],
-                    ['route' => 'stock-count.create', 'label' => 'Stock Count', 'roles' => ['cashier', 'admin'], 'match' => ['stock-count.*']],
+                   // ['route' => 'stock-count.create', 'label' => 'Stock Count', 'roles' => ['cashier', 'admin'], 'match' => ['stock-count.*']],
                     ['route' => 'reports.index',      'label' => 'Reports',     'roles' => ['cashier', 'admin']],
                     ['route' => 'audit.index',        'label' => 'Audit',       'roles' => ['admin']],
                     ['route' => 'users.index',        'label' => 'Users',       'roles' => ['admin']],

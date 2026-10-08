@@ -17,13 +17,23 @@ class PosController extends Controller
 {
     public function index(StockAvailability $availability): View
     {
+        // Menu items whose recipe references an archived ingredient are
+        // treated as unavailable — they don't appear on the POS at all.
+        // The rule is "an archived ingredient blocks every product that
+        // uses it," matching what the Products page and OrderService
+        // enforce. whereHas('ingredients', is_active = true for all) is
+        // expressed as: no ingredient in the recipe is inactive.
         $menuItems = MenuItem::with('ingredients')
             ->active()
+            ->whereDoesntHave('ingredients', fn ($q) => $q->where('is_active', false))
             ->orderBy('category')
             ->orderBy('menu_name')
             ->get();
 
-        $toppings = Topping::with('ingredients')->active()->get();
+        $toppings = Topping::with('ingredients')
+            ->active()
+            ->whereDoesntHave('ingredients', fn ($q) => $q->where('is_active', false))
+            ->get();
 
         $stock = $availability->stockLevels();
         $menuRecipes = $availability->menuRecipes($menuItems);

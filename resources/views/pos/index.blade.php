@@ -375,10 +375,20 @@
                         </div>
                     </div>
 
-                    <div class="px-5 pb-4">
+                    {{-- Two-button footer: Print Receipt on the left (solid red,
+                         primary action), Close on the right (red outline, the
+                         dismiss path). Both dismiss the modal. --}}
+                    <div class="px-5 pb-4 flex items-center gap-2">
                         <button type="button" @click="printReceipt('{{ $receiptUrl }}')"
-                                class="w-full inline-flex items-center justify-center py-2.5 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
+                                class="flex-1 inline-flex items-center justify-center py-2.5 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
                             Print Receipt
+                        </button>
+
+                        <button type="button" @click="closeSummary()"
+                                class="shrink-0 inline-flex items-center justify-center px-4 py-2.5 rounded-lg text-sm font-medium
+                                       text-woku-red border border-woku-red/40
+                                       hover:bg-woku-red/5 hover:border-woku-red transition">
+                            Close
                         </button>
                     </div>
                 </div>

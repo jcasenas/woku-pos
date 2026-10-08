@@ -28,6 +28,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/audit', [AuditController::class, 'index'])->name('audit.index');
+    Route::get('/audit/orders/search', [AuditController::class, 'searchOrders'])->name('audit.orders.search');
 
     // Ingredient management
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');

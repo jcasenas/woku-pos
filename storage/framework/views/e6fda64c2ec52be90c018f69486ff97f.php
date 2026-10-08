@@ -19,7 +19,10 @@
                 . 'dark:[color-scheme:dark]';
         $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
-        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
+
+        // Card outline bumped to match the Report module.
+        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/[0.08] dark:border-white/5';
+
         $modal = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
                . 'w-full max-w-lg p-5 max-h-[90vh] overflow-y-auto';
         $pillOn = 'bg-woku-red text-white';
@@ -38,7 +41,7 @@
         $ingredientNames = \App\Models\Ingredient::pluck('ingredient_name', 'ingredient_id');
 
         $itemsForJs = $menuItems->mapWithKeys(function ($i) use ($menuCapacity) {
-            $cap = $menuCapacity[$i->menu_item_id] ?? ['cups' => null, 'limiting' => null];
+            $cap = $menuCapacity[$i->menu_item_id] ?? ['cups' => null, 'limiting' => null, 'unavailable' => false];
 
             $recipe = $i->ingredients->map(fn ($ing) => [
                 'name' => $ing->ingredient_name,
@@ -57,6 +60,7 @@
                 'recipe' => $recipe,
                 'can_make' => $cap['cups'],
                 'can_make_limiting' => $cap['limiting'],
+                'unavailable' => (bool) ($cap['unavailable'] ?? false),
             ]];
         });
 
@@ -105,11 +109,16 @@
         </div>
 
         <?php $__currentLoopData = $menuItems->groupBy('category'); $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $category => $items): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-            <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-2"><?php echo e($categoryLabels[$category] ?? $category); ?></p>
+            
+            <div class="bg-woku-bg dark:bg-white/[0.04] border-y border-black/[0.06] dark:border-white/5 px-4 py-2 rounded-lg mb-2">
+                <p class="text-xs font-semibold text-woku-muted uppercase tracking-wide"><?php echo e($categoryLabels[$category] ?? $category); ?></p>
+            </div>
+
             <div class="<?php echo e($card); ?> overflow-x-auto mb-6">
                 <table class="w-full text-sm">
                     <thead>
-                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
+                        
+                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.06] border-b border-black/[0.08] dark:border-white/5">
                             <th class="px-4 py-3 font-medium">Product</th>
                             <th class="px-4 py-3 font-medium text-right">Price</th>
                             <th class="px-4 py-3 font-medium">Can Make</th>
@@ -120,15 +129,18 @@
                     <tbody>
                         <?php $__currentLoopData = $items; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $item): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                             <?php
-                                $cap = $menuCapacity[$item->menu_item_id] ?? ['cups' => null, 'limiting' => null];
+                                $cap = $menuCapacity[$item->menu_item_id] ?? ['cups' => null, 'limiting' => null, 'unavailable' => false];
                                 $cups = $cap['cups'];
                                 $limiting = $cap['limiting'];
+                                $unavailable = $cap['unavailable'] ?? false;
                             ?>
                             <tr class="border-b border-black/5 dark:border-white/5 last:border-0 <?php echo e($item->is_active ? '' : 'opacity-60'); ?>">
                                 <td class="px-4 py-3 font-medium"><?php echo e($item->menu_name); ?></td>
                                 <td class="px-4 py-3 text-right text-woku-muted">₱<?php echo e(number_format($item->base_price, 2)); ?></td>
                                 <td class="px-4 py-3">
-                                    <?php if($cups === null): ?>
+                                    <?php if($unavailable): ?>
+                                        <span class="woku-badge-danger">Ingredient archived</span>
+                                    <?php elseif($cups === null): ?>
                                         <span class="text-woku-muted">Not tracked</span>
                                     <?php else: ?>
                                         <span class="font-medium <?php echo e($cups === 0 ? 'text-woku-red' : ($cups <= 5 ? 'text-amber-600' : '')); ?>">
@@ -164,11 +176,15 @@
         <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
 
         <?php if($filter === null || $filter === 'toppings'): ?>
-            <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-2">Toppings</p>
+            
+            <div class="bg-woku-bg dark:bg-white/[0.04] border-y border-black/[0.06] dark:border-white/5 px-4 py-2 rounded-lg mb-2">
+                <p class="text-xs font-semibold text-woku-muted uppercase tracking-wide">Toppings</p>
+            </div>
+
             <div class="<?php echo e($card); ?> overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
-                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
+                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.06] border-b border-black/[0.08] dark:border-white/5">
                             <th class="px-4 py-3 font-medium">Topping</th>
                             <th class="px-4 py-3 font-medium text-right">Price</th>
                             <th class="px-4 py-3 font-medium">Can Serve</th>
@@ -179,15 +195,18 @@
                     <tbody>
                         <?php $__currentLoopData = $toppings; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $topping): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                             <?php
-                                $cap = $toppingCapacity[$topping->topping_id] ?? ['cups' => null, 'limiting' => null];
+                                $cap = $toppingCapacity[$topping->topping_id] ?? ['cups' => null, 'limiting' => null, 'unavailable' => false];
                                 $servings = $cap['cups'];
                                 $limiting = $cap['limiting'];
+                                $unavailable = $cap['unavailable'] ?? false;
                             ?>
                             <tr class="border-b border-black/5 dark:border-white/5 last:border-0 <?php echo e($topping->is_active ? '' : 'opacity-60'); ?>">
                                 <td class="px-4 py-3 font-medium"><?php echo e($topping->topping_name); ?></td>
                                 <td class="px-4 py-3 text-right text-woku-muted">₱<?php echo e(number_format($topping->price, 2)); ?></td>
                                 <td class="px-4 py-3">
-                                    <?php if($servings === null): ?>
+                                    <?php if($unavailable): ?>
+                                        <span class="woku-badge-danger">Ingredient archived</span>
+                                    <?php elseif($servings === null): ?>
                                         <span class="text-woku-muted">Not tracked</span>
                                     <?php else: ?>
                                         <span class="font-medium <?php echo e($servings === 0 ? 'text-woku-red' : ($servings <= 5 ? 'text-amber-600' : '')); ?>">
@@ -228,7 +247,10 @@
                 <div class="flex items-start justify-between gap-3 mb-4">
                     <div class="min-w-0">
                         <h3 class="font-semibold text-lg leading-snug" x-text="view.name"></h3>
-                        <template x-if="! view.is_active">
+                        <template x-if="view.unavailable">
+                            <p class="text-xs text-woku-red mt-0.5">Unavailable — an ingredient in the recipe is archived</p>
+                        </template>
+                        <template x-if="! view.is_active && ! view.unavailable">
                             <p class="text-xs text-woku-muted mt-0.5">Disabled on POS</p>
                         </template>
                     </div>
@@ -248,10 +270,13 @@
                     </div>
                     <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
                         <p class="<?php echo e($label); ?> mb-0">Can Make</p>
-                        <template x-if="view.can_make === null">
+                        <template x-if="view.unavailable">
+                            <p class="text-lg font-semibold text-woku-red">Unavailable</p>
+                        </template>
+                        <template x-if="! view.unavailable && view.can_make === null">
                             <p class="text-lg font-semibold text-woku-muted">Not tracked</p>
                         </template>
-                        <template x-if="view.can_make !== null">
+                        <template x-if="! view.unavailable && view.can_make !== null">
                             <p class="text-lg font-semibold tabular-nums">
                                 <span x-text="view.can_make"></span>
                                 <span class="text-sm font-normal text-woku-muted" x-text="view.can_make === 1 ? ' cup' : ' cups'"></span>
@@ -410,7 +435,7 @@
                 viewOpen: false,
                 priceOpen: <?php echo json_encode($modalAgain === 'price', 15, 512) ?>,
                 addOpen: <?php echo json_encode($modalAgain === 'add', 15, 512) ?>,
-                view: { id: null, name: '', category_label: '', base_price: 0, has_toppings: false, is_active: true, recipe: [], can_make: null, can_make_limiting: null },
+                view: { id: null, name: '', category_label: '', base_price: 0, has_toppings: false, is_active: true, recipe: [], can_make: null, can_make_limiting: null, unavailable: false },
                 price: <?php echo json_encode($priceState, 15, 512) ?>,
                 add: <?php echo json_encode($addState, 15, 512) ?>,
                 priceUrl: <?php echo json_encode($priceUrl, 15, 512) ?>,

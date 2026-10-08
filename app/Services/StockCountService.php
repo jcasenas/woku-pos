@@ -84,9 +84,14 @@ class StockCountService
     }
 
     /**
-     * Admin's direct correction. Records the same rows as submit() but
-     * writes current_stock immediately — the admin is overriding the
-     * system's number, not observing it.
+     * Admin's direct correction. Records the same stock_count observation
+     * as submit(), and additionally writes current_stock — the admin is
+     * overriding the system's number, not observing it.
+     *
+     * When the correction changes stock, the movement is also written to
+     * the ledger as a stock_in or stock_out row, so the Inventory Report
+     * can see where the number moved. The stock_count row remains the
+     * audit record of the observation itself.
      *
      * The value the admin entered is in the recipe unit, matching the
      * "On hand" column in Inventory. No unit conversion happens here.
@@ -112,7 +117,6 @@ class StockCountService
                 }
 
                 $newQuantity = (float) $newQuantity;
-
                 $systemEstimate = (float) $ingredient->current_stock;
                 $variance = round($newQuantity - $systemEstimate, 2);
 
@@ -120,6 +124,8 @@ class StockCountService
                     $varianceCount++;
                 }
 
+                // Observation record — always written, even when variance
+                // is zero, so the count history is complete.
                 $transaction = InventoryTransaction::create([
                     'ingredient_id'    => $ingredient->ingredient_id,
                     'user_id'          => $admin->user_id,
@@ -136,16 +142,29 @@ class StockCountService
                     'remarks'             => $remarks[$ingredientId] ?? null,
                 ]);
 
+                // Ledger record — only written when stock actually moves,
+                // so a no-op correction (variance zero) doesn't clutter the
+                // movement history with a zero-quantity row.
+                if ($variance != 0.0) {
+                    $movementQty = abs($variance);
+                    $movementType = $variance > 0 ? 'stock_in' : 'stock_out';
+
+                    InventoryTransaction::create([
+                        'ingredient_id'    => $ingredient->ingredient_id,
+                        'user_id'          => $admin->user_id,
+                        'transaction_date' => today(),
+                        'quantity'         => $movementQty,
+                        'unit'             => $ingredient->unit,
+                        'transaction_type' => $movementType,
+                    ]);
+                }
+
                 $ingredient->update(['current_stock' => $newQuantity]);
 
                 // If the correction zeroes the ingredient out, drop the
                 // expiry anchors on its historical stock-ins. The rows
                 // stay for audit, but their expiry_date becomes null so
                 // they stop being considered by nextExpiringBatch().
-                //
-                // Without this, zeroing Ham and then restocking it would
-                // resurrect the old batch's expiry date once current_stock
-                // went positive again.
                 if ($newQuantity <= 0) {
                     $this->clearExpiryAnchors($ingredient);
                 }

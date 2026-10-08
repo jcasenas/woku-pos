@@ -18,6 +18,13 @@ use Illuminate\View\View;
  * Admin-only. Every product — canned drinks included — is made from a
  * recipe, so this page shows how many cups/cans can currently be made.
  * Stock itself lives entirely on `ingredients`.
+ *
+ * An archived ingredient anywhere in a recipe makes the product
+ * unavailable. The "Can Make" count reads 0 and the row shows an
+ * "Ingredient archived" badge so the admin knows why. The product is
+ * still listed (unlike on the POS where it's hidden entirely) because
+ * the admin needs to see it to fix the recipe or un-archive the
+ * ingredient.
  */
 class ProductController extends Controller
 {
@@ -27,6 +34,10 @@ class ProductController extends Controller
             ? $request->query('category')
             : null;
 
+        // Menu items and toppings are shown even when their recipe
+        // references an archived ingredient — the admin needs to see them
+        // in order to fix the situation. The unavailable flag travels
+        // alongside the capacity so the blade can render a badge.
         $menuItems = $filter === 'toppings'
             ? collect()
             : MenuItem::with('ingredients')
@@ -43,17 +54,20 @@ class ProductController extends Controller
         $menuRecipes = $availability->menuRecipes($menuItems);
         $toppingRecipes = $availability->toppingRecipes($toppings);
 
+        $menuCapacity = $menuItems->mapWithKeys(
+            fn ($item) => [$item->menu_item_id => $availability->maxCups($menuRecipes[$item->menu_item_id], $stock)]
+        )->all();
+
+        $toppingCapacity = $toppings->mapWithKeys(
+            fn ($topping) => [$topping->topping_id => $availability->maxCups($toppingRecipes[$topping->topping_id], $stock)]
+        )->all();
+
         return view('inventory.products', [
             'filter' => $filter,
             'menuItems' => $menuItems,
             'toppings' => $toppings,
-            'menuCapacity' => $menuItems->mapWithKeys(
-                fn ($item) => [$item->menu_item_id => $availability->maxCups($menuRecipes[$item->menu_item_id], $stock)]
-            )->all(),
-            'toppingCapacity' => $toppings->mapWithKeys(
-                fn ($topping) => [$topping->topping_id => $availability->maxCups($toppingRecipes[$topping->topping_id], $stock)]
-            )->all(),
-            // Recipe lines can use any active ingredient except the disposables, which every Woku Fan/Fruit Soda already carries
+            'menuCapacity' => $menuCapacity,
+            'toppingCapacity' => $toppingCapacity,
             'recipeIngredients' => Ingredient::where('is_active', true)
                 ->where('category', '!=', 'disposables')
                 ->orderBy('ingredient_name')

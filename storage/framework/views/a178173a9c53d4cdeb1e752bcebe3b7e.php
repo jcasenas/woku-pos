@@ -21,7 +21,12 @@
                 . 'dark:[color-scheme:dark]';
         $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
-        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
+
+        // Card outline bumped to match the Report module — 8% black in
+        // light mode so cards read as distinct panels from the page
+        // background, same as the report cards.
+        $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/[0.08] dark:border-white/5';
+
         $modal = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
                . 'w-full max-w-lg p-4 sm:p-5 max-h-[90vh] overflow-y-auto';
         $pillOn = 'bg-woku-red text-white';
@@ -209,58 +214,25 @@
             <p class="mb-4 text-sm text-woku-muted"><?php echo e($viewLabel); ?></p>
         <?php endif; ?>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
-            <div class="<?php echo e($card); ?> p-4 sm:p-5">
-                <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent restocks</p>
-                <div class="space-y-2 text-sm">
-                    <?php $__empty_1 = true; $__currentLoopData = $recentRestocks; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $t): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
-                        <div class="flex flex-wrap justify-between gap-x-3 gap-y-1">
-                            <span class="min-w-0">
-                                <?php echo e($t->ingredient?->ingredient_name ?? '—'); ?>
+        
+        <div class="<?php echo e($card); ?> p-4 sm:p-5 mb-5">
+            <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent restocks</p>
+            <div class="space-y-2 text-sm">
+                <?php $__empty_1 = true; $__currentLoopData = $recentRestocks; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $t): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+                    <div class="flex flex-wrap justify-between gap-x-3 gap-y-1">
+                        <span class="min-w-0">
+                            <?php echo e($t->ingredient?->ingredient_name ?? '—'); ?>
 
-                                <span class="text-woku-muted">+<?php echo e($fmt($t->quantity)); ?> <?php echo e($t->unit); ?></span>
-                            </span>
-                            <span class="text-xs text-woku-muted whitespace-nowrap">
-                                <?php echo e($t->transaction_date->format('M j')); ?> &middot; <?php echo e($t->user?->name ?? '—'); ?>
+                            <span class="text-woku-muted">+<?php echo e($fmt($t->quantity)); ?> <?php echo e($t->unit); ?></span>
+                        </span>
+                        <span class="text-xs text-woku-muted whitespace-nowrap">
+                            <?php echo e($t->transaction_date->format('M j')); ?> &middot; <?php echo e($t->user?->name ?? '—'); ?>
 
-                            </span>
-                        </div>
-                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
-                        <p class="text-woku-muted">Nothing yet.</p>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <div class="<?php echo e($card); ?> p-4 sm:p-5">
-                <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent stock counts</p>
-                <div class="space-y-2 text-sm">
-                    <?php $__empty_1 = true; $__currentLoopData = $recentCounts; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $t): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
-                        <?php $c = $t->stockCount; ?>
-                        <div>
-                            <div class="flex flex-wrap justify-between gap-x-3 gap-y-1">
-                                <span class="min-w-0">
-                                    <?php echo e($t->ingredient?->ingredient_name ?? '—'); ?>
-
-                                    <?php if($c): ?>
-                                        <span class="text-woku-muted">
-                                            <?php echo e($fmt($c->system_est_quantity)); ?> &rarr; <?php echo e($fmt($c->counted_quantity)); ?> <?php echo e($t->unit); ?>
-
-                                        </span>
-                                    <?php endif; ?>
-                                </span>
-                                <span class="text-xs text-woku-muted whitespace-nowrap">
-                                    <?php echo e($t->created_at->format('M j, g:i A')); ?> &middot; <?php echo e($t->user?->name ?? '—'); ?>
-
-                                </span>
-                            </div>
-                            <?php if($c && $c->remarks): ?>
-                                <p class="text-xs text-woku-muted"><?php echo e($c->remarks); ?></p>
-                            <?php endif; ?>
-                        </div>
-                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
-                        <p class="text-woku-muted">Nothing yet.</p>
-                    <?php endif; ?>
-                </div>
+                        </span>
+                    </div>
+                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
+                    <p class="text-woku-muted">Nothing yet.</p>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -288,7 +260,8 @@
         <div class="<?php echo e($card); ?> overflow-x-auto">
             <table class="w-full text-sm">
                 <thead>
-                    <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
+                    
+                    <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.04] border-b border-black/[0.08] dark:border-white/5">
                         <th class="px-4 py-3 font-medium">Ingredient</th>
                         <th class="px-4 py-3 font-medium hidden md:table-cell">Category</th>
                         <th class="px-4 py-3 font-medium text-right">On hand</th>
