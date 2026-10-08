@@ -29,6 +29,35 @@ class InventoryTransaction extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $transaction) {
+            if (empty($transaction->created_at)) {
+                $transaction->created_at = now();
+            }
+        });
+    }
+
+    public function relativeTime(): string
+    {
+        $seconds = (int) $this->created_at->diffInSeconds(now());
+
+        if ($seconds < 60) {
+            return 'just now';
+        }
+        if ($seconds < 3600) {
+            return (int) ($seconds / 60).'m ago';
+        }
+        if ($seconds < 86400) {
+            return (int) ($seconds / 3600).'h ago';
+        }
+        if ($seconds < 604800) {
+            return (int) ($seconds / 86400).'d ago';
+        }
+
+        return $this->created_at->format('M j');
+    }
+
     // Relationships
     public function ingredient()
     {

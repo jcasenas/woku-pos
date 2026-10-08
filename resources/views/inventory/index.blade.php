@@ -13,9 +13,7 @@
         $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
 
-        // Card outline bumped to match the Report module — 8% black in
-        // light mode so cards read as distinct panels from the page
-        // background, same as the report cards.
+        // Card outline bumped to match the Report module.
         $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/[0.08] dark:border-white/5';
 
         $modal = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
@@ -129,7 +127,7 @@
             <div class="inv-filters">
                 @foreach ($tabs as $key => $tabLabel)
                     <a href="{{ route('inventory.index', array_filter(['category' => $key, 'archived' => $showArchived ? 1 : null, 'stock' => $stockParam])) }}"
-                       class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition {{ ($category ?? '') === $key ? $pillOn : $pillOff }}">
+                       class="px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition {{ ($category ?? '') === $key ? $pillOn : $pillOff }}">
                         {{ $tabLabel }}
                     </a>
                 @endforeach
@@ -143,7 +141,7 @@
                                    {{ $stockFilterActive
                                         ? 'is-on'
                                         : 'border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red' }}">
-                        <span>Show:&nbsp;<span class="font-semibold">{{ $stockTriggerLabel }}</span></span>
+                        <span class="hidden sm:inline">Show:&nbsp;</span><span class="font-semibold">{{ $stockTriggerLabel }}</span>
                         <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 transition-transform" :class="open ? 'rotate-180' : ''"
                              fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M6 9l6 6 6-6"/>
@@ -187,13 +185,13 @@
                 </div>
             </div>
 
-            <div class="inv-actions">
+            <div class="inv-actions flex-wrap">
                 <button type="button" @click="openAdd()"
-                        class="px-4 py-2 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red">
+                        class="px-3 sm:px-4 py-2 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red">
                     + Add Ingredient
                 </button>
                 <a href="{{ route('inventory.restock') }}"
-                   class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
+                   class="px-3 sm:px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
                     Restock
                 </a>
             </div>
@@ -202,29 +200,6 @@
         @if ($viewLabel)
             <p class="mb-4 text-sm text-woku-muted">{{ $viewLabel }}</p>
         @endif
-
-        {{-- Recent activity. Only the restocks panel now — the stock counts
-             panel was removed when the Stock Count module was unlinked from
-             the sidebar. The query in InventoryController is still available
-             if it needs to come back. --}}
-        <div class="{{ $card }} p-4 sm:p-5 mb-5">
-            <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent restocks</p>
-            <div class="space-y-2 text-sm">
-                @forelse ($recentRestocks as $t)
-                    <div class="flex flex-wrap justify-between gap-x-3 gap-y-1">
-                        <span class="min-w-0">
-                            {{ $t->ingredient?->ingredient_name ?? '—' }}
-                            <span class="text-woku-muted">+{{ $fmt($t->quantity) }} {{ $t->unit }}</span>
-                        </span>
-                        <span class="text-xs text-woku-muted whitespace-nowrap">
-                            {{ $t->transaction_date->format('M j') }} &middot; {{ $t->user?->name ?? '—' }}
-                        </span>
-                    </div>
-                @empty
-                    <p class="text-woku-muted">Nothing yet.</p>
-                @endforelse
-            </div>
-        </div>
 
         <div class="mb-4">
             <div class="relative max-w-md">
@@ -247,93 +222,133 @@
             </div>
         </div>
 
-        <div class="{{ $card }} overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    {{-- Header row carries a light grey band so it reads as a
-                         column header rather than another data row. The
-                         bottom border is bumped to match the report
-                         module's table dividers. --}}
-                    <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.04] border-b border-black/[0.08] dark:border-white/5">
-                        <th class="px-4 py-3 font-medium">Ingredient</th>
-                        <th class="px-4 py-3 font-medium hidden md:table-cell">Category</th>
-                        <th class="px-4 py-3 font-medium text-right">On hand</th>
-                        <th class="px-4 py-3 font-medium text-right hidden sm:table-cell">Min</th>
-                        <th class="px-4 py-3"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($ingredients as $i)
-                        @php
-                            $out = (float) $i->current_stock <= 0;
-                            $low = ! $out && $i->isLowStock();
-                            $daysToExpiry = $expiryWarnings[$i->ingredient_id] ?? null;
-                        @endphp
-                        <tr class="border-b border-black/5 dark:border-white/5 last:border-0"
-                            x-show="matches({{ $i->ingredient_id }})">
-                            <td class="px-4 py-3">
-                                <span class="font-medium">{{ $i->ingredient_name }}</span>
-                                @if ($out)
-                                    <span class="ml-1.5 woku-badge-danger">Out of stock</span>
-                                @elseif ($low)
-                                    <span class="ml-1.5 woku-badge-warn">Low</span>
-                                @endif
-                                @if (! is_null($daysToExpiry))
-                                    @if ($daysToExpiry < 0)
-                                        <span class="ml-1.5 woku-badge-danger">Expired</span>
-                                    @elseif ($daysToExpiry === 0)
-                                        <span class="ml-1.5 woku-badge-warn">Expires today</span>
-                                    @else
-                                        <span class="ml-1.5 woku-badge-warn">{{ $daysToExpiry }}d to expiry</span>
-                                    @endif
-                                @endif
-                            </td>
-                            <td class="px-4 py-3 text-woku-muted hidden md:table-cell">{{ $tabs[$i->category] ?? $i->category }}</td>
-                            <td class="px-4 py-3 text-right whitespace-nowrap">{{ $fmt($i->current_stock) }} {{ $i->unit }}</td>
-                            <td class="px-4 py-3 text-right text-woku-muted hidden sm:table-cell">{{ $fmt($i->stock_threshold) }}</td>
-                            <td class="px-4 py-3 text-right whitespace-nowrap">
-                                @if ($showArchived)
-                                    <form method="POST" action="{{ route('inventory.unarchive', $i) }}" class="inline">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit" class="woku-btn-ok">Restore</button>
-                                    </form>
-                                @else
-                                    <button type="button" @click="openEdit({{ $i->ingredient_id }})" class="woku-btn-neutral mr-1.5">Edit</button>
-                                    <form method="POST" action="{{ route('inventory.archive', $i) }}" class="inline"
-                                          onsubmit="return confirm('Archive this ingredient?')">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit" class="woku-btn-warn">Archive</button>
-                                    </form>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="px-4 py-8 text-center text-woku-muted">
-                                @if ($outOnly)
-                                    Nothing is out of stock right now.
-                                @elseif ($lowOnly)
-                                    Nothing is running low right now.
-                                @elseif ($expiringOnly)
-                                    Nothing is close to expiring right now.
-                                @elseif ($showArchived)
-                                    No archived ingredients.
-                                @else
-                                    No ingredients in this view.
-                                @endif
-                            </td>
-                        </tr>
-                    @endforelse
+        {{-- Table + side panels. On lg and up: 2/3 table, 1/3 panels stacked.
+             Below lg: table first, panels below. --}}
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
 
-                    <tr x-show="query !== '' && visibleCount === 0" x-cloak>
-                        <td colspan="5" class="px-4 py-8 text-center text-woku-muted">
-                            No ingredients match &ldquo;<span class="font-medium text-woku-ink dark:text-white" x-text="query"></span>&rdquo;.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+            {{-- Inventory table — takes 2/3 on desktop --}}
+            <div class="lg:col-span-2 min-w-0">
+                <div class="{{ $card }} overflow-x-auto">
+                    <table class="w-full text-sm min-w-[520px]">
+                        <thead>
+                            <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.04] border-b border-black/[0.08] dark:border-white/5">
+                                <th class="px-3 sm:px-4 py-3 font-medium">Ingredient</th>
+                                <th class="px-3 sm:px-4 py-3 font-medium hidden md:table-cell">Category</th>
+                                <th class="px-3 sm:px-4 py-3 font-medium text-right">On hand</th>
+                                <th class="px-3 sm:px-4 py-3 font-medium text-right hidden sm:table-cell">Min</th>
+                                <th class="px-3 sm:px-4 py-3"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($ingredients as $i)
+                                @php
+                                    $out = (float) $i->current_stock <= 0;
+                                    $low = ! $out && $i->isLowStock();
+                                    $daysToExpiry = $expiryWarnings[$i->ingredient_id] ?? null;
+
+                                    // Split the name so the last word can be glued to any
+                                    // trailing badges. Leading words carry their own trailing
+                                    // space so no stray whitespace nodes sneak in.
+                                    $nameWords = preg_split('/\s+/', trim($i->ingredient_name));
+                                    $lastWord = array_pop($nameWords);
+                                    $leadingWords = $nameWords ? implode(' ', $nameWords).' ' : '';
+
+                                    // Build the badges as a plain string. Inlining Blade
+                                    // @if/@endif directives inside a single <td> line lets
+                                    // the parser mis-match which @endif closes which @if,
+                                    // and any newline between the last word and the first
+                                    // badge renders as a collapsing space on desktop.
+                                    $badges = '';
+
+                                    if ($out) {
+                                        $badges .= '<span class="ml-1.5 woku-badge-danger">Out of stock</span>';
+                                    } elseif ($low) {
+                                        $badges .= '<span class="ml-1.5 woku-badge-warn">Low</span>';
+                                    }
+
+                                    if (! is_null($daysToExpiry)) {
+                                        if ($daysToExpiry < 0) {
+                                            $badges .= '<span class="ml-1.5 woku-badge-danger">Expired</span>';
+                                        } elseif ($daysToExpiry === 0) {
+                                            $badges .= '<span class="ml-1.5 woku-badge-warn">Expires today</span>';
+                                        } else {
+                                            $badges .= '<span class="ml-1.5 woku-badge-warn">'.e($daysToExpiry).'d to expiry</span>';
+                                        }
+                                    }
+                                @endphp
+                                <tr class="border-b border-black/5 dark:border-white/5 last:border-0"
+                                    x-show="matches({{ $i->ingredient_id }})">
+                                    <td class="px-3 sm:px-4 py-3">
+                                        <span class="font-medium">{{ $leadingWords }}<span class="whitespace-nowrap">{{ $lastWord }}{!! $badges !!}</span></span>
+                                    </td>
+                                    <td class="px-3 sm:px-4 py-3 text-woku-muted hidden md:table-cell">{{ $tabs[$i->category] ?? $i->category }}</td>
+                                    <td class="px-3 sm:px-4 py-3 text-right whitespace-nowrap">{{ $fmt($i->current_stock) }} {{ $i->unit }}</td>
+                                    <td class="px-3 sm:px-4 py-3 text-right text-woku-muted hidden sm:table-cell">{{ $fmt($i->stock_threshold) }}</td>
+                                    <td class="px-3 sm:px-4 py-3 text-right whitespace-nowrap">
+                                        @if ($showArchived)
+                                            <form method="POST" action="{{ route('inventory.unarchive', $i) }}" class="inline">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="woku-btn-ok">Restore</button>
+                                            </form>
+                                        @else
+                                            <button type="button" @click="openEdit({{ $i->ingredient_id }})" class="woku-btn-neutral mr-1.5">Edit</button>
+                                            <form method="POST" action="{{ route('inventory.archive', $i) }}" class="inline"
+                                                  onsubmit="return confirm('Archive this ingredient?')">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="woku-btn-warn">Archive</button>
+                                            </form>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5" class="px-4 py-8 text-center text-woku-muted">
+                                        @if ($outOnly)
+                                            Nothing is out of stock right now.
+                                        @elseif ($lowOnly)
+                                            Nothing is running low right now.
+                                        @elseif ($expiringOnly)
+                                            Nothing is close to expiring right now.
+                                        @elseif ($showArchived)
+                                            No archived ingredients.
+                                        @else
+                                            No ingredients in this view.
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforelse
+
+                            <tr x-show="query !== '' && visibleCount === 0" x-cloak>
+                                <td colspan="5" class="px-4 py-8 text-center text-woku-muted">
+                                    No ingredients match &ldquo;<span class="font-medium text-woku-ink dark:text-white" x-text="query"></span>&rdquo;.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {{-- Side panels — 1/3 on desktop, below the table on mobile.
+                 Independent of the table filters: always the same 10 rows. --}}
+            <div class="space-y-3 min-w-0">
+                @include('inventory._panel', [
+                    'key' => 'restocks',
+                    'title' => 'Recent Restocks',
+                    'items' => $recentRestocks,
+                    'kind' => 'restock',
+                    'card' => $card,
+                ])
+
+                @include('inventory._panel', [
+                    'key' => 'counts',
+                    'title' => 'Recent Counts',
+                    'items' => $recentCounts,
+                    'kind' => 'count',
+                    'card' => $card,
+                ])
+            </div>
         </div>
 
         @if ($lowOnly && $lowCans->isNotEmpty())

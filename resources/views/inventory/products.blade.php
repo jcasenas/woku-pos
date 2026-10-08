@@ -10,12 +10,9 @@
                 . 'dark:[color-scheme:dark]';
         $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
-
-        // Card outline bumped to match the Report module.
         $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/[0.08] dark:border-white/5';
-
         $modal = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
-               . 'w-full max-w-lg p-5 max-h-[90vh] overflow-y-auto';
+               . 'w-full max-w-lg p-4 sm:p-5 max-h-[90vh] overflow-y-auto';
         $pillOn = 'bg-woku-red text-white';
         $pillOff = 'bg-white dark:bg-woku-surface-dark text-woku-muted border border-black/5 dark:border-white/5';
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
@@ -55,6 +52,23 @@
             ]];
         });
 
+        $toppingsForJs = $toppings->mapWithKeys(function ($t) {
+            $recipe = $t->ingredients->map(fn ($ing) => [
+                'ingredient_id' => $ing->ingredient_id,
+                'name' => $ing->ingredient_name,
+                'unit' => $ing->unit,
+                'quantity' => (float) $ing->pivot->estimate_portion,
+            ])->values()->all();
+
+            return [$t->topping_id => [
+                'id' => $t->topping_id,
+                'name' => $t->topping_name,
+                'type' => $t->topping_type,
+                'price' => (float) $t->price,
+                'recipe' => $recipe,
+            ]];
+        });
+
         $modalAgain = old('_modal');
         $priceState = [
             'id' => $modalAgain === 'price' ? (old('price_id') ?: null) : null,
@@ -71,6 +85,8 @@
 
         $storeUrl = route('products.store');
         $priceUrl = route('products.price', ['menuItem' => '__ID__']);
+        $storeToppingUrl = route('products.toppings.store');
+        $updateToppingUrl = route('products.toppings.update', ['topping' => '__ID__']);
     @endphp
 
     @include('inventory._tabs')
@@ -85,40 +101,46 @@
 
     <div x-data="productsApp()">
 
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <div class="flex gap-2 overflow-x-auto pb-1">
+        {{-- Top bar: tab pills scroll horizontally on phones; action
+             buttons stack below or to the right depending on width. --}}
+        <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 mb-6">
+            <div class="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
                 @foreach ($tabs as $key => $tabLabel)
                     <a href="{{ route('products.index', array_filter(['category' => $key])) }}"
-                       class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition {{ ($filter ?? '') === $key ? $pillOn : $pillOff }}">
+                       class="px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition {{ ($filter ?? '') === $key ? $pillOn : $pillOff }}">
                         {{ $tabLabel }}
                     </a>
                 @endforeach
             </div>
 
-            <button type="button" @click="openAdd()" class="{{ $primary }}">+ Add Product</button>
+            <div class="flex flex-wrap items-center gap-2">
+                @if ($filter === 'toppings' || $filter === null)
+                    <button type="button" @click="openAddTopping()"
+                            class="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-3 sm:px-4 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red transition">
+                        + Add Topping
+                    </button>
+                @endif
+                @if ($filter !== 'toppings')
+                    <button type="button" @click="openAdd()" class="{{ $primary }}">+ Add Product</button>
+                @endif
+            </div>
         </div>
 
         @foreach ($menuItems->groupBy('category') as $category => $items)
-            {{-- Category header band — same treatment as the report's
-                 in-table category headings. Light band with a top and
-                 bottom border so it reads as a section divider rather
-                 than a floating text label. --}}
-            <div class="bg-woku-bg dark:bg-white/[0.04] border-y border-black/[0.06] dark:border-white/5 px-4 py-2 rounded-lg mb-2">
+            {{-- Category header band --}}
+            <div class="bg-woku-bg dark:bg-white/[0.04] border-y border-black/[0.06] dark:border-white/5 px-3 sm:px-4 py-2 rounded-lg mb-2">
                 <p class="text-xs font-semibold text-woku-muted uppercase tracking-wide">{{ $categoryLabels[$category] ?? $category }}</p>
             </div>
 
             <div class="{{ $card }} overflow-x-auto mb-6">
-                <table class="w-full text-sm">
+                <table class="w-full text-sm min-w-[600px]">
                     <thead>
-                        {{-- Column header row carries a light grey band so
-                             it reads as a header, not as another data row.
-                             Same treatment as Inventory and Reports. --}}
                         <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.06] border-b border-black/[0.08] dark:border-white/5">
-                            <th class="px-4 py-3 font-medium">Product</th>
-                            <th class="px-4 py-3 font-medium text-right">Price</th>
-                            <th class="px-4 py-3 font-medium">Can Make</th>
-                            <th class="px-4 py-3 font-medium">On the POS</th>
-                            <th class="px-4 py-3"></th>
+                            <th class="px-3 sm:px-4 py-3 font-medium">Product</th>
+                            <th class="px-3 sm:px-4 py-3 font-medium text-right">Price</th>
+                            <th class="px-3 sm:px-4 py-3 font-medium">Can Make</th>
+                            <th class="px-3 sm:px-4 py-3 font-medium">On the POS</th>
+                            <th class="px-3 sm:px-4 py-3"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -130,9 +152,9 @@
                                 $unavailable = $cap['unavailable'] ?? false;
                             @endphp
                             <tr class="border-b border-black/5 dark:border-white/5 last:border-0 {{ $item->is_active ? '' : 'opacity-60' }}">
-                                <td class="px-4 py-3 font-medium">{{ $item->menu_name }}</td>
-                                <td class="px-4 py-3 text-right text-woku-muted">₱{{ number_format($item->base_price, 2) }}</td>
-                                <td class="px-4 py-3">
+                                <td class="px-3 sm:px-4 py-3 font-medium">{{ $item->menu_name }}</td>
+                                <td class="px-3 sm:px-4 py-3 text-right text-woku-muted">₱{{ number_format($item->base_price, 2) }}</td>
+                                <td class="px-3 sm:px-4 py-3">
                                     @if ($unavailable)
                                         <span class="woku-badge-danger">Ingredient archived</span>
                                     @elseif ($cups === null)
@@ -146,14 +168,14 @@
                                         @endif
                                     @endif
                                 </td>
-                                <td class="px-4 py-3">
+                                <td class="px-3 sm:px-4 py-3">
                                     @if ($item->is_active)
                                         <span class="woku-badge-ok">Enabled</span>
                                     @else
                                         <span class="woku-badge-neutral">Disabled</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <td class="px-3 sm:px-4 py-3 text-right whitespace-nowrap">
                                     <button type="button" @click="openView({{ $item->menu_item_id }})" class="woku-btn-neutral mr-1.5">View</button>
                                     <button type="button" @click="openPrice({{ $item->menu_item_id }})" class="woku-btn-neutral mr-1.5">Edit Price</button>
                                     <form method="POST" action="{{ route('products.toggle', $item) }}" class="inline">
@@ -170,20 +192,20 @@
         @endforeach
 
         @if ($filter === null || $filter === 'toppings')
-            {{-- Toppings category band — same treatment. --}}
-            <div class="bg-woku-bg dark:bg-white/[0.04] border-y border-black/[0.06] dark:border-white/5 px-4 py-2 rounded-lg mb-2">
+            <div class="bg-woku-bg dark:bg-white/[0.04] border-y border-black/[0.06] dark:border-white/5 px-3 sm:px-4 py-2 rounded-lg mb-2">
                 <p class="text-xs font-semibold text-woku-muted uppercase tracking-wide">Toppings</p>
             </div>
 
             <div class="{{ $card }} overflow-x-auto">
-                <table class="w-full text-sm">
+                <table class="w-full text-sm min-w-[720px]">
                     <thead>
                         <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.06] border-b border-black/[0.08] dark:border-white/5">
-                            <th class="px-4 py-3 font-medium">Topping</th>
-                            <th class="px-4 py-3 font-medium text-right">Price</th>
-                            <th class="px-4 py-3 font-medium">Can Serve</th>
-                            <th class="px-4 py-3 font-medium">On the POS</th>
-                            <th class="px-4 py-3"></th>
+                            <th class="px-3 sm:px-4 py-3 font-medium">Topping</th>
+                            <th class="px-3 sm:px-4 py-3 font-medium">Type</th>
+                            <th class="px-3 sm:px-4 py-3 font-medium text-right">Price</th>
+                            <th class="px-3 sm:px-4 py-3 font-medium">Can Serve</th>
+                            <th class="px-3 sm:px-4 py-3 font-medium">On the POS</th>
+                            <th class="px-3 sm:px-4 py-3"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -195,9 +217,10 @@
                                 $unavailable = $cap['unavailable'] ?? false;
                             @endphp
                             <tr class="border-b border-black/5 dark:border-white/5 last:border-0 {{ $topping->is_active ? '' : 'opacity-60' }}">
-                                <td class="px-4 py-3 font-medium">{{ $topping->topping_name }}</td>
-                                <td class="px-4 py-3 text-right text-woku-muted">₱{{ number_format($topping->price, 2) }}</td>
-                                <td class="px-4 py-3">
+                                <td class="px-3 sm:px-4 py-3 font-medium">{{ $topping->topping_name }}</td>
+                                <td class="px-3 sm:px-4 py-3 text-woku-muted capitalize">{{ $topping->topping_type }}</td>
+                                <td class="px-3 sm:px-4 py-3 text-right text-woku-muted">₱{{ number_format($topping->price, 2) }}</td>
+                                <td class="px-3 sm:px-4 py-3">
                                     @if ($unavailable)
                                         <span class="woku-badge-danger">Ingredient archived</span>
                                     @elseif ($servings === null)
@@ -211,14 +234,15 @@
                                         @endif
                                     @endif
                                 </td>
-                                <td class="px-4 py-3">
+                                <td class="px-3 sm:px-4 py-3">
                                     @if ($topping->is_active)
                                         <span class="woku-badge-ok">Enabled</span>
                                     @else
                                         <span class="woku-badge-neutral">Disabled</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-right">
+                                <td class="px-3 sm:px-4 py-3 text-right whitespace-nowrap">
+                                    <button type="button" @click="openEditTopping({{ $topping->topping_id }})" class="woku-btn-neutral mr-1.5">Edit</button>
                                     <form method="POST" action="{{ route('products.toppings.toggle', $topping) }}" class="inline">
                                         @csrf
                                         @method('PATCH')
@@ -232,8 +256,8 @@
             </div>
         @endif
 
-        {{-- View product modal (read-only) --}}
-        <div x-show="viewOpen" style="display: none;"
+        {{-- View product modal --}}
+        <div x-show="viewOpen" x-cloak style="display: none;"
              class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4"
              @click.self="viewOpen = false" @keydown.escape.window="viewOpen = false">
             <div class="{{ $modal }}" style="max-width: 36rem;">
@@ -317,8 +341,8 @@
         </div>
 
         {{-- Edit price modal --}}
-        <div x-show="priceOpen" style="display: none;"
-             class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        <div x-show="priceOpen" x-cloak style="display: none;"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4"
              @click.self="priceOpen = false" @keydown.escape.window="priceOpen = false">
             <form method="POST" :action="priceAction" class="{{ $modal }}">
                 @csrf
@@ -344,8 +368,8 @@
         </div>
 
         {{-- Add product modal --}}
-        <div x-show="addOpen" style="display: none;"
-             class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        <div x-show="addOpen" x-cloak style="display: none;"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4"
              @click.self="addOpen = false" @keydown.escape.window="addOpen = false">
             <form method="POST" action="{{ $storeUrl }}" class="{{ $modal }}" style="max-width: 36rem;">
                 @csrf
@@ -359,7 +383,7 @@
                         <input type="text" name="menu_name" x-model="add.name" required maxlength="100" class="{{ $input }}">
                     </div>
 
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="{{ $label }}">Category</label>
                             <select name="category" x-model="add.category" class="{{ $select }}">
@@ -387,14 +411,14 @@
                         <div class="space-y-2">
                             <template x-for="(line, index) in add.recipe" :key="index">
                                 <div class="flex items-center gap-2">
-                                    <select :name="'recipe[' + index + '][ingredient_id]'" x-model="line.ingredient_id" class="{{ $select }}">
+                                    <select :name="'recipe[' + index + '][ingredient_id]'" x-model="line.ingredient_id" class="{{ $select }} min-w-0 flex-1">
                                         <option value="" class="{{ $option }}">Ingredient&hellip;</option>
                                         <template x-for="ing in ingredients" :key="ing.id">
                                             <option :value="ing.id" x-text="ing.name + ' (' + ing.unit + ')'" class="{{ $option }}"></option>
                                         </template>
                                     </select>
                                     <input type="number" step="any" min="0" placeholder="Qty" :name="'recipe[' + index + '][quantity]'"
-                                           x-model="line.quantity" class="{{ $input }}" style="width: 7rem;">
+                                           x-model="line.quantity" class="{{ $input }} w-20 shrink-0">
                                     <button type="button" @click="add.recipe.splice(index, 1)" aria-label="Remove ingredient"
                                             class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-woku-red hover:bg-red-50">
                                         <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -410,11 +434,77 @@
                     </div>
                 </div>
 
-                <div class="flex justify-end gap-2 mt-5">
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 mt-5">
                     <button type="button" @click="addOpen = false"
-                            class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
+                            class="w-full sm:w-auto px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
                     <button type="submit"
-                            class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">Save</button>
+                            class="w-full sm:w-auto px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">Save</button>
+                </div>
+            </form>
+        </div>
+
+        {{-- Add / Edit Topping modal --}}
+        <div x-show="toppingOpen" x-cloak style="display: none;"
+             class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4"
+             @click.self="toppingOpen = false" @keydown.escape.window="toppingOpen = false">
+            <form method="POST" :action="toppingAction" class="{{ $modal }}" style="max-width: 36rem;">
+                @csrf
+                <template x-if="topping.id">
+                    <input type="hidden" name="_method" value="PUT">
+                </template>
+
+                <h3 class="font-semibold mb-4" x-text="topping.id ? 'Edit Topping' : 'Add Topping'"></h3>
+
+                <div class="space-y-3">
+                    <div>
+                        <label class="{{ $label }}">Name</label>
+                        <input type="text" name="topping_name" x-model="topping.name" required maxlength="50" class="{{ $input }}">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="{{ $label }}">Type</label>
+                            <select name="topping_type" x-model="topping.type" class="{{ $select }}">
+                                <option value="base" class="{{ $option }}">Base</option>
+                                <option value="extra" class="{{ $option }}">Extra</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="{{ $label }}">Price (₱)</label>
+                            <input type="number" step="any" min="0" name="price" x-model="topping.price" required class="{{ $input }}">
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="{{ $label }}">Recipe (per serving)</p>
+                        <div class="space-y-2">
+                            <template x-for="(line, index) in topping.recipe" :key="index">
+                                <div class="flex items-center gap-2">
+                                    <select :name="'recipe[' + index + '][ingredient_id]'" x-model="line.ingredient_id" class="{{ $select }} min-w-0 flex-1">
+                                        <option value="" class="{{ $option }}">Ingredient&hellip;</option>
+                                        <template x-for="ing in toppingIngredients" :key="ing.id">
+                                            <option :value="ing.id" x-text="ing.name + ' (' + ing.unit + ')'" class="{{ $option }}"></option>
+                                        </template>
+                                    </select>
+                                    <input type="number" step="any" min="0" placeholder="Qty" :name="'recipe[' + index + '][quantity]'"
+                                           x-model="line.quantity" class="{{ $input }} w-20 shrink-0">
+                                    <button type="button" @click="topping.recipe.splice(index, 1)" aria-label="Remove ingredient"
+                                            class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-woku-red hover:bg-red-50">
+                                        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                                    </button>
+                                </div>
+                            </template>
+                        </div>
+                        <button type="button" @click="topping.recipe.push({ ingredient_id: '', quantity: '' })"
+                                class="mt-2 text-xs text-woku-muted dark:text-white/70 hover:text-woku-red">+ Add Ingredient</button>
+                    </div>
+                </div>
+
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 mt-5">
+                    <button type="button" @click="toppingOpen = false"
+                            class="w-full sm:w-auto px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
+                    <button type="submit"
+                            class="w-full sm:w-auto px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">Save</button>
                 </div>
             </form>
         </div>
@@ -424,17 +514,32 @@
         document.addEventListener('alpine:init', () => {
             Alpine.data('productsApp', () => ({
                 items: @json($itemsForJs),
+                toppings: @json($toppingsForJs),
                 ingredients: @json($allIngredientsForJs),
+                toppingIngredients: @json($toppingIngredients->map(fn ($i) => ['id' => $i->ingredient_id, 'name' => $i->ingredient_name, 'unit' => $i->unit])),
+
                 viewOpen: false,
                 priceOpen: @json($modalAgain === 'price'),
                 addOpen: @json($modalAgain === 'add'),
+                toppingOpen: @json($modalAgain === 'topping'),
+
                 view: { id: null, name: '', category_label: '', base_price: 0, has_toppings: false, is_active: true, recipe: [], can_make: null, can_make_limiting: null, unavailable: false },
                 price: @json($priceState),
                 add: @json($addState),
+                topping: { id: null, name: '', type: 'base', price: '', recipe: [{ ingredient_id: '', quantity: '' }] },
+
                 priceUrl: @json($priceUrl),
+                storeToppingUrl: @json($storeToppingUrl),
+                updateToppingUrl: @json($updateToppingUrl),
 
                 get priceAction() {
                     return this.priceUrl.replace('__ID__', this.price.id);
+                },
+
+                get toppingAction() {
+                    return this.topping.id
+                        ? this.updateToppingUrl.replace('__ID__', this.topping.id)
+                        : this.storeToppingUrl;
                 },
 
                 openView(id) {
@@ -453,6 +558,33 @@
                         recipe: [{ ingredient_id: '', quantity: '' }],
                     };
                     this.addOpen = true;
+                },
+
+                openAddTopping() {
+                    this.topping = {
+                        id: null,
+                        name: '',
+                        type: 'base',
+                        price: '',
+                        recipe: [{ ingredient_id: '', quantity: '' }],
+                    };
+                    this.toppingOpen = true;
+                },
+
+                openEditTopping(id) {
+                    const t = this.toppings[id];
+                    if (! t) return;
+
+                    this.topping = {
+                        id: t.id,
+                        name: t.name,
+                        type: t.type,
+                        price: t.price,
+                        recipe: t.recipe.length
+                            ? t.recipe.map(r => ({ ingredient_id: r.ingredient_id, quantity: r.quantity }))
+                            : [{ ingredient_id: '', quantity: '' }],
+                    };
+                    this.toppingOpen = true;
                 },
             }));
         });

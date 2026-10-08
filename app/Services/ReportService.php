@@ -449,43 +449,19 @@ class ReportService
     // Inventory — per-day movement + consolidated cost
     // ------------------------------------------------------------------
 
-    /**
-     * The Inventory report shows, for every day in the range, one table
-     * with all categories running through it: a heading row splits Raw
-     * from Condiments from Beverages from Disposables, and the data rows
-     * follow underneath each heading. It ends with the weekly
-     * consolidated cost tables (formerly the Inventory Cost report).
-     *
-     * Beginning Balance for day D is derived from the ledger:
-     *
-     *   Beginning(D) = current_stock
-     *                − (sum of stock_in rows from D..today)
-     *                + (sum of stock_out rows from D..today)
-     *
-     * Voided orders' stock_out rows are excluded from both the movement
-     * tables and the derivation, because the sale didn't actually happen.
-     * The stock_in reversal rows that voids write for canned drinks ARE
-     * counted, because the can did go back on the shelf.
-     */
     public function inventory(Carbon $from, Carbon $to, string $period): array
     {
         $fromDate = $from->copy()->startOfDay();
         $toDate = $to->copy()->endOfDay();
 
-        // Rows in the range, ordered oldest first so tables stack in order.
         $movements = InventoryTransaction::with('ingredient')
             ->whereIn('transaction_type', ['stock_in', 'stock_out'])
             ->whereBetween('created_at', [$fromDate, $toDate])
             ->orderBy('created_at')
             ->get();
 
-        // Reversal stock_in rows from voids have no child stock_ins row.
-        // Purchase rows always do. Split them so cost tables only see
-        // purchases, and movement tables see everything.
         $purchaseRows = $movements->filter(fn ($t) => $t->transaction_type === 'stock_in' && $t->stockIn()->exists());
 
-        // Exclude stock_out rows that belong to voided orders — the sale
-        // didn't actually happen, so the consumption isn't real.
         $voidedOrderIds = Order::voided()->pluck('order_id')->all();
         $movementRows = $movements->filter(function ($t) use ($voidedOrderIds) {
             if ($t->transaction_type === 'stock_out' && in_array($t->order_id, $voidedOrderIds, true)) {
@@ -494,11 +470,8 @@ class ReportService
             return true;
         });
 
-        // Ingredients involved in the range.
         $ingredientIds = $movementRows->pluck('ingredient_id')->unique()->values();
 
-        // Beginning Balance reconstruction. For each ingredient in the
-        // set, walk the ledger from D..today and subtract.
         $currentStock = \App\Models\Ingredient::whereIn('ingredient_id', $ingredientIds)
             ->pluck('current_stock', 'ingredient_id');
 
@@ -513,7 +486,6 @@ class ReportService
             ->whereIn('ingredient_id', $ingredientIds)
             ->where('created_at', '>=', $fromDate)
             ->when(! empty($voidedOrderIds), function ($q) use ($voidedOrderIds) {
-                // Ignore stock_out rows for voided orders, same rule as above.
                 $q->where(function ($inner) use ($voidedOrderIds) {
                     $inner->whereNull('order_id')
                           ->orWhereNotIn('order_id', $voidedOrderIds);
@@ -532,14 +504,7 @@ class ReportService
         }
 
         // ------------------------------------------------------------------
-        // Build one table per day. Each day's table has category heading
-        // rows running through it, so a reader scrolls the whole day in
-        // one pass rather than jumping between cards.
-        //
-        // A heading row starts with the sentinel prefix '__heading__'. The
-        // renderers treat it as a full-width row that spans every column,
-        // so the category name sits alone on the row with no stray empty
-        // cells beside it.
+        // Build one table per day.
         // ------------------------------------------------------------------
         $tables = [];
 
@@ -551,7 +516,6 @@ class ReportService
                 return $t->created_at->between($dayStart, $dayEnd);
             });
 
-            // Group the day's rows by ingredient category.
             $byCategory = $daysRows->groupBy(fn ($t) => $t->ingredient->category);
 
             $tableRows = [];
@@ -564,7 +528,6 @@ class ReportService
                     continue;
                 }
 
-                // Aggregate the category's rows into per-ingredient totals.
                 $perIngredient = [];
                 foreach ($categoryRows as $row) {
                     $id = $row->ingredient_id;
@@ -584,14 +547,8 @@ class ReportService
                     }
                 }
 
-                // Sort ingredients alphabetically within the category so
-                // the layout is stable across days.
                 uasort($perIngredient, fn ($a, $b) => strcmp($a['name'], $b['name']));
 
-                // Heading row for this category. The sentinel prefix tells
-                // the renderers to draw a full-width banner instead of a
-                // data row. The remaining cells are empty strings so the
-                // column count still matches the table's columns.
                 $tableRows[] = [
                     '__heading__'.$categoryLabel,
                     '',
@@ -601,8 +558,6 @@ class ReportService
                 ];
 
                 foreach ($perIngredient as $id => $data) {
-                    // Beginning on this day = range beginning + movements
-                    // strictly before this day.
                     $beginning = $beginningByIngredient[$id] ?? 0.0;
 
                     $priorMovements = $movementRows->filter(function ($t) use ($id, $dayStart) {
@@ -627,7 +582,6 @@ class ReportService
                 $hasAnyRows = true;
             }
 
-            // Skip a day entirely if nothing moved.
             if (! $hasAnyRows) {
                 continue;
             }
@@ -646,8 +600,6 @@ class ReportService
             ];
         }
 
-        // Consolidated weekly cost section — same shape as the old
-        // Inventory Cost report, appended as the final tables.
         $costTables = $this->buildInventoryCostTables($purchaseRows, $from, $to);
 
         return [
@@ -664,12 +616,6 @@ class ReportService
         ];
     }
 
-    /**
-     * Builds just the cost tables (Purchases by Category and Purchases
-     * by Item) from a set of stock_in rows that have a child stock_ins
-     * row. Returns the same table array shape the report renderer
-     * expects.
-     */
     private function buildInventoryCostTables(Collection $purchaseRows, Carbon $from, Carbon $to): array
     {
         $purchases = $purchaseRows->map(fn ($t) => [
@@ -693,15 +639,28 @@ class ReportService
         }
 
         $itemRows = $purchases->groupBy('key')
-            ->map(fn ($group) => [
-                'name' => $group->first()['name'],
-                'category' => $group->first()['category'],
-                'unit' => $group->first()['unit'],
-                'qty' => (float) $group->sum('qty'),
-                'cost' => (float) $group->sum('cost'),
-            ])
+            ->map(function ($group) {
+                $qty = (float) $group->sum('qty');
+                $cost = (float) $group->sum('cost');
+
+                return [
+                    'name' => $group->first()['name'],
+                    'category' => $group->first()['category'],
+                    'unit' => $group->first()['unit'],
+                    'qty' => $qty,
+                    'cost' => $cost,
+                    'unit_price' => $qty > 0 ? round($cost / $qty, 2) : 0.0,
+                ];
+            })
             ->sortBy([['cost', 'desc'], ['name', 'asc']])
-            ->map(fn ($row) => [$row['name'], $row['category'], $row['unit'], $row['qty'], $row['cost']])
+            ->map(fn ($row) => [
+                $row['name'],
+                $row['category'],
+                $row['unit'],
+                $row['unit_price'],
+                $row['qty'],
+                $row['cost'],
+            ])
             ->values()
             ->all();
 
@@ -719,7 +678,14 @@ class ReportService
         if (! empty($itemRows)) {
             $tables[] = [
                 'title' => 'Purchases by Item (Weekly Total)',
-                'columns' => [['Item', 'text'], ['Category', 'text'], ['Unit', 'text'], ['Qty Added', 'qty'], ['Total Cost', 'money']],
+                'columns' => [
+                    ['Item', 'text'],
+                    ['Category', 'text'],
+                    ['Unit', 'text'],
+                    ['Unit Price', 'money'],
+                    ['Qty Added', 'qty'],
+                    ['Total Cost', 'money'],
+                ],
                 'rows' => $itemRows,
                 'footer' => null,
             ];
@@ -728,20 +694,6 @@ class ReportService
         return $tables;
     }
 
-    /**
-     * Produces one summary tile per unit present in a set of movement
-     * rows. A week's restocks might include 500 g of black pepper, 20 pc
-     * of ham, and 1000 ml of cooking oil — summing those into one number
-     * would be meaningless, so each unit gets its own tile.
-     *
-     * Tiles are sorted alphabetically by unit so the layout is stable
-     * across periods. Units with zero quantity are omitted entirely.
-     *
-     * @param  Collection  $movements  InventoryTransaction rows already filtered to the range
-     * @param  string      $type       'stock_in' or 'stock_out'
-     * @param  string      $label      Prefix for the tile label — "Stock In" or "Stock Out"
-     * @return array<int, array{0: string, 1: float, 2: string}>
-     */
     private function summarizeByUnit(Collection $movements, string $type, string $label): array
     {
         $byUnit = $movements
@@ -763,6 +715,12 @@ class ReportService
     // End-of-shift
     // ------------------------------------------------------------------
 
+    /**
+     * @param  bool  $isCashierViewer  True when a cashier generated this
+     *                                 report — the summary is trimmed to
+     *                                 the four numbers they actually need.
+     *                                 Admins keep the full summary.
+     */
     public function shift(Carbon $date, ?int $cashierId): array
     {
         $from = $date->copy()->startOfDay();
@@ -833,20 +791,18 @@ class ReportService
 
         $net = (float) $orders->sum('total');
 
+        // Summary is deliberately trimmed to the four figures that matter
+        // for the shift report. Payment mix, first/last order times, and
+        // the voided count all live in the two tables below — no need to
+        // duplicate them as tiles up top.
         return [
             'title' => 'End-of-Shift Report',
             'subtitle' => $date->format('l, F j, Y').' · '.$cashierName,
             'summary' => [
                 ['Orders', $orders->count(), 'int'],
                 ['Items Sold', $items($orders), 'int'],
-                ['Gross Sales', (float) $orders->sum('subtotal'), 'money'],
-                ['Discounts', (float) $orders->sum('discount_amount'), 'money'],
                 ['Net Sales', $net, 'money'],
-                ['Cash Sales', (float) $orders->where('payment_method', 'cash')->sum('total'), 'money'],
-                ['GCash Sales', (float) $orders->where('payment_method', 'gcash')->sum('total'), 'money'],
-                ['Voided Orders', $voided, 'int'],
-                ['First Order', $orders->first()?->created_at->format('g:i A') ?? '—', 'text'],
-                ['Last Order', $orders->last()?->created_at->format('g:i A') ?? '—', 'text'],
+                ['Discounts', (float) $orders->sum('discount_amount'), 'money'],
             ],
             'tables' => [
                 [

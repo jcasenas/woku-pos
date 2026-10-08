@@ -22,9 +22,7 @@
         $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
 
-        // Card outline bumped to match the Report module — 8% black in
-        // light mode so cards read as distinct panels from the page
-        // background, same as the report cards.
+        // Card outline bumped to match the Report module.
         $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/[0.08] dark:border-white/5';
 
         $modal = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
@@ -139,7 +137,7 @@
             <div class="inv-filters">
                 <?php $__currentLoopData = $tabs; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $key => $tabLabel): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                     <a href="<?php echo e(route('inventory.index', array_filter(['category' => $key, 'archived' => $showArchived ? 1 : null, 'stock' => $stockParam]))); ?>"
-                       class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition <?php echo e(($category ?? '') === $key ? $pillOn : $pillOff); ?>">
+                       class="px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition <?php echo e(($category ?? '') === $key ? $pillOn : $pillOff); ?>">
                         <?php echo e($tabLabel); ?>
 
                     </a>
@@ -154,7 +152,7 @@
                                    <?php echo e($stockFilterActive
                                         ? 'is-on'
                                         : 'border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red'); ?>">
-                        <span>Show:&nbsp;<span class="font-semibold"><?php echo e($stockTriggerLabel); ?></span></span>
+                        <span class="hidden sm:inline">Show:&nbsp;</span><span class="font-semibold"><?php echo e($stockTriggerLabel); ?></span>
                         <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 transition-transform" :class="open ? 'rotate-180' : ''"
                              fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M6 9l6 6 6-6"/>
@@ -198,13 +196,13 @@
                 </div>
             </div>
 
-            <div class="inv-actions">
+            <div class="inv-actions flex-wrap">
                 <button type="button" @click="openAdd()"
-                        class="px-4 py-2 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red">
+                        class="px-3 sm:px-4 py-2 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red">
                     + Add Ingredient
                 </button>
                 <a href="<?php echo e(route('inventory.restock')); ?>"
-                   class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
+                   class="px-3 sm:px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
                     Restock
                 </a>
             </div>
@@ -213,28 +211,6 @@
         <?php if($viewLabel): ?>
             <p class="mb-4 text-sm text-woku-muted"><?php echo e($viewLabel); ?></p>
         <?php endif; ?>
-
-        
-        <div class="<?php echo e($card); ?> p-4 sm:p-5 mb-5">
-            <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent restocks</p>
-            <div class="space-y-2 text-sm">
-                <?php $__empty_1 = true; $__currentLoopData = $recentRestocks; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $t): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
-                    <div class="flex flex-wrap justify-between gap-x-3 gap-y-1">
-                        <span class="min-w-0">
-                            <?php echo e($t->ingredient?->ingredient_name ?? '—'); ?>
-
-                            <span class="text-woku-muted">+<?php echo e($fmt($t->quantity)); ?> <?php echo e($t->unit); ?></span>
-                        </span>
-                        <span class="text-xs text-woku-muted whitespace-nowrap">
-                            <?php echo e($t->transaction_date->format('M j')); ?> &middot; <?php echo e($t->user?->name ?? '—'); ?>
-
-                        </span>
-                    </div>
-                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
-                    <p class="text-woku-muted">Nothing yet.</p>
-                <?php endif; ?>
-            </div>
-        </div>
 
         <div class="mb-4">
             <div class="relative max-w-md">
@@ -257,90 +233,131 @@
             </div>
         </div>
 
-        <div class="<?php echo e($card); ?> overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    
-                    <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.04] border-b border-black/[0.08] dark:border-white/5">
-                        <th class="px-4 py-3 font-medium">Ingredient</th>
-                        <th class="px-4 py-3 font-medium hidden md:table-cell">Category</th>
-                        <th class="px-4 py-3 font-medium text-right">On hand</th>
-                        <th class="px-4 py-3 font-medium text-right hidden sm:table-cell">Min</th>
-                        <th class="px-4 py-3"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php $__empty_1 = true; $__currentLoopData = $ingredients; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $i): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
-                        <?php
-                            $out = (float) $i->current_stock <= 0;
-                            $low = ! $out && $i->isLowStock();
-                            $daysToExpiry = $expiryWarnings[$i->ingredient_id] ?? null;
-                        ?>
-                        <tr class="border-b border-black/5 dark:border-white/5 last:border-0"
-                            x-show="matches(<?php echo e($i->ingredient_id); ?>)">
-                            <td class="px-4 py-3">
-                                <span class="font-medium"><?php echo e($i->ingredient_name); ?></span>
-                                <?php if($out): ?>
-                                    <span class="ml-1.5 woku-badge-danger">Out of stock</span>
-                                <?php elseif($low): ?>
-                                    <span class="ml-1.5 woku-badge-warn">Low</span>
-                                <?php endif; ?>
-                                <?php if(! is_null($daysToExpiry)): ?>
-                                    <?php if($daysToExpiry < 0): ?>
-                                        <span class="ml-1.5 woku-badge-danger">Expired</span>
-                                    <?php elseif($daysToExpiry === 0): ?>
-                                        <span class="ml-1.5 woku-badge-warn">Expires today</span>
-                                    <?php else: ?>
-                                        <span class="ml-1.5 woku-badge-warn"><?php echo e($daysToExpiry); ?>d to expiry</span>
-                                    <?php endif; ?>
-                                <?php endif; ?>
-                            </td>
-                            <td class="px-4 py-3 text-woku-muted hidden md:table-cell"><?php echo e($tabs[$i->category] ?? $i->category); ?></td>
-                            <td class="px-4 py-3 text-right whitespace-nowrap"><?php echo e($fmt($i->current_stock)); ?> <?php echo e($i->unit); ?></td>
-                            <td class="px-4 py-3 text-right text-woku-muted hidden sm:table-cell"><?php echo e($fmt($i->stock_threshold)); ?></td>
-                            <td class="px-4 py-3 text-right whitespace-nowrap">
-                                <?php if($showArchived): ?>
-                                    <form method="POST" action="<?php echo e(route('inventory.unarchive', $i)); ?>" class="inline">
-                                        <?php echo csrf_field(); ?>
-                                        <?php echo method_field('PATCH'); ?>
-                                        <button type="submit" class="woku-btn-ok">Restore</button>
-                                    </form>
-                                <?php else: ?>
-                                    <button type="button" @click="openEdit(<?php echo e($i->ingredient_id); ?>)" class="woku-btn-neutral mr-1.5">Edit</button>
-                                    <form method="POST" action="<?php echo e(route('inventory.archive', $i)); ?>" class="inline"
-                                          onsubmit="return confirm('Archive this ingredient?')">
-                                        <?php echo csrf_field(); ?>
-                                        <?php echo method_field('PATCH'); ?>
-                                        <button type="submit" class="woku-btn-warn">Archive</button>
-                                    </form>
-                                <?php endif; ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
-                        <tr>
-                            <td colspan="5" class="px-4 py-8 text-center text-woku-muted">
-                                <?php if($outOnly): ?>
-                                    Nothing is out of stock right now.
-                                <?php elseif($lowOnly): ?>
-                                    Nothing is running low right now.
-                                <?php elseif($expiringOnly): ?>
-                                    Nothing is close to expiring right now.
-                                <?php elseif($showArchived): ?>
-                                    No archived ingredients.
-                                <?php else: ?>
-                                    No ingredients in this view.
-                                <?php endif; ?>
-                            </td>
-                        </tr>
-                    <?php endif; ?>
+        
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
 
-                    <tr x-show="query !== '' && visibleCount === 0" x-cloak>
-                        <td colspan="5" class="px-4 py-8 text-center text-woku-muted">
-                            No ingredients match &ldquo;<span class="font-medium text-woku-ink dark:text-white" x-text="query"></span>&rdquo;.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+            
+            <div class="lg:col-span-2 min-w-0">
+                <div class="<?php echo e($card); ?> overflow-x-auto">
+                    <table class="w-full text-sm min-w-[520px]">
+                        <thead>
+                            <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.04] border-b border-black/[0.08] dark:border-white/5">
+                                <th class="px-3 sm:px-4 py-3 font-medium">Ingredient</th>
+                                <th class="px-3 sm:px-4 py-3 font-medium hidden md:table-cell">Category</th>
+                                <th class="px-3 sm:px-4 py-3 font-medium text-right">On hand</th>
+                                <th class="px-3 sm:px-4 py-3 font-medium text-right hidden sm:table-cell">Min</th>
+                                <th class="px-3 sm:px-4 py-3"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php $__empty_1 = true; $__currentLoopData = $ingredients; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $i): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+                                <?php
+                                    $out = (float) $i->current_stock <= 0;
+                                    $low = ! $out && $i->isLowStock();
+                                    $daysToExpiry = $expiryWarnings[$i->ingredient_id] ?? null;
+
+                                    // Split the name so the last word can be glued to any
+                                    // trailing badges. Leading words carry their own trailing
+                                    // space so no stray whitespace nodes sneak in.
+                                    $nameWords = preg_split('/\s+/', trim($i->ingredient_name));
+                                    $lastWord = array_pop($nameWords);
+                                    $leadingWords = $nameWords ? implode(' ', $nameWords).' ' : '';
+
+                                    // Build the badges as a plain string. Inlining Blade
+                                    // @if/@endif directives inside a single <td> line lets
+                                    // the parser mis-match which @endif closes which @if,
+                                    // and any newline between the last word and the first
+                                    // badge renders as a collapsing space on desktop.
+                                    $badges = '';
+
+                                    if ($out) {
+                                        $badges .= '<span class="ml-1.5 woku-badge-danger">Out of stock</span>';
+                                    } elseif ($low) {
+                                        $badges .= '<span class="ml-1.5 woku-badge-warn">Low</span>';
+                                    }
+
+                                    if (! is_null($daysToExpiry)) {
+                                        if ($daysToExpiry < 0) {
+                                            $badges .= '<span class="ml-1.5 woku-badge-danger">Expired</span>';
+                                        } elseif ($daysToExpiry === 0) {
+                                            $badges .= '<span class="ml-1.5 woku-badge-warn">Expires today</span>';
+                                        } else {
+                                            $badges .= '<span class="ml-1.5 woku-badge-warn">'.e($daysToExpiry).'d to expiry</span>';
+                                        }
+                                    }
+                                ?>
+                                <tr class="border-b border-black/5 dark:border-white/5 last:border-0"
+                                    x-show="matches(<?php echo e($i->ingredient_id); ?>)">
+                                    <td class="px-3 sm:px-4 py-3">
+                                        <span class="font-medium"><?php echo e($leadingWords); ?><span class="whitespace-nowrap"><?php echo e($lastWord); ?><?php echo $badges; ?></span></span>
+                                    </td>
+                                    <td class="px-3 sm:px-4 py-3 text-woku-muted hidden md:table-cell"><?php echo e($tabs[$i->category] ?? $i->category); ?></td>
+                                    <td class="px-3 sm:px-4 py-3 text-right whitespace-nowrap"><?php echo e($fmt($i->current_stock)); ?> <?php echo e($i->unit); ?></td>
+                                    <td class="px-3 sm:px-4 py-3 text-right text-woku-muted hidden sm:table-cell"><?php echo e($fmt($i->stock_threshold)); ?></td>
+                                    <td class="px-3 sm:px-4 py-3 text-right whitespace-nowrap">
+                                        <?php if($showArchived): ?>
+                                            <form method="POST" action="<?php echo e(route('inventory.unarchive', $i)); ?>" class="inline">
+                                                <?php echo csrf_field(); ?>
+                                                <?php echo method_field('PATCH'); ?>
+                                                <button type="submit" class="woku-btn-ok">Restore</button>
+                                            </form>
+                                        <?php else: ?>
+                                            <button type="button" @click="openEdit(<?php echo e($i->ingredient_id); ?>)" class="woku-btn-neutral mr-1.5">Edit</button>
+                                            <form method="POST" action="<?php echo e(route('inventory.archive', $i)); ?>" class="inline"
+                                                  onsubmit="return confirm('Archive this ingredient?')">
+                                                <?php echo csrf_field(); ?>
+                                                <?php echo method_field('PATCH'); ?>
+                                                <button type="submit" class="woku-btn-warn">Archive</button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
+                                <tr>
+                                    <td colspan="5" class="px-4 py-8 text-center text-woku-muted">
+                                        <?php if($outOnly): ?>
+                                            Nothing is out of stock right now.
+                                        <?php elseif($lowOnly): ?>
+                                            Nothing is running low right now.
+                                        <?php elseif($expiringOnly): ?>
+                                            Nothing is close to expiring right now.
+                                        <?php elseif($showArchived): ?>
+                                            No archived ingredients.
+                                        <?php else: ?>
+                                            No ingredients in this view.
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endif; ?>
+
+                            <tr x-show="query !== '' && visibleCount === 0" x-cloak>
+                                <td colspan="5" class="px-4 py-8 text-center text-woku-muted">
+                                    No ingredients match &ldquo;<span class="font-medium text-woku-ink dark:text-white" x-text="query"></span>&rdquo;.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            
+            <div class="space-y-3 min-w-0">
+                <?php echo $__env->make('inventory._panel', [
+                    'key' => 'restocks',
+                    'title' => 'Recent Restocks',
+                    'items' => $recentRestocks,
+                    'kind' => 'restock',
+                    'card' => $card,
+                ], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+
+                <?php echo $__env->make('inventory._panel', [
+                    'key' => 'counts',
+                    'title' => 'Recent Counts',
+                    'items' => $recentCounts,
+                    'kind' => 'count',
+                    'card' => $card,
+                ], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+            </div>
         </div>
 
         <?php if($lowOnly && $lowCans->isNotEmpty()): ?>

@@ -35,6 +35,8 @@ class AuditLog extends Model
         'product.price_changed' => 'Price changed',
         'product.enabled' => 'Product enabled',
         'product.disabled' => 'Product disabled',
+        'topping.created' => 'Topping added',
+        'topping.updated' => 'Topping edited',
         'topping.enabled' => 'Topping enabled',
         'topping.disabled' => 'Topping disabled',
         'user.created' => 'User added',
@@ -76,6 +78,15 @@ class AuditLog extends Model
                 report($e);
             }
         }
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $log) {
+            if (empty($log->created_at)) {
+                $log->created_at = now();
+            }
+        });
     }
 
     public function label(): string

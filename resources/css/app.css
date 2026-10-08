@@ -95,7 +95,8 @@ input[type="number"] {
    ------------------------------------------------------------------ */
 @layer components {
     .woku-badge {
-        @apply inline-flex items-center text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded;
+        @apply inline-flex items-center align-middle
+            text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded;
     }
 
     .woku-badge-danger {

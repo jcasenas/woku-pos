@@ -14,9 +14,8 @@
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
         $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/5';
 
-        $categoryLabels = ['raw' => 'Raw', 'condiments' => 'Condiments', 'disposables' => 'Disposables'];
+        $categoryLabels = ['raw' => 'Raw', 'condiments' => 'Condiments', 'beverages' => 'Beverages', 'disposables' => 'Disposables'];
 
-        // ingredients keyed by id for the Alpine helper
         $ingredientsForJs = $ingredients->mapWithKeys(fn ($i) => [$i->ingredient_id => [
             'id' => $i->ingredient_id,
             'name' => $i->ingredient_name,
@@ -42,7 +41,7 @@
     <div x-data="restockApp()" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
 
         {{-- Entry form --}}
-        <form method="POST" action="{{ route('inventory.restock.store') }}" class="{{ $card }} p-5 space-y-4">
+        <form method="POST" action="{{ route('inventory.restock.store') }}" class="{{ $card }} p-4 sm:p-5 space-y-4">
             @csrf
 
             <div>
@@ -109,26 +108,26 @@
         </form>
 
         {{-- Recent entries --}}
-        <div class="lg:col-span-2 {{ $card }} p-5">
+        <div class="lg:col-span-2 {{ $card }} p-4 sm:p-5">
             <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-3">Recent Restocks</p>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
+            <div class="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+                <table class="w-full text-sm min-w-[560px]">
                     <thead>
-                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
-                            <th class="py-2 pr-4 font-medium">Date</th>
-                            <th class="py-2 pr-4 font-medium">Ingredient</th>
-                            <th class="py-2 pr-4 font-medium text-right">Added</th>
-                            <th class="py-2 pr-4 font-medium text-right">Cost</th>
-                            <th class="py-2 font-medium">By</th>
+                        <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.06] border-b border-black/[0.08] dark:border-white/5">
+                            <th class="py-2.5 pr-4 pl-4 sm:pl-0 font-medium">Date</th>
+                            <th class="py-2.5 pr-4 font-medium">Ingredient</th>
+                            <th class="py-2.5 pr-4 font-medium text-right">Added</th>
+                            <th class="py-2.5 pr-4 font-medium text-right">Cost</th>
+                            <th class="py-2.5 pr-4 sm:pr-0 font-medium">By</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($recent as $r)
                             <tr class="border-b border-black/5 dark:border-white/5 last:border-0">
-                                <td class="py-2 pr-4 text-woku-muted">{{ $r->transaction_date->format('M j') }}</td>
-                                <td class="py-2 pr-4">{{ $r->ingredient?->ingredient_name ?? '—' }}</td>
-                                <td class="py-2 pr-4 text-right">
+                                <td class="py-2.5 pr-4 pl-4 sm:pl-0 text-woku-muted whitespace-nowrap">{{ $r->transaction_date->format('M j') }}</td>
+                                <td class="py-2.5 pr-4">{{ $r->ingredient?->ingredient_name ?? '—' }}</td>
+                                <td class="py-2.5 pr-4 text-right whitespace-nowrap">
                                     +{{ $fmt($r->quantity) }} {{ $r->unit }}
                                     @if ($r->ingredient && $r->ingredient->stock_unit)
                                         <span class="block text-xs text-woku-muted">
@@ -136,8 +135,8 @@
                                         </span>
                                     @endif
                                 </td>
-                                <td class="py-2 pr-4 text-right text-woku-muted">₱{{ number_format($r->stockIn?->cost ?? 0, 2) }}</td>
-                                <td class="py-2 text-woku-muted">{{ $r->user?->name ?? '—' }}</td>
+                                <td class="py-2.5 pr-4 text-right text-woku-muted whitespace-nowrap">₱{{ number_format($r->stockIn?->cost ?? 0, 2) }}</td>
+                                <td class="py-2.5 pr-4 sm:pr-0 text-woku-muted whitespace-nowrap">{{ $r->user?->name ?? '—' }}</td>
                             </tr>
                         @empty
                             <tr>

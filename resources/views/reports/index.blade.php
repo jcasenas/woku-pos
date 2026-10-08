@@ -22,6 +22,7 @@
             'sales' => 'Sales',
             'best_sellers' => 'Best Sellers',
             'inventory' => 'Inventory',
+            'stock_variance' => 'Stock Variance',
             'shift' => 'End-of-Shift',
         ];
 

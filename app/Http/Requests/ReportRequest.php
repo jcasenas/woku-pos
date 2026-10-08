@@ -41,10 +41,7 @@ class ReportRequest extends FormRequest
     }
 
     /**
-     * Normalized filter set. The view, the export, and the service all read
-     * this shape — never the raw query string.
-     *
-     * @return array{report: string, period: string, date: Carbon, cashier_id: ?int}
+     * @return array{report: string, period: string, date: Carbon, cashier_id: ?int, viewer_is_cashier: bool}
      */
     public function filters(): array
     {
@@ -61,6 +58,7 @@ class ReportRequest extends FormRequest
             'period' => $period,
             'date' => $date,
             'cashier_id' => $cashierId,
+            'viewer_is_cashier' => (bool) $this->user()?->isCashier(),
         ];
     }
 }

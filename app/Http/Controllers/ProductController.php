@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreProductRequest;
+use App\Http\Requests\StoreToppingRequest;
 use App\Models\AuditLog;
 use App\Models\Ingredient;
 use App\Models\MenuItem;
@@ -10,6 +11,7 @@ use App\Models\Topping;
 use App\Services\ProductService;
 use App\Services\StockAvailability;
 use App\Services\StockCountService;
+use App\Services\ToppingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -25,6 +27,11 @@ use Illuminate\View\View;
  * still listed (unlike on the POS where it's hidden entirely) because
  * the admin needs to see it to fix the recipe or un-archive the
  * ingredient.
+ *
+ * Toppings are also managed here: create with "+ Add Topping", edit
+ * name/type/price/recipe via the row's Edit button. Recipe ingredients
+ * for a topping are restricted to active `raw` ingredients, since
+ * toppings are always food.
  */
 class ProductController extends Controller
 {
@@ -68,8 +75,17 @@ class ProductController extends Controller
             'toppings' => $toppings,
             'menuCapacity' => $menuCapacity,
             'toppingCapacity' => $toppingCapacity,
+            // Recipe line ingredients: any active non-disposable, used by
+            // the Add Product modal for menu item recipes.
             'recipeIngredients' => Ingredient::where('is_active', true)
                 ->where('category', '!=', 'disposables')
+                ->orderBy('ingredient_name')
+                ->get(['ingredient_id', 'ingredient_name', 'unit']),
+            // Topping recipe line ingredients: active raw ingredients only.
+            // A topping is food, so restricting to `raw` keeps the admin
+            // from building one out of, say, Rice or packaging.
+            'toppingIngredients' => Ingredient::where('is_active', true)
+                ->where('category', 'raw')
                 ->orderBy('ingredient_name')
                 ->get(['ingredient_id', 'ingredient_name', 'unit']),
         ]);
@@ -97,8 +113,7 @@ class ProductController extends Controller
     /**
      * Repointed at the ingredient behind this product (a 1:1 recipe — a
      * canned drink, in practice). Uses StockCountService::correct() so the
-     * change is recorded AND written immediately — this is an admin
-     * overriding the system's number, not a cashier observation.
+     * change is recorded AND written immediately.
      */
     public function updateStock(Request $request, MenuItem $menuItem, StockCountService $stockCount): RedirectResponse
     {
@@ -142,5 +157,20 @@ class ProductController extends Controller
         AuditLog::record($request->user()->user_id, $topping->is_active ? 'topping.enabled' : 'topping.disabled', ($topping->is_active ? 'Enabled ' : 'Disabled ')."the {$topping->topping_name} topping on the POS");
 
         return back()->with('status', $topping->topping_name.($topping->is_active ? ' topping is back on the POS.' : ' topping was removed from the POS.'));
+    }
+
+    public function storeTopping(StoreToppingRequest $request, ToppingService $toppings): RedirectResponse
+    {
+        $topping = $toppings->create($request->validated(), $request->user());
+
+        return redirect()->route('products.index', ['category' => 'toppings'])
+            ->with('status', "{$topping->topping_name} topping was added.");
+    }
+
+    public function updateTopping(StoreToppingRequest $request, Topping $topping, ToppingService $toppings): RedirectResponse
+    {
+        $toppings->update($topping, $request->validated(), $request->user());
+
+        return back()->with('status', "{$topping->topping_name} topping updated.");
     }
 }

@@ -3,14 +3,15 @@
 
     @php
         $card = 'bg-woku-surface dark:bg-woku-surface-dark rounded-2xl border border-woku-border dark:border-woku-border-dark';
-        $kpiLink = $card.' block p-5 transition hover:border-woku-red';
+        $kpiLink = $card.' block p-4 sm:p-5 transition hover:border-woku-red';
         $pillOn = 'bg-woku-red text-white';
         $pillOff = 'bg-woku-surface dark:bg-woku-surface-dark text-woku-muted border border-woku-border dark:border-woku-border-dark';
         $today = today()->toDateString();
     @endphp
 
-    {{-- KPIs — label block left, big number right-aligned --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    {{-- KPIs — stack to a single column on phones so labels don't wrap
+         awkwardly. Two columns from sm up, four from lg. --}}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
         <a href="{{ route('reports.index', ['report' => 'sales', 'period' => 'week', 'date' => $today]) }}" class="{{ $kpiLink }}">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -23,7 +24,7 @@
                         @endif
                     </p>
                 </div>
-                <p class="text-2xl font-semibold tabular-nums text-right shrink-0">
+                <p class="text-xl sm:text-2xl font-semibold tabular-nums text-right shrink-0">
                     ₱{{ number_format($kpis['revenue'], 2) }}
                 </p>
             </div>
@@ -35,7 +36,7 @@
                     <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Items Sold Today</p>
                     <p class="text-xs text-woku-muted mt-1">See the best sellers</p>
                 </div>
-                <p class="text-2xl font-semibold tabular-nums text-right shrink-0">
+                <p class="text-xl sm:text-2xl font-semibold tabular-nums text-right shrink-0">
                     {{ number_format($kpis['items']) }}
                 </p>
             </div>
@@ -50,7 +51,7 @@
                         {{ $low['drinks'] }} {{ $low['drinks'] === 1 ? 'drink' : 'drinks' }}
                     </p>
                 </div>
-                <p class="text-2xl font-semibold tabular-nums text-right shrink-0 {{ $low['total'] > 0 ? 'text-amber-600' : '' }}">
+                <p class="text-xl sm:text-2xl font-semibold tabular-nums text-right shrink-0 {{ $low['total'] > 0 ? 'text-amber-600' : '' }}">
                     {{ number_format($low['total']) }}
                 </p>
             </div>
@@ -65,7 +66,7 @@
                         {{ $outOfStock['drinks'] }} {{ $outOfStock['drinks'] === 1 ? 'drink' : 'drinks' }}
                     </p>
                 </div>
-                <p class="text-2xl font-semibold tabular-nums text-right shrink-0 {{ $outOfStock['total'] > 0 ? 'text-woku-red' : '' }}">
+                <p class="text-xl sm:text-2xl font-semibold tabular-nums text-right shrink-0 {{ $outOfStock['total'] > 0 ? 'text-woku-red' : '' }}">
                     {{ number_format($outOfStock['total']) }}
                 </p>
             </div>
@@ -73,9 +74,9 @@
     </div>
 
     {{-- Sales & revenue chart --}}
-    <div class="{{ $card }} p-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div class="flex items-center gap-4">
+    <div class="{{ $card }} p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 mb-4">
+            <div class="flex flex-wrap items-center gap-3 sm:gap-4">
                 <h2 class="font-semibold">Sales &amp; Revenue</h2>
 
                 <div class="hidden sm:flex items-center gap-4 text-xs text-woku-muted">
@@ -92,18 +93,20 @@
             <div class="flex gap-2">
                 @foreach ([7 => 'Last 7 Days', 30 => 'Last 30 Days'] as $days => $rangeLabel)
                     <a href="{{ route('dashboard', ['range' => $days]) }}"
-                       class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition {{ $range === $days ? $pillOn : $pillOff }}">{{ $rangeLabel }}</a>
+                       class="px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition {{ $range === $days ? $pillOn : $pillOff }}">{{ $rangeLabel }}</a>
                 @endforeach
             </div>
         </div>
 
-        <div class="flex items-center justify-between text-[10px] uppercase tracking-wide text-woku-muted mb-1 px-[3.5rem]">
+        {{-- Axis captions: hide on phones since the tick labels already
+             carry the units and the caption adds noise. --}}
+        <div class="hidden sm:flex items-center justify-between text-[10px] uppercase tracking-wide text-woku-muted mb-1 px-[3.5rem]">
             <span>Revenue (₱)</span>
             <span>Orders</span>
         </div>
 
-        <div class="text-woku-muted">
-            <svg viewBox="0 0 {{ $chart['width'] }} {{ $chart['height'] }}" class="w-full h-auto" role="img"
+        <div class="text-woku-muted overflow-x-auto">
+            <svg viewBox="0 0 {{ $chart['width'] }} {{ $chart['height'] }}" class="w-full h-auto min-w-[520px]" role="img"
                  aria-label="Revenue per day as bars and orders per day as a line">
 
                 @foreach ($chart['ticks'] as $tick)
@@ -134,6 +137,12 @@
                     <text x="{{ $xLabel['x'] }}" y="{{ $chart['baseline'] + 20 }}" text-anchor="middle" font-size="11" fill="currentColor">{{ $xLabel['text'] }}</text>
                 @endforeach
             </svg>
+        </div>
+
+        {{-- Restore the axis captions below the chart on phones. --}}
+        <div class="flex sm:hidden items-center justify-between text-[10px] uppercase tracking-wide text-woku-muted mt-2">
+            <span>Revenue (₱)</span>
+            <span>Orders</span>
         </div>
     </div>
 </x-app-layout>

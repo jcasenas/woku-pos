@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Ingredient;
 use App\Models\InventoryTransaction;
 use App\Models\Order;
 use App\Models\User;
@@ -41,9 +42,6 @@ class BackfillStockOut extends Command
         // Orders that don't already have stock_out rows.
         $ordersWithoutLedger = Order::query()
             ->where('order_status', 'completed')
-            ->whereDoesntHave('items', function ($q) {
-                // No constraint on items — we're checking the transaction table.
-            })
             ->whereNotIn('order_id', function ($sub) {
                 $sub->select('order_id')
                     ->from('inventory_transactions')
@@ -116,7 +114,7 @@ class BackfillStockOut extends Command
 
             DB::transaction(function () use ($order, $usage, $userId, &$written) {
                 foreach ($usage as $ingredientId => $qty) {
-                    $ingredient = \App\Models\Ingredient::find($ingredientId);
+                    $ingredient = Ingredient::find($ingredientId);
                     if (! $ingredient) {
                         continue;
                     }
@@ -129,17 +127,11 @@ class BackfillStockOut extends Command
                         'quantity'         => $qty,
                         'unit'             => $ingredient->unit,
                         'transaction_type' => 'stock_out',
-                        // Note: created_at defaults to now() via useCurrent().
-                        // For a backfill we want it to reflect the actual
-                        // order time. Set it explicitly.
+                        // Explicit, so the backfilled row lands on the
+                        // order's actual timestamp instead of now(). The
+                        // model's creating hook respects an explicit value.
+                        'created_at'       => $order->created_at,
                     ]);
-
-                    // Override the useCurrent() default so the backfilled
-                    // row lands on the order's actual date.
-                    InventoryTransaction::where('order_id', $order->order_id)
-                        ->where('ingredient_id', $ingredientId)
-                        ->where('transaction_type', 'stock_out')
-                        ->update(['created_at' => $order->created_at]);
 
                     $written++;
                 }

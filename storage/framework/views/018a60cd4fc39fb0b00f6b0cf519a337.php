@@ -12,14 +12,14 @@
 
     <?php
         $card = 'bg-woku-surface dark:bg-woku-surface-dark rounded-2xl border border-woku-border dark:border-woku-border-dark';
-        $kpiLink = $card.' block p-5 transition hover:border-woku-red';
+        $kpiLink = $card.' block p-4 sm:p-5 transition hover:border-woku-red';
         $pillOn = 'bg-woku-red text-white';
         $pillOff = 'bg-woku-surface dark:bg-woku-surface-dark text-woku-muted border border-woku-border dark:border-woku-border-dark';
         $today = today()->toDateString();
     ?>
 
     
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
         <a href="<?php echo e(route('reports.index', ['report' => 'sales', 'period' => 'week', 'date' => $today])); ?>" class="<?php echo e($kpiLink); ?>">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -32,7 +32,7 @@
                         <?php endif; ?>
                     </p>
                 </div>
-                <p class="text-2xl font-semibold tabular-nums text-right shrink-0">
+                <p class="text-xl sm:text-2xl font-semibold tabular-nums text-right shrink-0">
                     ₱<?php echo e(number_format($kpis['revenue'], 2)); ?>
 
                 </p>
@@ -45,7 +45,7 @@
                     <p class="text-xs font-medium text-woku-muted uppercase tracking-wide">Items Sold Today</p>
                     <p class="text-xs text-woku-muted mt-1">See the best sellers</p>
                 </div>
-                <p class="text-2xl font-semibold tabular-nums text-right shrink-0">
+                <p class="text-xl sm:text-2xl font-semibold tabular-nums text-right shrink-0">
                     <?php echo e(number_format($kpis['items'])); ?>
 
                 </p>
@@ -62,7 +62,7 @@
 
                     </p>
                 </div>
-                <p class="text-2xl font-semibold tabular-nums text-right shrink-0 <?php echo e($low['total'] > 0 ? 'text-amber-600' : ''); ?>">
+                <p class="text-xl sm:text-2xl font-semibold tabular-nums text-right shrink-0 <?php echo e($low['total'] > 0 ? 'text-amber-600' : ''); ?>">
                     <?php echo e(number_format($low['total'])); ?>
 
                 </p>
@@ -79,7 +79,7 @@
 
                     </p>
                 </div>
-                <p class="text-2xl font-semibold tabular-nums text-right shrink-0 <?php echo e($outOfStock['total'] > 0 ? 'text-woku-red' : ''); ?>">
+                <p class="text-xl sm:text-2xl font-semibold tabular-nums text-right shrink-0 <?php echo e($outOfStock['total'] > 0 ? 'text-woku-red' : ''); ?>">
                     <?php echo e(number_format($outOfStock['total'])); ?>
 
                 </p>
@@ -88,9 +88,9 @@
     </div>
 
     
-    <div class="<?php echo e($card); ?> p-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div class="flex items-center gap-4">
+    <div class="<?php echo e($card); ?> p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 mb-4">
+            <div class="flex flex-wrap items-center gap-3 sm:gap-4">
                 <h2 class="font-semibold">Sales &amp; Revenue</h2>
 
                 <div class="hidden sm:flex items-center gap-4 text-xs text-woku-muted">
@@ -107,18 +107,19 @@
             <div class="flex gap-2">
                 <?php $__currentLoopData = [7 => 'Last 7 Days', 30 => 'Last 30 Days']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $days => $rangeLabel): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                     <a href="<?php echo e(route('dashboard', ['range' => $days])); ?>"
-                       class="px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition <?php echo e($range === $days ? $pillOn : $pillOff); ?>"><?php echo e($rangeLabel); ?></a>
+                       class="px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition <?php echo e($range === $days ? $pillOn : $pillOff); ?>"><?php echo e($rangeLabel); ?></a>
                 <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
             </div>
         </div>
 
-        <div class="flex items-center justify-between text-[10px] uppercase tracking-wide text-woku-muted mb-1 px-[3.5rem]">
+        
+        <div class="hidden sm:flex items-center justify-between text-[10px] uppercase tracking-wide text-woku-muted mb-1 px-[3.5rem]">
             <span>Revenue (₱)</span>
             <span>Orders</span>
         </div>
 
-        <div class="text-woku-muted">
-            <svg viewBox="0 0 <?php echo e($chart['width']); ?> <?php echo e($chart['height']); ?>" class="w-full h-auto" role="img"
+        <div class="text-woku-muted overflow-x-auto">
+            <svg viewBox="0 0 <?php echo e($chart['width']); ?> <?php echo e($chart['height']); ?>" class="w-full h-auto min-w-[520px]" role="img"
                  aria-label="Revenue per day as bars and orders per day as a line">
 
                 <?php $__currentLoopData = $chart['ticks']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $tick): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
@@ -149,6 +150,12 @@
                     <text x="<?php echo e($xLabel['x']); ?>" y="<?php echo e($chart['baseline'] + 20); ?>" text-anchor="middle" font-size="11" fill="currentColor"><?php echo e($xLabel['text']); ?></text>
                 <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
             </svg>
+        </div>
+
+        
+        <div class="flex sm:hidden items-center justify-between text-[10px] uppercase tracking-wide text-woku-muted mt-2">
+            <span>Revenue (₱)</span>
+            <span>Orders</span>
         </div>
     </div>
  <?php echo $__env->renderComponent(); ?>

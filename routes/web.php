@@ -49,6 +49,10 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::put('/inventory/products/{menuItem}/stock', [ProductController::class, 'updateStock'])->name('products.stock');
     Route::patch('/inventory/products/toppings/{topping}/toggle', [ProductController::class, 'toggleTopping'])->name('products.toppings.toggle');
 
+    // Toppings — create and edit
+    Route::post('/inventory/products/toppings', [ProductController::class, 'storeTopping'])->name('products.toppings.store');
+    Route::put('/inventory/products/toppings/{topping}', [ProductController::class, 'updateTopping'])->name('products.toppings.update');
+
     // Staff accounts
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');

@@ -38,12 +38,10 @@
 <?php $__currentLoopData = $report['tables']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $table): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
     <div class="<?php echo e($card); ?> overflow-hidden mb-5 last:mb-0">
 
-        
         <div class="px-4 sm:px-5 py-3 bg-woku-band dark:bg-woku-band-dark border-b border-black/[0.08] dark:border-woku-border-dark">
             <p class="text-xs font-semibold text-woku-ink dark:text-white uppercase tracking-wide"><?php echo e($table['title']); ?></p>
         </div>
 
-        
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead>
@@ -56,16 +54,10 @@
                 <tbody>
                     <?php $__empty_1 = true; $__currentLoopData = $table['rows']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $row): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
                         <?php
-                            // A row is a heading if its first cell starts with
-                            // the sentinel prefix. Headings render as a
-                            // full-width banner across every column, used to
-                            // visually split categories inside a single day's
-                            // inventory table.
                             $isHeading = is_string($row[0] ?? null) && str_starts_with($row[0], '__heading__');
                         ?>
 
                         <?php if($isHeading): ?>
-                            
                             <tr class="bg-woku-bg dark:bg-white/[0.04] border-y border-black/[0.06] dark:border-white/5">
                                 <td colspan="<?php echo e(count($table['columns'])); ?>"
                                     class="px-3 sm:px-5 py-2 text-xs font-semibold text-woku-muted uppercase tracking-wide">
@@ -79,7 +71,6 @@
                                     <?php $colType = $table['columns'][$i][1]; ?>
                                     <td class="px-3 sm:px-5 py-2.5 align-top <?php echo e(in_array($colType, ['text', 'menu']) ? '' : 'text-right whitespace-nowrap'); ?>">
                                         <?php if($colType === 'menu'): ?>
-                                            
                                             <span class="font-medium"><?php echo e($cell['name'] ?? ''); ?></span>
                                             <?php if(! empty($cell['toppings'])): ?>
                                                 <span class="text-xs text-woku-muted">

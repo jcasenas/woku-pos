@@ -4,52 +4,162 @@
     <meta charset="utf-8">
     <title>{{ $report['title'] }}</title>
     <style>
-        /* DejaVu Sans ships with Dompdf and has the peso sign; the default fonts do not */
-        body { font-family: 'DejaVu Sans', sans-serif; font-size: 10px; color: #201F1C; }
-        h1 { font-size: 16px; margin: 0; }
-        h3 { font-size: 10px; margin: 14px 0 4px; text-transform: uppercase; color: #1F1F1C; background: #E8E8EC; padding: 4px 6px; font-weight: bold; }
-        .muted { color: #6B6963; }
+        body { font-family: 'DejaVu Sans', sans-serif; font-size: 10px; color: #201F1C; margin: 0; padding: 24px 32px; }
+
+        /* ----------------------------------------------------------
+           Brand header: circular logo, wordmark, red rule.
+           The logo is wrapped in a div with border-radius 50%.
+           Dompdf's CSS rendering of border-radius on images is
+           inconsistent across versions — if the logo still comes
+           out square, swap the file for a pre-cropped circle and
+           change the img src, then delete the wrapper's border-radius.
+           ---------------------------------------------------------- */
+        .brand { text-align: center; margin-bottom: 18px; }
+        .brand-logo-wrap {
+            display: inline-block;
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 2px solid #1F1F1F;
+        }
+        .brand-logo { width: 100%; height: 100%; }
+        .brand-name {
+            font-size: 20px;
+            font-weight: bold;
+            letter-spacing: 0.12em;
+            color: #1F1F1F;
+            margin-top: 10px;
+        }
+        .brand-rule {
+            border: 0;
+            border-top: 2px solid #E1382D;
+            width: 40px;
+            margin: 10px auto 0;
+        }
+
+        /* ----------------------------------------------------------
+           Report title block.
+           ---------------------------------------------------------- */
+        .report-band {
+            background: #1F1F1F;
+            color: #FFFFFF;
+            padding: 10px 12px;
+            margin: 14px 0;
+            border-bottom: 2px solid #E1382D;
+        }
+        .report-band .title { font-size: 14px; font-weight: bold; letter-spacing: 0.02em; }
+        .report-band .subtitle { font-size: 9px; color: #C8C8C8; margin-top: 3px; }
+
+        /* ----------------------------------------------------------
+           Section / table headings.
+           ---------------------------------------------------------- */
+        h3 {
+            font-size: 10px;
+            margin: 18px 0 6px;
+            text-transform: uppercase;
+            color: #1F1F1C;
+            background: #E8E8EC;
+            padding: 5px 8px;
+            font-weight: bold;
+            letter-spacing: 0.06em;
+        }
+
+        /* ----------------------------------------------------------
+           Tables.
+           ---------------------------------------------------------- */
         table { width: 100%; border-collapse: collapse; }
-        th { text-align: left; background: #F1F0EC; border-bottom: 1px solid #9A978F; padding: 4px 6px; font-size: 9px; text-transform: uppercase; }
+        th {
+            text-align: left;
+            background: transparent;
+            color: #6B6963;
+            border-bottom: 1px solid #9A978F;
+            padding: 5px 6px;
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
         td { padding: 4px 6px; border-bottom: 1px solid #E5E3DD; }
         .r { text-align: right; }
-        .total td { font-weight: bold; border-top: 1px solid #9A978F; }
-        .summary td { border: none; padding: 3px 6px; }
-        .summary .label { color: #6B6963; width: 22%; }
-        .summary .value { font-weight: bold; width: 28%; }
-        .footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #E5E3DD; }
+        .total td { font-weight: bold; border-top: 2px solid #1F1F1F; }
 
-        /* Menu cell — base name and parenthetical share the same face
-           (DejaVu Sans). No font-weight overrides, no family changes:
-           Dompdf doesn't ship a 600-weight DejaVu Sans, so font-weight
-           600 triggers a fallback that visibly changes the glyphs.
-           Distinction is muted grey and one point of size only. */
+        /* ----------------------------------------------------------
+           Summary block.
+           ---------------------------------------------------------- */
+        .summary td { border: none; padding: 4px 6px; }
+        .summary .label { color: #6B6963; width: 22%; text-transform: uppercase; font-size: 9px; letter-spacing: 0.04em; }
+        .summary .value { font-weight: bold; width: 28%; color: #1F1F1F; }
+
+        /* ----------------------------------------------------------
+           Menu cell.
+           ---------------------------------------------------------- */
         .menu-detail { font-size: 9px; color: #6B6963; }
 
-        /* Category heading inside an inventory table. Light band across
-           the full width so the reader sees the category boundary
-           without a separate sub-table. */
+        /* ----------------------------------------------------------
+           Category heading inside an inventory table.
+           ---------------------------------------------------------- */
         .category-heading td {
-            background: #F8F8F9;
+            background: #E8E8EC;
             font-size: 9px;
             text-transform: uppercase;
             letter-spacing: 0.05em;
+            color: #1F1F1C;
+            font-weight: bold;
+            padding: 4px 6px;
+            border-top: 1px solid #9A978F;
+            border-bottom: 1px solid #9A978F;
+        }
+
+        /* ----------------------------------------------------------
+           Footer — Prepared by block.
+           ---------------------------------------------------------- */
+        .prepared {
+            margin-top: 28px;
+            padding-top: 10px;
+            border-top: 1px solid #E5E3DD;
+        }
+        .prepared-label {
+            font-size: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: #6B6963;
+            margin-bottom: 4px;
+        }
+        .prepared-name { font-size: 11px; font-weight: bold; color: #1F1F1F; }
+        .prepared-position { font-size: 9px; color: #6B6963; margin-top: 1px; }
+
+        .generated-at {
+            margin-top: 10px;
+            font-size: 8px;
             color: #9A978F;
-            padding: 3px 6px;
-            border-bottom: 1px solid #E5E3DD;
+            letter-spacing: 0.03em;
         }
     </style>
 </head>
 <body>
-    <h1>Woku Asian Food</h1>
 
-    {{-- Report title block — light grey band matching the web view's
-         table title and report header bands. Dark text on light. --}}
-    <div style="background: #E8E8EC; padding: 8px 10px; margin: 8px 0;">
-        <div style="font-size: 13px; font-weight: bold; color: #1F1F1C;">{{ $report['title'] }}</div>
-        <div style="font-size: 9px; color: #6B6963; margin-top: 2px;">{{ $report['subtitle'] }}</div>
+    {{-- ==========================================================
+         BRAND HEADER — circular logo, wordmark, red rule.
+         ========================================================== --}}
+    <div class="brand">
+        <div class="brand-logo-wrap">
+            <img src="{{ public_path('images/Woku_Logo.png') }}" alt="Woku Asian Food" class="brand-logo">
+        </div>
+        <div class="brand-name">WOKU ASIAN FOOD</div>
+        <hr class="brand-rule">
     </div>
 
+    {{-- ==========================================================
+         REPORT TITLE BAND
+         ========================================================== --}}
+    <div class="report-band">
+        <div class="title">{{ $report['title'] }}</div>
+        <div class="subtitle">{{ $report['subtitle'] }}</div>
+    </div>
+
+    {{-- ==========================================================
+         SUMMARY
+         ========================================================== --}}
     <h3>Summary</h3>
     <table class="summary">
         @foreach (array_chunk($report['summary'], 2) as $pair)
@@ -65,6 +175,9 @@
         @endforeach
     </table>
 
+    {{-- ==========================================================
+         TABLES
+         ========================================================== --}}
     @foreach ($report['tables'] as $table)
         <h3>{{ $table['title'] }}</h3>
         <table>
@@ -129,8 +242,20 @@
         </table>
     @endforeach
 
-    <div class="footer">
-        <div class="muted">Generated by {{ $generatedBy }} on {{ $generatedAt->format('M j, Y g:i A') }}</div>
+    {{-- ==========================================================
+         PREPARED BY
+         ========================================================== --}}
+    <div class="prepared">
+        <div class="prepared-label">Prepared by</div>
+        <div class="prepared-name">{{ $generatedBy }}</div>
+        @if (! empty($generatedByPosition))
+            <div class="prepared-position">{{ $generatedByPosition }}</div>
+        @endif
     </div>
+
+    <div class="generated-at">
+        Generated on {{ $generatedAt->format('F j, Y \a\t g:i A') }}
+    </div>
+
 </body>
 </html>

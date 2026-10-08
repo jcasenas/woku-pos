@@ -57,6 +57,7 @@ class ReportController extends Controller
             ? Pdf::loadView('reports.pdf', [
                 'report' => $report,
                 'generatedBy' => $user->name,
+                'generatedByPosition' => $user->position ?: ucfirst($user->role),
                 'generatedAt' => $generatedAt,
             ])->setPaper('a4')->output()
             : ReportXlsx::build($report, $user->name, $generatedAt->format('M j, Y g:i A'));
