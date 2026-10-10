@@ -76,14 +76,20 @@
              labels have room. Swipe right anywhere on the drawer to close.
 
              From sm up: the same narrow rail it always was — static,
-             always visible, 80px, icons stacked above labels. --}}
-        <aside x-cloak
-               :class="navOpen ? 'translate-x-0' : '-translate-x-full'"
+             always visible, 80px, icons stacked above labels.
+
+             The static classes include the mobile default position
+             (-translate-x-full) so on first paint, before Alpine boots,
+             the sidebar is already in its correct place. This avoids the
+             flash of the sidebar being absent, then appearing — which
+             reflowed the whole layout on every page load. --}}
+        <aside :class="navOpen ? 'translate-x-0' : '-translate-x-full'"
                :style="navOpen && touchDeltaX > 0 ? 'transform: translateX(' + Math.min(touchDeltaX, 60) + 'px);' : ''"
                @touchstart.passive="startSwipe($event)"
                @touchmove.passive="moveSwipe($event)"
                @touchend.passive="endSwipe($event)"
                class="fixed inset-y-0 left-0 z-40 flex flex-col w-64 shrink-0
+                      -translate-x-full
                       bg-woku-black border-r border-woku-border dark:border-woku-border-dark
                       items-center py-4 gap-1
                       transition-transform duration-200 ease-out

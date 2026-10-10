@@ -68,13 +68,13 @@
              aria-hidden="true"></div>
 
         
-        <aside x-cloak
-               :class="navOpen ? 'translate-x-0' : '-translate-x-full'"
+        <aside :class="navOpen ? 'translate-x-0' : '-translate-x-full'"
                :style="navOpen && touchDeltaX > 0 ? 'transform: translateX(' + Math.min(touchDeltaX, 60) + 'px);' : ''"
                @touchstart.passive="startSwipe($event)"
                @touchmove.passive="moveSwipe($event)"
                @touchend.passive="endSwipe($event)"
                class="fixed inset-y-0 left-0 z-40 flex flex-col w-64 shrink-0
+                      -translate-x-full
                       bg-woku-black border-r border-woku-border dark:border-woku-border-dark
                       items-center py-4 gap-1
                       transition-transform duration-200 ease-out

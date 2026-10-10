@@ -1,0 +1,12 @@
+{
+  "apps": [
+    {
+      "app_id": "app_5e6af304-4734-4749-baad-8ca17b9505ef",
+      "org_id": "user_8f6fc54e-8360-4bc3-8ac7-a32cc34d2bd6",
+      "deploy_url": "https://push-n3-par-clevercloud-customers.services.clever-cloud.com/app_5e6af304-4734-4749-baad-8ca17b9505ef.git",
+      "git_ssh_url": "git+ssh://git@push-n3-par-clevercloud-customers.services.clever-cloud.com/app_5e6af304-4734-4749-baad-8ca17b9505ef.git",
+      "name": "wokupos",
+      "alias": "woku-cloud"
+    }
+  ]
+}
