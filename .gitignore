@@ -12,6 +12,7 @@
 /.vscode
 /.zed
 /auth.json
+/bootstrap/cache/*.php
 /node_modules
 /public/build
 /public/hot
@@ -22,7 +23,11 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
-# NativePHP build output
-nativephp/electron/dist/
-nativephp/electron/build/
-/nativephp/electron/node_modules/
+
+# NativePHP Mobile build artifacts
+/native
+/nativephp.lock
+/nativephp/
+
+# Local test debris
+/payload.json

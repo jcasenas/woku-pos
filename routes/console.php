@@ -8,9 +8,14 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Run the full sync loop (push then pull) every minute while the app
-// is running. The worker fails fast if the network is down — nothing
-// is lost, the next tick retries. NativePHP's background queue will
-// eventually own this schedule on the tablet; for now, `php artisan
-// schedule:work` in a dev terminal simulates it.
-Schedule::command('sync')->everyMinute();
+// The scheduled sync loop is desktop/server-only. On the tablet, the
+// sync loop is driven by App\Jobs\SyncJob, which re-dispatches itself
+// every minute and is started by NativeAppServiceProvider::boot().
+//
+// Keep this schedule active for local development and for the cloud
+// (where it's a no-op anyway — sync is a tablet concern), so that
+// `php artisan schedule:work` still simulates the tablet's behaviour
+// during development.
+if (! app()->runningUnitTests()) {
+    Schedule::command('sync')->everyMinute();
+}
