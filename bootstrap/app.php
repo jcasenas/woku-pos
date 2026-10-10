@@ -4,7 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
@@ -12,15 +12,6 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // Clever Cloud terminates TLS at its proxy and forwards requests
-        // to the app as plain HTTP. Without this, Laravel sees every
-        // request as HTTP and generates http:// asset URLs, which modern
-        // browsers block as mixed content on an HTTPS page — the CSS/JS
-        // never loads and the UI renders unstyled.
-        //
-        // `at: '*'` trusts the X-Forwarded-* headers from any upstream
-        // proxy. Fine for a single-tenant app sitting behind one known
-        // reverse proxy.
         $middleware->trustProxies(at: '*');
 
         $middleware->alias([
@@ -32,9 +23,6 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\EnsureUserIsActive::class,
         ]);
 
-        // Where authenticated users get sent when they hit a guest-only
-        // route (like /login). Without this, Laravel defaults to /dashboard,
-        // which 403s for cashiers and super_admins. Now it's role-aware.
         $middleware->redirectUsersTo(function ($request) {
             $user = $request->user();
 
@@ -51,4 +39,33 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
-    })->create();
+    })
+    ->create();
+
+// PaaS platforms (Clever Cloud, Heroku, etc.) often ship a read-only
+// application directory. Route writable Laravel paths to /tmp, which
+// is always writable. Locally, APP_STORAGE is unset and Laravel uses
+// the standard storage/ directory.
+if ($storage = env('APP_STORAGE')) {
+    $app->useStoragePath($storage);
+
+    // A fresh deploy has an empty /tmp, so the writable subdirectories
+    // need to be created. Laravel writes into them but doesn't create
+    // them itself.
+    foreach ([
+        'app',
+        'framework',
+        'framework/views',
+        'framework/cache',
+        'framework/cache/data',
+        'framework/sessions',
+        'logs',
+    ] as $sub) {
+        $path = $storage.'/'.$sub;
+        if (! is_dir($path)) {
+            @mkdir($path, 0755, true);
+        }
+    }
+}
+
+return $app;
