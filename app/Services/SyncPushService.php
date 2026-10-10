@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  * batch never duplicates. If a row fails (conflict/error), we leave
  * synced_at = NULL and the next cycle retries it.
  *
- * Two safety nets that matter:
+ * Three safety nets that matter:
  *
  *   1. `getAttributes()` is used instead of `toArray()`. `toArray()`
  *      respects Eloquent's `$hidden`/`$visible`/`$appends`, which can
@@ -33,6 +33,14 @@ use Illuminate\Support\Str;
  *      sync_uuid hooks existed — including pivot rows that were
  *      attached via `attach()` and never went through the model's
  *      `creating` hook.
+ *
+ *   3. The tablet's primary key is stripped from the payload. The
+ *      cloud assigns its own PK on insert. This is what makes the
+ *      sync robust against PK collisions: two databases can drift
+ *      their auto-increment counters, and the only thing that ties
+ *      rows together is the ULID sync_uuid. FK resolution between
+ *      parent and child rows happens on the cloud side by looking up
+ *      the parent's sync_uuid — never the tablet's PK.
  */
 class SyncPushService
 {
@@ -240,9 +248,6 @@ class SyncPushService
      * Persist a freshly-generated sync_uuid on any row that doesn't
      * have one yet. This is the lazy backfill — it makes old rows
      * sync-eligible without needing a one-off migration or a wipe.
-     *
-     * Uses a single UPDATE per row. On small batches (200 max) that's
-     * fine; a bulk CASE WHEN update would be faster but harder to read.
      */
     private function ensureSyncUuids($rows): void
     {
@@ -257,8 +262,12 @@ class SyncPushService
 
     /**
      * Turn a collection of rows into the JSON payload the cloud expects:
-     * every foreign-key column is replaced by its parent's `sync_uuid`,
-     * sent under a `*_sync_uuid` key.
+     *
+     *   1. Strip the tablet's primary key. The cloud assigns its own.
+     *   2. Replace every foreign-key column with its parent's sync_uuid
+     *      under a `*_sync_uuid` key. The cloud resolves those to its
+     *      own PKs before insert.
+     *   3. Drop `synced_at` (tablet-local marker, meaningless on cloud).
      *
      * Preloads parent sync_uuid maps per batch so 200 order_items
      * referencing 20 distinct orders only do one query for the orders.
@@ -266,6 +275,7 @@ class SyncPushService
     private function buildPayload(string $table, $rows): array
     {
         $fkMap = SyncSchema::foreignKeysFor($table);
+        $pkField = SyncSchema::primaryKeyFor($table);
 
         // Group all FK references by parent table.
         $refsByParent = [];
@@ -316,8 +326,16 @@ class SyncPushService
             // cause the cloud to reject every row.
             $data = $row->getAttributes();
 
-            // Drop columns the cloud doesn't want.
+            // Strip tablet-local and cloud-owned columns.
             unset($data['synced_at']);
+
+            // Strip the tablet's primary key. The cloud assigns its own
+            // auto-increment value on insert. Rows are matched across
+            // the two databases by sync_uuid alone — never by PK — so
+            // the PK has no meaning on the cloud side.
+            if ($pkField !== null) {
+                unset($data[$pkField]);
+            }
 
             // Replace FK columns with *_sync_uuid sentinels.
             foreach ($fkMap as $fk) {

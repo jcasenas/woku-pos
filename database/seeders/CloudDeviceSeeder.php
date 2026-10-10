@@ -7,20 +7,16 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * Creates (or rotates) the sync device token on the cloud.
+ * Creates the sync device token on the cloud if it doesn't exist yet.
  *
- * Because the plaintext token is only ever shown once, this seeder
- * prints it to the deploy log every time it runs — that's the only
- * way to retrieve it on a host without SSH access.
+ * Does NOT rotate the token on subsequent runs. The token is stable
+ * across deploys so the tablet's .env doesn't have to be updated after
+ * every push. If the token ever needs to change, delete the device row
+ * and redeploy — the seeder will create a fresh one and print the new
+ * plaintext to the log.
  *
- * Behavior:
- *   - First run: creates the device, prints the new token.
- *   - Subsequent runs: rotates the token (new plaintext, same device
- *     row), prints the new token. This means the OLD token stops
- *     working — any live tablet will need updating.
- *
- * If you'd rather NOT rotate on every deploy, change the `if`
- * branch below to just log "already exists" and return.
+ * Because the plaintext is only ever shown once, this seeder prints it
+ * to the deploy log. Copy it into the tablet's .env on first setup.
  */
 class CloudDeviceSeeder extends Seeder
 {
@@ -31,16 +27,12 @@ class CloudDeviceSeeder extends Seeder
         $existing = Device::where('device_id', $deviceId)->first();
 
         if ($existing) {
-            // Rotate the token. Comment this branch out if you don't
-            // want the token to change on every deploy.
-            $token = Device::generateToken();
-
-            $existing->update([
-                'token' => Hash::make($token),
-                'is_active' => true,
-            ]);
-
-            $this->printToken($token, 'ROTATED');
+            $this->command->line('');
+            $this->command->line('===============================================');
+            $this->command->line('  Device '.$deviceId.' already exists.');
+            $this->command->line('  Token unchanged. (Delete the row to rotate.)');
+            $this->command->line('===============================================');
+            $this->command->line('');
             return;
         }
 
