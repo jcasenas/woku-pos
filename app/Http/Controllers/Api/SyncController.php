@@ -9,6 +9,7 @@ use App\Models\Ingredient;
 use App\Models\InventoryTransaction;
 use App\Models\MenuItem;
 use App\Models\MenuItemIngredient;
+use App\Models\Notification;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemTopping;
@@ -32,6 +33,8 @@ use Illuminate\Support\Facades\Schema;
  *   POST /api/sync/push    — bearer auth, receives one table's batch,
  *                            resolves FKs via sync_uuid, upserts
  *                            idempotently, returns per-row statuses.
+ *   GET  /api/sync/pull    — bearer auth, returns rows above a
+ *                            sync_version the tablet already has.
  *
  * Idempotency: every syncable row carries a ULID `sync_uuid`. The
  * cloud's unique index on that column means a retried row is caught
@@ -64,6 +67,7 @@ class SyncController extends Controller
         'stock_counts'             => StockCount::class,
         'audit_logs'               => AuditLog::class,
         'reports'                  => Report::class,
+        'notifications'            => Notification::class,
     ];
 
     public function health(): JsonResponse

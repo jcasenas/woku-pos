@@ -16,10 +16,6 @@
       x-data="{
           logoutOpen: false,
           navOpen: false,
-          // Touch tracking for swipe-to-close on the drawer. `startX` is
-          // set on touchstart, and only checked while the finger is still
-          // down. On touchend the accumulated horizontal delta decides
-          // whether to close — rightward swipe past a 60px threshold.
           touchStartX: 0,
           touchStartY: 0,
           touchDeltaX: 0,
@@ -36,8 +32,6 @@
               if (window.innerWidth >= 640) return;
               if (this.touchStartX === 0) return;
               const t = e.touches[0];
-              // Horizontal distance only. Vertical is ignored so the user
-              // can still scroll the nav list without closing the drawer.
               this.touchDeltaX = t.clientX - this.touchStartX;
           },
 
@@ -45,9 +39,6 @@
               if (window.innerWidth >= 640) return;
               if (this.touchStartX === 0) return;
 
-              // Swipe right at least 60px and not dominated by a vertical
-              // drag — the second condition keeps scroll gestures from
-              // accidentally closing the drawer.
               const deltaY = Math.abs((e.changedTouches[0]?.clientY ?? this.touchStartY) - this.touchStartY);
               if (this.touchDeltaX > 60 && deltaY < 40) {
                   this.navOpen = false;
@@ -61,13 +52,11 @@
       @keydown.escape.window="logoutOpen = false; navOpen = false">
     <div class="flex h-screen overflow-hidden">
 
-        
         <div x-show="navOpen" x-cloak x-transition.opacity
              @click="navOpen = false"
              class="fixed inset-0 z-30 bg-black/50 sm:hidden"
              aria-hidden="true"></div>
 
-        
         <aside :class="navOpen ? 'translate-x-0' : '-translate-x-full'"
                :style="navOpen && touchDeltaX > 0 ? 'transform: translateX(' + Math.min(touchDeltaX, 60) + 'px);' : ''"
                @touchstart.passive="startSwipe($event)"
@@ -80,7 +69,6 @@
                       transition-transform duration-200 ease-out
                       sm:static sm:w-20 sm:translate-x-0 sm:transition-none sm:z-auto">
 
-            
             <div class="mb-4 w-14 h-14 flex items-center justify-center" title="Woku Asian Food">
                 <img src="<?php echo e(asset('images/Woku_Logo.png')); ?>" alt="Woku Asian Food" class="w-full h-full object-contain">
             </div>
@@ -98,7 +86,6 @@
                 ];
             ?>
 
-            
             <nav class="w-full flex-1 flex flex-col items-center gap-1 overflow-y-auto px-2 sm:px-0">
                 <?php $__currentLoopData = $navItems; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $item): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                     <?php if(! in_array(auth()->user()->role, $item['roles'], true)) continue; ?>
@@ -110,9 +97,7 @@
                     <a href="<?php echo e(route($item['route'])); ?>"
                        @click="navOpen = false"
                        class="rounded-xl flex text-[10px] font-medium leading-tight transition
-                              /* Desktop rail: 56px column, stacked, centred */
                               w-14 flex-col items-center text-center py-2.5 gap-1 px-1
-                              /* Phone drawer: full width, row, larger tap target */
                               max-sm:w-full max-sm:flex-row max-sm:items-center max-sm:justify-start
                               max-sm:gap-3 max-sm:py-3 max-sm:px-4 max-sm:text-sm max-sm:text-left
                               <?php echo e($active ? 'bg-woku-red text-white' : 'text-white/80 hover:text-white hover:bg-white/10'); ?>">
@@ -144,7 +129,6 @@
                 <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
             </nav>
 
-            
             <div class="mt-auto flex flex-col items-center gap-2 w-full px-2 sm:px-0 pt-2 sm:pt-0 border-t border-white/10 sm:border-0">
                 <button @click="dark = !dark"
                         class="w-10 h-10 sm:w-10 sm:h-10 rounded-full flex items-center justify-center
@@ -187,7 +171,6 @@
         <div class="flex-1 flex flex-col min-w-0">
             <header class="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-woku-border dark:border-woku-border-dark bg-woku-bg dark:bg-woku-bg-dark">
                 <div class="flex items-center gap-3 min-w-0">
-                    
                     <button type="button" @click="navOpen = !navOpen"
                             class="sm:hidden shrink-0 w-9 h-9 flex items-center justify-center rounded-lg
                                    text-woku-ink dark:text-white
@@ -198,12 +181,10 @@
                             :aria-label="navOpen ? 'Close navigation' : 'Open navigation'"
                             :title="navOpen ? 'Close navigation' : 'Open navigation'">
 
-                        
                         <svg x-show="!navOpen" viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M4 6h16M4 12h16M4 18h16"/>
                         </svg>
 
-                        
                         <svg x-show="navOpen" x-cloak viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M6 6l12 12M18 6L6 18"/>
                         </svg>
@@ -215,6 +196,8 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-3 shrink-0">
+                    <?php echo $__env->make('partials._notification-bell', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+
                     <a href="<?php echo e(route('profile.edit')); ?>"
                        title="View profile"
                        class="flex items-center gap-2 sm:pl-3 sm:border-l border-woku-border dark:border-woku-border-dark">
@@ -236,7 +219,6 @@
             </main>
         </div>
 
-        
         <div x-show="logoutOpen" x-cloak
              class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
              @keydown.escape.window="logoutOpen = false">

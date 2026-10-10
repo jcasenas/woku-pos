@@ -101,6 +101,60 @@ class OrderController extends Controller
     }
 
     /**
+     * Cashier sends a void approval request to the admin's device.
+     * Creates the notification locally; it syncs to the cloud on the
+     * next push. The admin resolves on their device, and the tablet
+     * pulls the resolution on the next pull, at which point the void
+     * is performed by the approval processor.
+     */
+    public function requestVoid(
+            Request $request,
+            Order $order,
+            NotificationService $notifications,
+        ): RedirectResponse {
+            abort_if($order->order_status === 'voided', 404, 'This order is already voided.');
+
+            if ($request->user()->isCashier() && $order->cashier_id !== $request->user()->user_id) {
+                abort(403, 'You can only request a void on your own orders.');
+            }
+
+            // One open request per order at a time.
+            $existing = Notification::where('order_id', $order->order_id)
+                ->where('type', 'void_request')
+                ->where('status', 'pending')
+                ->first();
+
+            if ($existing) {
+                return back()->with('status', 'A void request for this order is already pending.');
+            }
+
+            try {
+                $data = $request->validate([
+                    'reason' => ['required', Rule::in([
+                        'wrong_item', 'changed_mind', 'walked_away', 'duplicate', 'other',
+                    ])],
+                    'note' => ['nullable', 'string', 'max:255'],
+                ]);
+            } catch (ValidationException $e) {
+                return back()
+                    ->withInput()
+                    ->with('void_modal_order_id', $order->order_id)
+                    ->withErrors($e->errors());
+            }
+
+            $notifications->requestVoid(
+                $order,
+                $request->user(),
+                $data['reason'],
+                $data['note'] ?? null,
+            );
+
+            return back()->with('status',
+                "Admin notified — waiting for approval on order #{$order->order_number}."
+            );
+        }
+
+    /**
      * Puts canned drinks from a voided order back into stock. Returns the
      * number of cans restored (for the audit line). Only canned_drink
      * items are touched — a can is unambiguous physical goods, unlike a

@@ -22,7 +22,6 @@
         $option = 'dark:bg-woku-surface-dark dark:text-white';
         $label = 'block text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5';
 
-        // Card outline bumped to match the Report module.
         $card = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/[0.08] dark:border-white/5';
 
         $modal = 'bg-white dark:bg-woku-surface-dark rounded-2xl border border-black/5 dark:border-white/10 shadow-xl '
@@ -30,9 +29,6 @@
         $pillOn = 'bg-woku-red text-white';
         $pillOff = 'bg-white dark:bg-woku-surface-dark text-woku-muted border border-black/5 dark:border-white/5';
 
-        // Shared footprint for the two toolbar action buttons so they read
-        // as a matched pair and match the primary button sizing used on
-        // the Products page (h-10, px-4, rounded-lg).
         $actionBtn = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium transition';
 
         $tabs = ['' => 'All', 'condiments' => 'Condiments', 'raw' => 'Raw', 'beverages' => 'Beverages', 'disposables' => 'Disposables'];
@@ -86,7 +82,6 @@
             'current_stock' => old('current_stock', 0),
             'original_quantity' => old('original_quantity', 0),
             'stock_threshold' => old('stock_threshold', 0),
-            'adjustment_reason' => old('adjustment_reason', ''),
         ];
 
         $storeUrl = route('inventory.store');
@@ -238,10 +233,8 @@
             </div>
         </div>
 
-        
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
 
-            
             <div class="lg:col-span-2 min-w-0">
                 <div class="<?php echo e($card); ?> overflow-x-auto">
                     <table class="w-full text-sm min-w-[520px]">
@@ -261,18 +254,10 @@
                                     $low = ! $out && $i->isLowStock();
                                     $daysToExpiry = $expiryWarnings[$i->ingredient_id] ?? null;
 
-                                    // Split the name so the last word can be glued to any
-                                    // trailing badges. Leading words carry their own trailing
-                                    // space so no stray whitespace nodes sneak in.
                                     $nameWords = preg_split('/\s+/', trim($i->ingredient_name));
                                     $lastWord = array_pop($nameWords);
                                     $leadingWords = $nameWords ? implode(' ', $nameWords).' ' : '';
 
-                                    // Build the badges as a plain string. Inlining Blade
-                                    // @if/@endif directives inside a single <td> line lets
-                                    // the parser mis-match which @endif closes which @if,
-                                    // and any newline between the last word and the first
-                                    // badge renders as a collapsing space on desktop.
                                     $badges = '';
 
                                     if ($out) {
@@ -345,7 +330,6 @@
                 </div>
             </div>
 
-            
             <div class="space-y-3 min-w-0">
                 <?php echo $__env->make('inventory._panel', [
                     'key' => 'restocks',
@@ -427,7 +411,6 @@
                                 <option value="<?php echo e($u); ?>" class="<?php echo e($option); ?>"><?php echo e($u); ?></option>
                             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                         </select>
-                        <p class="text-xs text-woku-muted mt-1">How recipes measure this ingredient.</p>
                     </div>
 
                     <div>
@@ -438,36 +421,22 @@
                                 <option value="<?php echo e($u); ?>" class="<?php echo e($option); ?>"><?php echo e($u); ?></option>
                             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                         </select>
-                        <p class="text-xs text-woku-muted mt-1">How the cashier counts it on the shelf.</p>
                     </div>
 
                     <div x-show="form.stock_unit" x-cloak>
                         <label class="<?php echo e($label); ?>">Factor</label>
                         <input type="number" step="0.000001" min="0.000001" name="stock_unit_factor"
                                x-model="form.stock_unit_factor" class="<?php echo e($input); ?>">
-                        <p class="text-xs text-woku-muted mt-1">
-                            1 <span x-text="form.stock_unit || 'unit'"></span> =
-                            <span x-text="trimFactor(form.stock_unit_factor)"></span> <span x-text="form.unit"></span>
-                        </p>
                     </div>
 
                     <div>
                         <label class="<?php echo e($label); ?>" x-text="form.id ? 'Current stock' : 'Opening stock'"></label>
                         <input type="number" step="0.01" min="0" name="current_stock" x-model="form.current_stock" required class="<?php echo e($input); ?>">
-                        <p class="text-xs text-woku-muted mt-1">Entered in the recipe unit (<span x-text="form.unit"></span>).</p>
                     </div>
 
                     <div>
                         <label class="<?php echo e($label); ?>">Low-stock threshold</label>
                         <input type="number" step="0.01" min="0" name="stock_threshold" x-model="form.stock_threshold" required class="<?php echo e($input); ?>">
-                        <p class="text-xs text-woku-muted mt-1">Also in the recipe unit.</p>
-                    </div>
-
-                    <div class="sm:col-span-2" x-show="quantityEdited">
-                        <label class="<?php echo e($label); ?>">Reason for changing stock</label>
-                        <input type="text" name="adjustment_reason" x-model="form.adjustment_reason" maxlength="255"
-                               :required="quantityEdited" placeholder="e.g. Physical count, spoilage, spill"
-                               class="<?php echo e($input); ?>">
                     </div>
                 </div>
 
@@ -496,11 +465,6 @@
                     return this.form.id ? this.updateUrl.replace('__ID__', this.form.id) : this.storeUrl;
                 },
 
-                get quantityEdited() {
-                    return !!this.form.id
-                        && Number(this.form.current_stock) !== Number(this.form.original_quantity);
-                },
-
                 trimFactor(value) {
                     const n = Number(value);
                     if (! isFinite(n) || n === 0) return '0';
@@ -527,7 +491,6 @@
                         id: null, name: '', category: 'raw', unit: 'pc',
                         stock_unit: '', stock_unit_factor: 1,
                         current_stock: 0, original_quantity: 0, stock_threshold: 0,
-                        adjustment_reason: '',
                     };
                     this.open = true;
                 },
@@ -539,7 +502,7 @@
                         stock_unit: i.stock_unit || '',
                         stock_unit_factor: i.stock_unit_factor || 1,
                         current_stock: i.current_stock, original_quantity: i.current_stock,
-                        stock_threshold: i.stock_threshold, adjustment_reason: '',
+                        stock_threshold: i.stock_threshold,
                     };
                     this.open = true;
                 },

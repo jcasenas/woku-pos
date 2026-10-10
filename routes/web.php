@@ -14,6 +14,7 @@ use App\Http\Controllers\SystemController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\StockCountController;
 use App\Http\Controllers\HelpController;
+use App\Http\Controllers\NotificationController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -94,6 +95,19 @@ Route::middleware(['auth', 'role:cashier,admin'])->group(function () {
     // Void — reachable by both roles, but requires admin credentials to
     // actually go through. See OrderController::void().
     Route::patch('/orders/{order}/void', [OrderController::class, 'void'])->name('orders.void');
+
+    // Request-void — cashier creates a notification asking an admin to
+    // approve the void remotely. The tablet performs the void when it
+    // pulls the resolution. See OrderController::requestVoid().
+    Route::post('/orders/{order}/request-void', [OrderController::class, 'requestVoid'])->name('orders.request-void');
+
+    // Notifications — the bell icon and its resolve actions.
+    Route::prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/', [NotificationController::class, 'index'])->name('index');
+        Route::post('/{notification}/approve', [NotificationController::class, 'approve'])->name('approve');
+        Route::post('/{notification}/deny', [NotificationController::class, 'deny'])->name('deny');
+        Route::post('/{notification}/cancel', [NotificationController::class, 'cancel'])->name('cancel');
+    });
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export/{format}', [ReportController::class, 'export'])

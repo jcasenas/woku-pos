@@ -362,6 +362,7 @@ class SyncPushService
             'stock_counts'             => \App\Models\StockCount::class,
             'audit_logs'               => \App\Models\AuditLog::class,
             'reports'                  => \App\Models\Report::class,
+            'notifications'            => \App\Models\Notification::class,
             default                    => null,
         };
     }

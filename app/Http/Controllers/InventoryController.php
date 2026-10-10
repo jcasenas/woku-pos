@@ -23,6 +23,10 @@ use Illuminate\View\View;
  * correct() path, which records AND writes immediately (the admin is
  * explicitly overriding the system's number). Cashier shift-end counts
  * use submit() instead, which records but does not write.
+ *
+ * The correction's `remarks` field is optional — an admin correcting a
+ * restock number doesn't need to type an explanation. When they do
+ * supply one, it lands on the stock_count observation row.
  */
 class InventoryController extends Controller
 {
@@ -150,7 +154,7 @@ class InventoryController extends Controller
         if ($request->quantityWasEdited()) {
             $stockCount->correct(
                 [$ingredient->ingredient_id => (float) $data['current_stock']],
-                [$ingredient->ingredient_id => $data['adjustment_reason']],
+                [$ingredient->ingredient_id => $data['adjustment_reason'] ?? null],
                 $request->user(),
             );
         }

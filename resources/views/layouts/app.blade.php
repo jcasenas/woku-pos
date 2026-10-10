@@ -16,10 +16,6 @@
       x-data="{
           logoutOpen: false,
           navOpen: false,
-          // Touch tracking for swipe-to-close on the drawer. `startX` is
-          // set on touchstart, and only checked while the finger is still
-          // down. On touchend the accumulated horizontal delta decides
-          // whether to close — rightward swipe past a 60px threshold.
           touchStartX: 0,
           touchStartY: 0,
           touchDeltaX: 0,
@@ -36,8 +32,6 @@
               if (window.innerWidth >= 640) return;
               if (this.touchStartX === 0) return;
               const t = e.touches[0];
-              // Horizontal distance only. Vertical is ignored so the user
-              // can still scroll the nav list without closing the drawer.
               this.touchDeltaX = t.clientX - this.touchStartX;
           },
 
@@ -45,9 +39,6 @@
               if (window.innerWidth >= 640) return;
               if (this.touchStartX === 0) return;
 
-              // Swipe right at least 60px and not dominated by a vertical
-              // drag — the second condition keeps scroll gestures from
-              // accidentally closing the drawer.
               const deltaY = Math.abs((e.changedTouches[0]?.clientY ?? this.touchStartY) - this.touchStartY);
               if (this.touchDeltaX > 60 && deltaY < 40) {
                   this.navOpen = false;
@@ -61,28 +52,11 @@
       @keydown.escape.window="logoutOpen = false; navOpen = false">
     <div class="flex h-screen overflow-hidden">
 
-        {{-- Backdrop — visible only below sm, only when the drawer is open.
-             Tapping it closes the drawer. Sits below the drawer's z-index
-             so the drawer itself stays clickable. --}}
         <div x-show="navOpen" x-cloak x-transition.opacity
              @click="navOpen = false"
              class="fixed inset-0 z-30 bg-black/50 sm:hidden"
              aria-hidden="true"></div>
 
-        {{-- Sidebar: black chrome in both themes.
-
-             On phones (< sm): a fixed overlay drawer, 256px wide, slides
-             in from the left. Nav items lay out as horizontal rows so
-             labels have room. Swipe right anywhere on the drawer to close.
-
-             From sm up: the same narrow rail it always was — static,
-             always visible, 80px, icons stacked above labels.
-
-             The static classes include the mobile default position
-             (-translate-x-full) so on first paint, before Alpine boots,
-             the sidebar is already in its correct place. This avoids the
-             flash of the sidebar being absent, then appearing — which
-             reflowed the whole layout on every page load. --}}
         <aside :class="navOpen ? 'translate-x-0' : '-translate-x-full'"
                :style="navOpen && touchDeltaX > 0 ? 'transform: translateX(' + Math.min(touchDeltaX, 60) + 'px);' : ''"
                @touchstart.passive="startSwipe($event)"
@@ -95,7 +69,6 @@
                       transition-transform duration-200 ease-out
                       sm:static sm:w-20 sm:translate-x-0 sm:transition-none sm:z-auto">
 
-            {{-- Logo --}}
             <div class="mb-4 w-14 h-14 flex items-center justify-center" title="Woku Asian Food">
                 <img src="{{ asset('images/Woku_Logo.png') }}" alt="Woku Asian Food" class="w-full h-full object-contain">
             </div>
@@ -113,10 +86,6 @@
                 ];
             @endphp
 
-            {{-- Nav list. On phones, items stretch full width and lay out
-                 as rows. The `max-sm:` variants only apply below the sm
-                 breakpoint (640px); the base classes drive the desktop
-                 rail. --}}
             <nav class="w-full flex-1 flex flex-col items-center gap-1 overflow-y-auto px-2 sm:px-0">
                 @foreach ($navItems as $item)
                     @continue(! in_array(auth()->user()->role, $item['roles'], true))
@@ -128,9 +97,7 @@
                     <a href="{{ route($item['route']) }}"
                        @click="navOpen = false"
                        class="rounded-xl flex text-[10px] font-medium leading-tight transition
-                              /* Desktop rail: 56px column, stacked, centred */
                               w-14 flex-col items-center text-center py-2.5 gap-1 px-1
-                              /* Phone drawer: full width, row, larger tap target */
                               max-sm:w-full max-sm:flex-row max-sm:items-center max-sm:justify-start
                               max-sm:gap-3 max-sm:py-3 max-sm:px-4 max-sm:text-sm max-sm:text-left
                               {{ $active ? 'bg-woku-red text-white' : 'text-white/80 hover:text-white hover:bg-white/10' }}">
@@ -162,8 +129,6 @@
                 @endforeach
             </nav>
 
-            {{-- Utility row: theme, help, logout. Same layout rules as
-                 nav items on phones so everything lines up. --}}
             <div class="mt-auto flex flex-col items-center gap-2 w-full px-2 sm:px-0 pt-2 sm:pt-0 border-t border-white/10 sm:border-0">
                 <button @click="dark = !dark"
                         class="w-10 h-10 sm:w-10 sm:h-10 rounded-full flex items-center justify-center
@@ -206,11 +171,6 @@
         <div class="flex-1 flex flex-col min-w-0">
             <header class="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-woku-border dark:border-woku-border-dark bg-woku-bg dark:bg-woku-bg-dark">
                 <div class="flex items-center gap-3 min-w-0">
-                    {{-- Hamburger — only below sm. Toggles the drawer: tap to
-                         open, tap again to close. Icon swaps between the
-                         three-line bars and an X to reflect the state, and
-                         the button picks up a red tint when the drawer is
-                         open, matching the active treatment used elsewhere. --}}
                     <button type="button" @click="navOpen = !navOpen"
                             class="sm:hidden shrink-0 w-9 h-9 flex items-center justify-center rounded-lg
                                    text-woku-ink dark:text-white
@@ -221,12 +181,10 @@
                             :aria-label="navOpen ? 'Close navigation' : 'Open navigation'"
                             :title="navOpen ? 'Close navigation' : 'Open navigation'">
 
-                        {{-- Three-line icon when closed. --}}
                         <svg x-show="!navOpen" viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M4 6h16M4 12h16M4 18h16"/>
                         </svg>
 
-                        {{-- X icon when open. --}}
                         <svg x-show="navOpen" x-cloak viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M6 6l12 12M18 6L6 18"/>
                         </svg>
@@ -238,6 +196,8 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-3 shrink-0">
+                    @include('partials._notification-bell')
+
                     <a href="{{ route('profile.edit') }}"
                        title="View profile"
                        class="flex items-center gap-2 sm:pl-3 sm:border-l border-woku-border dark:border-woku-border-dark">
@@ -257,7 +217,6 @@
             </main>
         </div>
 
-        {{-- Logout confirmation modal. --}}
         <div x-show="logoutOpen" x-cloak
              class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
              @keydown.escape.window="logoutOpen = false">

@@ -30,14 +30,12 @@ class StoreIngredientRequest extends FormRequest
 
             'stock_threshold' => ['required', 'numeric', 'min:0'],
             'current_stock' => [$creating ? 'required' : 'nullable', 'numeric', 'min:0'],
-            'adjustment_reason' => [Rule::requiredIf(fn () => ! $creating && $this->quantityWasEdited()), 'nullable', 'string', 'max:255'],
-        ];
-    }
 
-    public function messages(): array
-    {
-        return [
-            'adjustment_reason.required' => 'Give a reason for changing the stock count.',
+            // The reason is optional. When it's present, it becomes the
+            // remark on the correction's stock_count observation; when
+            // it's absent, the observation just has no remark. The
+            // correction flow itself runs either way.
+            'adjustment_reason' => ['nullable', 'string', 'max:255'],
         ];
     }
 
