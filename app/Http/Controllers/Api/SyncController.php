@@ -23,6 +23,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Cloud-side sync endpoints.
@@ -149,6 +150,72 @@ class SyncController extends Controller
             'results' => [
                 $table => $results,
             ],
+        ]);
+    }
+
+    /**
+     * Pull rows the tablet hasn't seen. Returns up to `max_rows_per_table`
+     * rows per request, ordered by sync_version ascending, so the tablet
+     * can advance its high-water mark deterministically.
+     *
+     *   GET /api/sync/pull?table=menu_items&since_version=42
+     *
+     * Response:
+     *   {
+     *     "table": "menu_items",
+     *     "rows": [ {...}, {...} ],
+     *     "highest_version": 45,
+     *     "more": false
+     *   }
+     *
+     * `more: true` means there are more rows above `highest_version` —
+     * the tablet should call again with `since_version` bumped to
+     * `highest_version`. Otherwise the tablet advances its local mark
+     * to `highest_version` and moves to the next table.
+     */
+    public function pull(Request $request): JsonResponse
+    {
+        $table = $request->query('table');
+        $sinceVersion = (int) $request->query('since_version', 0);
+
+        if (! is_string($table) || ! isset(self::MODEL_MAP[$table])) {
+            return response()->json([
+                'error' => "Unknown table '{$table}'.",
+            ], 422);
+        }
+
+        $model = new (self::MODEL_MAP[$table]);
+        $dbTable = $model->getTable();
+
+        if (! Schema::hasColumn($dbTable, 'sync_version')) {
+            return response()->json([
+                'table' => $table,
+                'rows' => [],
+                'highest_version' => $sinceVersion,
+                'more' => false,
+            ]);
+        }
+
+        $limit = (int) config('sync.max_rows_per_table', 500);
+
+        $rows = DB::table($dbTable)
+            ->where('sync_version', '>', $sinceVersion)
+            ->orderBy('sync_version')
+            ->limit($limit + 1)   // fetch one extra to detect "more"
+            ->get();
+
+        $more = $rows->count() > $limit;
+        if ($more) {
+            $rows = $rows->take($limit);
+        }
+
+        $highestVersion = $rows->max('sync_version') ?? $sinceVersion;
+
+        return response()->json([
+            'table' => $table,
+            'rows' => $rows->values(),
+            'highest_version' => (int) $highestVersion,
+            'more' => $more,
         ]);
     }
 

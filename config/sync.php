@@ -86,6 +86,34 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Pull order — the tablet pulls tables in this sequence
+    |--------------------------------------------------------------------------
+    |
+    | Same dependency logic as push, but a different set. The tablet
+    | doesn't need the cloud's audit log or report history — those are
+    | admin-side records that the tablet produces copies of, not
+    | consumes. It does need everything else: reference data, orders,
+    | and (in Phase 2C) notifications.
+    */
+
+    'pull_order' => [
+        'users',
+        'ingredients',
+        'menu_items',
+        'toppings',
+        'menu_item_ingredients',
+        'topping_ingredients',
+        'orders',
+        'order_items',
+        'order_item_toppings',
+        'inventory_transactions',
+        'stock_ins',
+        'stock_counts',
+        'notifications',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | FK resolution map
     |--------------------------------------------------------------------------
     |
@@ -157,6 +185,12 @@ return [
 
         'stock_counts' => [
             ['uuid_field' => 'transaction_sync_uuid', 'id_field' => 'transaction_id', 'parent_table' => 'inventory_transactions'],
+        ],
+
+        'notifications' => [
+            ['uuid_field' => 'order_sync_uuid',        'id_field' => 'order_id',     'parent_table' => 'orders', 'nullable' => true],
+            ['uuid_field' => 'requested_by_sync_uuid', 'id_field' => 'requested_by', 'parent_table' => 'users'],
+            ['uuid_field' => 'resolved_by_sync_uuid',  'id_field' => 'resolved_by',  'parent_table' => 'users', 'nullable' => true],
         ],
 
         'audit_logs' => [

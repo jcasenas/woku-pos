@@ -17,5 +17,11 @@ class DatabaseSeeder extends Seeder
             ToppingIngredientSeeder::class,
             TestStockSeeder::class,
         ]);
+
+        if (app()->environment('production')) {
+            $this->call([
+                CloudDeviceSeeder::class,
+            ]);
+        }
     }
 }

@@ -6,9 +6,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
+use App\Models\Concerns\BumpsSyncVersion;
+
 class Ingredient extends Model
 {
-    use HasFactory;
+    use HasFactory, BumpsSyncVersion;
 
     protected $primaryKey = 'ingredient_id';
 

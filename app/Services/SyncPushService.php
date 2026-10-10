@@ -4,9 +4,9 @@ namespace App\Services;
 
 use App\Support\SyncSchema;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Tablet-side push worker. Reads rows where synced_at IS NULL, converts
@@ -19,16 +19,25 @@ use Illuminate\Support\Facades\Log;
  * Idempotent: the cloud's upsert is keyed on sync_uuid, so a retried
  * batch never duplicates. If a row fails (conflict/error), we leave
  * synced_at = NULL and the next cycle retries it.
+ *
+ * Two safety nets that matter:
+ *
+ *   1. `getAttributes()` is used instead of `toArray()`. `toArray()`
+ *      respects Eloquent's `$hidden`/`$visible`/`$appends`, which can
+ *      silently drop NOT NULL columns (e.g. `users.password`) and
+ *      cause every insert to fail. `getAttributes()` returns the raw
+ *      DB columns, which is what the cloud needs.
+ *
+ *   2. Any row with a NULL `sync_uuid` gets one generated (and saved)
+ *      before it's pushed. This backfills rows created before the
+ *      sync_uuid hooks existed — including pivot rows that were
+ *      attached via `attach()` and never went through the model's
+ *      `creating` hook.
  */
 class SyncPushService
 {
     private const HTTP_TIMEOUT = 30;
 
-    /**
-     * Run one full push cycle.
-     *
-     * @return array{table: string, pushed: int, conflicts: int, errors: int, skipped: int}
-     */
     public function run(): array
     {
         if (! config('sync.enabled')) {
@@ -101,10 +110,6 @@ class SyncPushService
         return $summary;
     }
 
-    /**
-     * Push all unsynced rows for a single table, in batches of
-     * config('sync.batch_size').
-     */
     private function pushTable(string $table, string $endpoint, string $token): array
     {
         $batchSize = (int) config('sync.batch_size', 200);
@@ -119,19 +124,25 @@ class SyncPushService
         $errors = 0;
         $skipped = 0;
 
-        // Loop until there's nothing left. Each iteration pulls the next
-        // batch of N unsynced rows. Because we mark rows synced as we go,
-        // the next query naturally returns the next slice.
         while (true) {
+            // Order by sync_uuid (a ULID). ULIDs sort lexicographically
+            // by their time component, and every syncable table has
+            // sync_uuid — pivot tables don't have created_at.
             $rows = $modelClass::query()
                 ->whereNull('synced_at')
-                ->orderBy('created_at')
+                ->orderBy('sync_uuid')
                 ->limit($batchSize)
                 ->get();
 
             if ($rows->isEmpty()) {
                 break;
             }
+
+            // Backfill any missing sync_uuid values before building the
+            // payload. This covers rows created before the sync hooks
+            // existed, and pivot rows attached via `attach()` which
+            // never fire the model's creating hook.
+            $this->ensureSyncUuids($rows);
 
             $payload = $this->buildPayload($table, $rows);
 
@@ -143,8 +154,6 @@ class SyncPushService
                         'rows' => $payload,
                     ]);
             } catch (ConnectionException $e) {
-                // Network dropped mid-batch — leave rows unsynced, bail
-                // out of this table, try again next cycle.
                 Log::info("Sync network failure on {$table}: {$e->getMessage()}");
                 break;
             }
@@ -164,11 +173,23 @@ class SyncPushService
                 break;
             }
 
-            // Map sync_uuid => status so we can mark the right rows.
             $statusByUuid = [];
             foreach ($results as $r) {
                 if (isset($r['sync_uuid'])) {
                     $statusByUuid[$r['sync_uuid']] = $r;
+                }
+            }
+
+            // Print the first few error/conflict details to the log so
+            // debugging is possible without opening tinker.
+            $shownDetails = 0;
+            foreach ($results as $r) {
+                $status = $r['status'] ?? 'unknown';
+                if ($status === 'error' || $status === 'conflict') {
+                    if ($shownDetails < 3) {
+                        Log::warning("[sync] {$table}: {$status} — ".($r['detail'] ?? '(no detail)'));
+                        $shownDetails++;
+                    }
                 }
             }
 
@@ -198,16 +219,10 @@ class SyncPushService
                     ->update(['synced_at' => now()]);
             }
 
-            // If this batch had any conflicts or errors, don't loop
-            // forever — the next cycle will retry them. Stop after
-            // one pass so a permanently-stuck row doesn't block the
-            // worker.
             if ($conflicts > 0 || $errors > 0) {
                 break;
             }
 
-            // If the batch was smaller than the limit, we're done with
-            // this table.
             if ($rows->count() < $batchSize) {
                 break;
             }
@@ -219,6 +234,25 @@ class SyncPushService
             'errors' => $errors,
             'skipped' => $skipped,
         ];
+    }
+
+    /**
+     * Persist a freshly-generated sync_uuid on any row that doesn't
+     * have one yet. This is the lazy backfill — it makes old rows
+     * sync-eligible without needing a one-off migration or a wipe.
+     *
+     * Uses a single UPDATE per row. On small batches (200 max) that's
+     * fine; a bulk CASE WHEN update would be faster but harder to read.
+     */
+    private function ensureSyncUuids($rows): void
+    {
+        foreach ($rows as $row) {
+            if (empty($row->sync_uuid)) {
+                $uuid = (string) Str::ulid();
+                $row->sync_uuid = $uuid;
+                $row->saveQuietly();
+            }
+        }
     }
 
     /**
@@ -234,7 +268,6 @@ class SyncPushService
         $fkMap = SyncSchema::foreignKeysFor($table);
 
         // Group all FK references by parent table.
-        // $refsByParent['orders'] = [5, 7, 12, ...] (unique ids to look up)
         $refsByParent = [];
         foreach ($fkMap as $fk) {
             $refsByParent[$fk['parent_table']] = [];
@@ -251,7 +284,6 @@ class SyncPushService
         }
 
         // Preload parent sync_uuid maps.
-        // $parentUuids['orders'][5] = '01HXX...'
         $parentUuids = [];
         foreach ($refsByParent as $parentTable => $ids) {
             $ids = array_values(array_unique($ids));
@@ -278,9 +310,13 @@ class SyncPushService
         $payload = [];
 
         foreach ($rows as $row) {
-            $data = $row->toArray();
+            // getAttributes() returns the raw DB columns, ignoring
+            // Eloquent's $hidden/$visible/$appends. toArray() would
+            // silently drop hidden columns (e.g. users.password) and
+            // cause the cloud to reject every row.
+            $data = $row->getAttributes();
 
-            // Drop columns that are tablet-local only.
+            // Drop columns the cloud doesn't want.
             unset($data['synced_at']);
 
             // Replace FK columns with *_sync_uuid sentinels.

@@ -5,8 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
+use App\Models\Concerns\BumpsSyncVersion;
+
 class Report extends Model
 {
+    use BumpsSyncVersion;
+    
     protected $fillable = [
         'generated_by',
         'report_type',

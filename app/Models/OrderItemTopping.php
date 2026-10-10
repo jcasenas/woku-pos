@@ -5,8 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
+use App\Models\Concerns\BumpsSyncVersion;
+
 class OrderItemTopping extends Model
 {
+    use BumpsSyncVersion;
+    
     // Pivot table, no timestamps columns
     public $timestamps = false;
 

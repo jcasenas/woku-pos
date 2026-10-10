@@ -7,9 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+use App\Models\Concerns\BumpsSyncVersion;
+
 class Order extends Model
 {
-    use HasFactory;
+    use HasFactory, BumpsSyncVersion;
 
     protected $table = 'orders';
     protected $primaryKey = 'order_id';

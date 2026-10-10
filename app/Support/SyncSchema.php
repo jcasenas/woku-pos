@@ -75,6 +75,7 @@ class SyncSchema
             'inventory_transactions'   => 'transaction_id',
             'stock_ins'                => 'transaction_id',
             'stock_counts'             => 'transaction_id',
+            'notifications'            => 'notification_id',
             'audit_logs'               => 'id',
             'reports'                  => 'id',
             default                    => null,

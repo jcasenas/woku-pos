@@ -5,8 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
+use App\Models\Concerns\BumpsSyncVersion;
+
 class StockCount extends Model
 {
+    use BumpsSyncVersion;
+    
     public $timestamps = false;
 
     // transaction_id is shared with the parent inventory_transactions row,

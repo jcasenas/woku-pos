@@ -5,8 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
+use App\Models\Concerns\BumpsSyncVersion;
+
 class InventoryTransaction extends Model
 {
+    use BumpsSyncVersion;
+    
     // Append-only log: created_at only, no updated_at
     const UPDATED_AT = null;
 

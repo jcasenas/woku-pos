@@ -2,18 +2,25 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BumpsSyncVersion;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class AuditLog extends Model
 {
+    use BumpsSyncVersion;
+
     // Rows are only ever added, never edited, so there is no updated_at
     public $timestamps = false;
 
-    protected $fillable = ['user_id', 'action', 'description', 'ip_address', 'created_at'];
+    protected $fillable = ['user_id', 'action', 'description', 'ip_address', 'sync_uuid', 'synced_at', 'created_at'];
 
     protected function casts(): array
     {
-        return ['created_at' => 'datetime'];
+        return [
+            'created_at' => 'datetime',
+            'synced_at' => 'datetime',
+        ];
     }
 
     /** How each action is shown on the Audit page */
@@ -45,6 +52,7 @@ class AuditLog extends Model
         'user.activated' => 'User activated',
         'user.password_reset' => 'Password reset',
         'report.exported' => 'Report exported',
+        'stock.disposed' => 'Stock disposal',
     ];
 
     /** Filter options on the Activity tab: prefix => label */
@@ -59,10 +67,6 @@ class AuditLog extends Model
         'report' => 'Reports',
     ];
 
-    /**
-     * Writes one audit row. The trail must never get in the way of the work
-     * itself, so a failure here is swallowed instead of breaking a sale.
-     */
     public static function record(?int $userId, string $action, ?string $description = null): void
     {
         try {
@@ -86,6 +90,9 @@ class AuditLog extends Model
             if (empty($log->created_at)) {
                 $log->created_at = now();
             }
+            if (empty($log->sync_uuid)) {
+                $log->sync_uuid = (string) Str::ulid();
+            }
         });
     }
 
@@ -94,9 +101,13 @@ class AuditLog extends Model
         return self::LABELS[$this->action] ?? $this->action;
     }
 
-    // Relationships
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id', 'user_id');
+    }
+
+    public function scopeUnsynced($query)
+    {
+        return $query->whereNull('synced_at');
     }
 }
