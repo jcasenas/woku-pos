@@ -40,11 +40,13 @@ use Illuminate\Support\Facades\Schema;
  * cloud's unique index on that column means a retried row is caught
  * by the DB, not duplicated.
  *
- * FK resolution: the tablet sends `*_sync_uuid` fields in place of
- * foreign keys. This controller resolves each one to the local id by
- * looking up the parent's sync_uuid, then strips the sentinel field
- * before insert. A missing parent marks the row `conflict` — the
- * tablet retries it next cycle.
+ * FK sentinels on the wire: neither side ever sends a raw PK for a
+ * foreign key column. Instead the parent's `sync_uuid` travels under
+ * a `<parent>_sync_uuid` field. Push resolves those on the cloud side
+ * (prepareRow); pull decorates outgoing rows with them
+ * (decorateRowWithSyncUuids). This is what keeps the two databases
+ * free to have entirely different auto-increment values for the same
+ * logical rows.
  */
 class SyncController extends Controller
 {
@@ -158,9 +160,9 @@ class SyncController extends Controller
     }
 
     /**
-     * Pull rows the tablet hasn't seen. Returns up to `max_rows_per_table`
-     * rows per request, ordered by sync_version ascending, so the tablet
-     * can advance its high-water mark deterministically.
+     * Pull rows the tablet hasn't seen. Rows are decorated with
+     * `*_sync_uuid` sentinels in place of foreign keys — the tablet
+     * resolves those back to its own local PKs on the receiving side.
      *
      *   GET /api/sync/pull?table=menu_items&since_version=42
      *
@@ -215,12 +217,89 @@ class SyncController extends Controller
 
         $highestVersion = $rows->max('sync_version') ?? $sinceVersion;
 
+        // Decorate every row with FK sentinels before sending. The
+        // tablet expects `*_sync_uuid` fields in place of foreign keys,
+        // exactly like the push side sends to the cloud.
+        $decorated = $rows->map(fn ($row) => $this->decorateRowWithSyncUuids($table, (array) $row));
+
         return response()->json([
             'table' => $table,
-            'rows' => $rows->values(),
+            'rows' => $decorated->values(),
             'highest_version' => (int) $highestVersion,
             'more' => $more,
         ]);
+    }
+
+    /**
+     * Prepare an outgoing pull row: replace every FK column with its
+     * parent's `sync_uuid` under a `*_sync_uuid` key. This is the exact
+     * mirror of prepareRow(), which does the opposite on the push side.
+     *
+     * FK lookups are cached per request so 200 order_items referencing
+     * 20 distinct orders only hit the DB once for the orders.
+     */
+    private function decorateRowWithSyncUuids(string $table, array $row): array
+    {
+        $fkMap = SyncSchema::foreignKeysFor($table);
+
+        foreach ($fkMap as $fk) {
+            $idField = $fk['id_field'];
+            $uuidField = $fk['uuid_field'];
+            $parentTable = $fk['parent_table'];
+
+            if (! array_key_exists($idField, $row)) {
+                // The cloud row doesn't have this column at all (schema
+                // drift, or a pivot without the id). Skip it.
+                continue;
+            }
+
+            $id = $row[$idField];
+            unset($row[$idField]);
+
+            if ($id === null) {
+                $row[$uuidField] = null;
+                continue;
+            }
+
+            $row[$uuidField] = $this->resolveChildParentUuid($parentTable, (int) $id);
+        }
+
+        return $row;
+    }
+
+    /**
+     * Resolve a parent local id to its sync_uuid. Cached per request.
+     */
+    private function resolveChildParentUuid(string $parentTable, int $parentId): ?string
+    {
+        static $cache = [];
+
+        $key = "{$parentTable}:{$parentId}";
+
+        if (array_key_exists($key, $cache)) {
+            return $cache[$key];
+        }
+
+        if (! isset(self::MODEL_MAP[$parentTable])) {
+            $cache[$key] = null;
+            return null;
+        }
+
+        $parentModel = new (self::MODEL_MAP[$parentTable]);
+        $pk = SyncSchema::primaryKeyFor($parentTable);
+
+        if ($pk === null) {
+            $cache[$key] = null;
+            return null;
+        }
+
+        $uuid = DB::table($parentModel->getTable())
+            ->where($pk, $parentId)
+            ->value('sync_uuid');
+
+        $cache[$key] = $uuid !== null ? (string) $uuid : null;
+
+        return $cache[$key];
     }
 
     /**

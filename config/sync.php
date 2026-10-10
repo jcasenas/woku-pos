@@ -82,6 +82,7 @@ return [
         'stock_counts',
         'audit_logs',
         'reports',
+        'notifications',
     ],
 
     /*

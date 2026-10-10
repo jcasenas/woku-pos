@@ -53,6 +53,10 @@ class AuditLog extends Model
         'user.password_reset' => 'Password reset',
         'report.exported' => 'Report exported',
         'stock.disposed' => 'Stock disposal',
+        'notification.created'   => 'Approval requested',
+        'notification.approved'  => 'Approval granted',
+        'notification.denied'    => 'Approval denied',
+        'notification.cancelled' => 'Approval cancelled',
     ];
 
     /** Filter options on the Activity tab: prefix => label */
@@ -65,6 +69,7 @@ class AuditLog extends Model
         'topping' => 'Toppings',
         'user' => 'Users',
         'report' => 'Reports',
+        'notification' => 'Approvals',
     ];
 
     public static function record(?int $userId, string $action, ?string $description = null): void

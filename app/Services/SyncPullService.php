@@ -20,8 +20,13 @@ use Illuminate\Support\Facades\Schema;
  *
  * Rows are matched by `sync_uuid`:
  *   - If a local row with that UUID exists → update it in place.
- *   - If not → insert it (using the cloud's primary key values, which
- *     stay aligned across both databases for a single-tablet install).
+ *   - If not → insert it (using the tablet's own auto-increment values,
+ *     never the cloud's — the two databases are free to drift their PKs).
+ *
+ * FK sentinels: the cloud sends `*_sync_uuid` fields in place of foreign
+ * keys. This service resolves each one to the tablet's own local PK
+ * before writing the row. That's what keeps the pull robust when the
+ * two databases have different PK values for the same logical row.
  *
  * Special case — notifications: after applying a row, if it is an
  * approved void request, the order is actually voided here. That's
@@ -124,10 +129,7 @@ class SyncPullService
                     $dbTable = (new $modelClass)->getTable();
 
                     foreach ($rows as $row) {
-                        // Strip cloud-only columns the tablet doesn't have.
-                        $data = (array) $row;
-                        unset($data['synced_at']);   // cloud's synced_at is not
-                                                      // meaningful on the tablet
+                        $data = $this->preparePulledRow($table, (array) $row);
 
                         // Match by sync_uuid. If a local row exists,
                         // update it. Otherwise insert.
@@ -138,11 +140,21 @@ class SyncPullService
                                 ->where('sync_uuid', $data['sync_uuid'])
                                 ->update($data);
                         } else {
+                            // Never insert the cloud's primary key. The
+                            // tablet assigns its own auto-increment
+                            // value. Cross-DB relationships are matched
+                            // by sync_uuid, not by PK.
+                            $pk = SyncSchema::primaryKeyFor($table);
+                            if ($pk !== null) {
+                                unset($data[$pk]);
+                            }
+
                             DB::table($dbTable)->insert($data);
                         }
 
-                        // Locally apply a pull is not a change the tablet
-                        // needs to push back — mark it synced immediately.
+                        // A pulled row is by definition already in sync
+                        // with the cloud — mark it synced so push
+                        // doesn't echo it back.
                         DB::table($dbTable)
                             ->where('sync_uuid', $data['sync_uuid'] ?? '')
                             ->update(['synced_at' => now()]);
@@ -172,6 +184,73 @@ class SyncPullService
         }
 
         return ['pulled' => $pulled, 'errors' => $errors];
+    }
+
+    /**
+     * Sanitize a pulled row: strip cloud-only columns, resolve FK
+     * sentinels to local PKs. The inverse of SyncPushService::buildPayload().
+     */
+    private function preparePulledRow(string $table, array $data): array
+    {
+        // Cloud-only marker, meaningless on the tablet.
+        unset($data['synced_at']);
+
+        $fkMap = SyncSchema::foreignKeysFor($table);
+
+        foreach ($fkMap as $fk) {
+            $uuidField = $fk['uuid_field'];
+            $idField = $fk['id_field'];
+            $parentTable = $fk['parent_table'];
+
+            if (! array_key_exists($uuidField, $data)) {
+                // Not sent — nothing to resolve.
+                continue;
+            }
+
+            $parentUuid = $data[$uuidField];
+            unset($data[$uuidField]);
+
+            if ($parentUuid === null || $parentUuid === '') {
+                $data[$idField] = null;
+                continue;
+            }
+
+            $data[$idField] = $this->resolveLocalParentId($parentTable, (string) $parentUuid);
+        }
+
+        return $data;
+    }
+
+    /**
+     * Resolve a parent sync_uuid to its local id on the tablet.
+     * Cached per call, so 200 child rows referencing the same parent
+     * hit the DB once.
+     */
+    private function resolveLocalParentId(string $parentTable, string $parentUuid): ?int
+    {
+        static $cache = [];
+
+        $key = "{$parentTable}:{$parentUuid}";
+
+        if (array_key_exists($key, $cache)) {
+            return $cache[$key];
+        }
+
+        $parentModelClass = $this->modelClassFor($parentTable);
+        $parentPk = SyncSchema::primaryKeyFor($parentTable);
+
+        if ($parentModelClass === null || $parentPk === null) {
+            $cache[$key] = null;
+            return null;
+        }
+
+        $localId = $parentModelClass::query()
+            ->where('sync_uuid', $parentUuid)
+            ->value($parentPk);
+
+        $cache[$key] = $localId !== null ? (int) $localId : null;
+
+        return $cache[$key];
     }
 
     /**
