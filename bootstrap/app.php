@@ -12,6 +12,17 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Clever Cloud terminates TLS at its proxy and forwards requests
+        // to the app as plain HTTP. Without this, Laravel sees every
+        // request as HTTP and generates http:// asset URLs, which modern
+        // browsers block as mixed content on an HTTPS page — the CSS/JS
+        // never loads and the UI renders unstyled.
+        //
+        // `at: '*'` trusts the X-Forwarded-* headers from any upstream
+        // proxy. Fine for a single-tenant app sitting behind one known
+        // reverse proxy.
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
             'sync.device' => \App\Http\Middleware\AuthenticateSyncDevice::class,
