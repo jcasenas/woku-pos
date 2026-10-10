@@ -15,15 +15,15 @@
             <h1 class="text-lg sm:text-xl font-semibold mb-1">How to use WokuPOS</h1>
             @if ($isCashier)
                 <p class="text-sm text-woku-muted">
-                    This guide explains how to run the counter. It starts with logging in and covers
-                    taking orders, taking payment, printing receipts, and submitting the stock count
-                    at the end of your shift.
+                    This guide shows you how to run the counter. It starts with logging in and
+                    covers taking orders, taking payment, printing receipts, and submitting the
+                    stock count at the end of your shift.
                 </p>
             @else
                 <p class="text-sm text-woku-muted">
-                    This guide explains how to run the business side of the stall. It covers setting
-                    up the menu, keeping ingredients accurate, watching what happens during the day,
-                    and exporting the reports you need.
+                    This guide shows you how to run the business side of the stall. It covers
+                    setting up the menu, keeping ingredient counts accurate, watching what happens
+                    during the day, and exporting the reports you need.
                 </p>
             @endif
         </div>
@@ -39,13 +39,12 @@
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
                         Open the app and type the <strong>username</strong> and <strong>password</strong>
-                        the owner gave you. Usernames and passwords are case sensitive, so type them
-                        exactly as written.
+                        the owner gave you. Both are case sensitive. Type them exactly as written.
                     </p>
                     <p class="text-sm">
-                        If the password is wrong, a message tells you so. There is no limit on tries.
-                        If you are still stuck, ask the owner to reset it. You cannot change your own
-                        password from this account.
+                        If the password is wrong, a message appears. There is no limit on how many
+                        times you can try. If you still cannot get in, ask the owner to reset it.
+                        You cannot change your own password from this account.
                     </p>
                     <p class="text-sm text-woku-muted">
                         After you log in, the POS screen opens.
@@ -59,7 +58,7 @@
                 </div>
                 <div class="{{ $stepBody }}">
                     <ol class="text-sm space-y-2 list-decimal list-inside">
-                        <li>The POS screen opens after login. The menu is grouped by category: Woku Fans, Fruit Soda, and Drinks. Tap a category tab to narrow the list, or leave it on <strong>All</strong> to see everything.</li>
+                        <li>The POS screen opens after login. The menu is grouped by category: Woku Fans, Fruit Soda, and Drinks. Tap a category tab to show only that group, or leave it on <strong>All</strong> to show everything.</li>
                         <li>Tap a menu item to add it to the cart on the right. The cart holds the current order.</li>
                         <li>If the item takes toppings, two dropdowns appear on the cart line: one for the <strong>base</strong> (Siomai or Lumpia) and one for the <strong>extra</strong> (Egg). Pick one of each, or neither. The line total updates as soon as you choose.</li>
                         <li>To change the number of cups on a line, use the <strong>minus</strong> and <strong>plus</strong> buttons, or type a number into the quantity box. The system will not let you order more than the remaining ingredients can cover.</li>
@@ -67,8 +66,9 @@
                     </ol>
                     <p class="text-sm text-woku-muted">
                         Items marked <em>Out of stock</em> or <em>Not enough stock</em> cannot be added.
-                        That means the ingredient counts on file are not enough to make the item. If you
-                        can see the ingredients on the shelf, tell the owner so the counts can be checked.
+                        That means the ingredient counts on file are too low to make the item. If you
+                        can see the ingredients on the shelf, tell the owner so the counts can be
+                        checked.
                     </p>
                 </div>
             </div>
@@ -81,13 +81,13 @@
                     <ol class="text-sm space-y-2 list-decimal list-inside">
                         <li>Under the <strong>Discount</strong> heading in the cart panel, tap <strong>Senior</strong> or <strong>PWD</strong>. The total drops by 20 percent right away.</li>
                         <li>Two fields appear: <strong>Cardholder Name</strong> and <strong>ID Number</strong>. Both are required.</li>
-                        <li>Type the name exactly as it appears on the card. Each word is automatically capitalized as you type.</li>
+                        <li>Type the name exactly as it appears on the card. Each word is capitalized for you as you type.</li>
                         <li>For PWD IDs, type only the numbers. The dashes are added for you in the correct format: <span class="font-mono break-all">RR-PPMM-BBB-NNNNNNN</span>, for example <span class="font-mono break-all">01-0203-000-0000001</span>. A green note appears when the format is valid.</li>
-                        <li>For Senior IDs, type whatever is printed on the card. There is a minimum of 4 characters.</li>
+                        <li>For Senior IDs, type whatever is printed on the card. The minimum is 4 characters.</li>
                     </ol>
                     <p class="text-sm text-woku-muted">
-                        If you tap the wrong discount, tap <strong>None</strong> to clear it. The name
-                        and ID fields empty out too.
+                        If you tap the wrong discount, tap <strong>None</strong> to clear it. The
+                        name and ID fields also empty out.
                     </p>
                 </div>
             </div>
@@ -111,29 +111,29 @@
 
                     <p class="text-sm"><strong>GCash:</strong></p>
                     <p class="text-sm">
-                        GCash payments go to the stall's GCash account. You need the GCash app open on
-                        the device that receives the payments. Ask the owner which device that is if
-                        it is not the one you are using. The reference number you type into the POS
-                        comes from that app, not from the customer's phone.
+                        GCash payments go to the stall's GCash account. You need the GCash app open
+                        on the device that receives the payments. Ask the owner which device that is
+                        if it is not the one you are using. The reference number you type into the
+                        POS comes from that app, not from the customer's phone.
                     </p>
                     <ol class="text-sm space-y-2 list-decimal list-inside">
                         <li>Tap <strong>GCash</strong> in the POS.</li>
-                        <li>Tell the customer the amount, then have them scan the stall's GCash QR code or send the amount to the stall's GCash number.</li>
+                        <li>Tell the customer the amount. Ask them to scan the stall's GCash QR code or send the amount to the stall's GCash number.</li>
                         <li>Wait for the payment to arrive. The GCash device shows a notification that reads something like "You received PHP X from [customer name]." Do not skip this step or confirm the order early.</li>
                         <li>Open the notification, or open the GCash app and find the transaction in the history.</li>
                         <li>Read the <strong>13-digit reference number</strong> from the transaction details. It is usually near the top, labeled as the reference number or transaction number.</li>
-                        <li>Type those 13 digits into the GCash field on the POS. The counter under the field tracks how many you have entered.</li>
+                        <li>Type those 13 digits into the GCash field on the POS. The counter under the field shows how many you have entered.</li>
                         <li>When all 13 digits are in, the Confirm button unlocks. Tap <strong>Confirm Order</strong>.</li>
                     </ol>
                     <p class="text-sm text-woku-muted">
-                        If the GCash notification has not arrived after a minute or two, ask the customer
-                        to wait, then open the GCash app and check the transaction history directly.
-                        Push notifications sometimes fail even though the payment went through. Do not
-                        confirm the order until you can see the payment in the app.
+                        If the GCash notification has not arrived after a minute or two, ask the
+                        customer to wait. Then open the GCash app and check the transaction history
+                        directly. Notifications sometimes fail even though the payment went through.
+                        Do not confirm the order until you can see the payment in the app.
                     </p>
 
                     <p class="text-sm text-woku-muted">
-                        In both cases, once you tap Confirm, the order is final. If you find out later
+                        In both cases, once you tap Confirm, the order is final. If you later find out
                         it was wrong, ask the owner to void it.
                     </p>
                 </div>
@@ -145,17 +145,17 @@
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
-                        After you confirm an order, a window appears with the order number, the items,
-                        the total, and the change due (for cash sales). Tap <strong>Print Receipt</strong>
-                        and the receipt goes to the printer.
+                        After you confirm an order, a window appears with the order number, the
+                        items, the total, and the change due (for cash sales). Tap
+                        <strong>Print Receipt</strong> and the receipt goes to the printer.
                     </p>
                     <p class="text-sm">
-                        If the printer jams, press <strong>Escape</strong> to close the window. You can
-                        print the receipt later from the Receipts list. Do not re-take the order.
+                        If the printer jams, press <strong>Escape</strong> to close the window. You
+                        can print the receipt later from the Receipts list. Do not re-take the order.
                     </p>
                     <p class="text-sm text-woku-muted">
-                        If the customer does not want a receipt, press Escape or close the window. The
-                        order is already saved either way.
+                        If the customer does not want a receipt, press Escape or close the window.
+                        The order is already saved either way.
                     </p>
                 </div>
             </div>
@@ -173,11 +173,11 @@
                         <li>Change the date to look at a different day.</li>
                         <li>Type part of an order number into the search box to narrow the list. The search only looks within the selected date, because order numbers restart each day.</li>
                         <li>Tap <strong>View</strong> to open a receipt. Tap <strong>Print</strong> to reprint it.</li>
-                        <li>Use <strong>Print Receipts</strong> at the top to print every receipt in the current list. Useful when reconciling at the end of the day.</li>
+                        <li>Use <strong>Print Receipts</strong> at the top to print every receipt in the current list. This is useful when checking the day's sales at the end of your shift.</li>
                     </ol>
                     <p class="text-sm text-woku-muted">
-                        You only see your own receipts. Other cashiers' orders are visible to the owner,
-                        not to you.
+                        You only see your own receipts. Other cashiers' orders are visible to the
+                        owner, not to you.
                     </p>
                 </div>
             </div>
@@ -188,23 +188,23 @@
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
-                        At the end of your shift, count what is actually on the shelf so the owner can
-                        compare it with what the system thinks is there. This keeps the numbers
+                        At the end of your shift, count what is actually on the shelf so the owner
+                        can compare it with what the system thinks is there. This keeps the numbers
                         accurate over time.
                     </p>
                     <ol class="text-sm space-y-2 list-decimal list-inside">
                         <li>Tap <strong>Stock Count</strong> in the sidebar.</li>
                         <li>Ingredients are grouped by category: Raw, Condiments, Beverages, and Disposables. Open a category to see its list.</li>
-                        <li>For each ingredient, count what you can physically see and type the number. The unit is written under the name. <em>in pc</em> means count pieces or heads, <em>in bundle</em> means count bundles, <em>in kg</em> means kilograms, <em>in g</em> means grams, and so on.</li>
-                        <li>If something unusual happened such as spoilage, spillage, or misplaced stock, tap the note icon on that line and add a short remark. This gets recorded so the owner understands any big differences.</li>
+                        <li>For each ingredient, count what you can see and type the number. The unit is written under the name. <em>in pc</em> means count pieces or heads, <em>in bundle</em> means count bundles, <em>in kg</em> means kilograms, <em>in g</em> means grams, and so on.</li>
+                        <li>If something unusual happened, such as spoilage, spillage, or misplaced stock, tap the note icon on that line and add a short remark. This is recorded so the owner understands any big differences.</li>
                         <li>Use the filter box at the top to jump to a specific ingredient.</li>
                         <li>When you are done, tap <strong>Submit Count</strong>. The system saves what you found. It does <strong>not</strong> change the stock number on its own. The owner decides whether to apply the correction.</li>
                     </ol>
                     <p class="text-sm text-woku-muted">
                         This is a <em>blind count</em>. The system does not show you what it expects.
                         Your job is to enter what you actually see, not what you think the system
-                        wants to hear. If you are unsure about something, leave it blank and mention
-                        it to the owner.
+                        wants to see. If you are unsure about something, leave it blank and tell
+                        the owner.
                     </p>
                 </div>
             </div>
@@ -215,8 +215,8 @@
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
-                        Tap <strong>Reports</strong> in the sidebar. Your end-of-shift report for today
-                        appears. It shows:
+                        Tap <strong>Reports</strong> in the sidebar. Your end-of-shift report for
+                        today appears. It shows:
                     </p>
                     <ul class="text-sm space-y-1 list-disc list-inside">
                         <li>How many orders you took.</li>
@@ -226,8 +226,8 @@
                         <li>The time of the first and last order.</li>
                     </ul>
                     <p class="text-sm">
-                        Tap <strong>Export PDF</strong> if you want to save or print it. Your report is
-                        always for today. If you need a report for another day, ask the owner.
+                        Tap <strong>Export PDF</strong> if you want to save or print it. Your report
+                        is always for today. If you need a report for another day, ask the owner.
                     </p>
                 </div>
             </div>
@@ -238,10 +238,10 @@
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
-                        Tap the logout icon at the bottom of the sidebar, then confirm. Always log out
-                        at the end of your shift so the next cashier uses their own account. Every
-                        order is tagged with the account that rang it up, and that matters for the
-                        reports.
+                        Tap the logout icon at the bottom of the sidebar, then confirm. Always log
+                        out at the end of your shift so the next cashier uses their own account.
+                        Every order is tagged with the account that rang it up, and that matters
+                        for the reports.
                     </p>
                 </div>
             </div>
@@ -256,12 +256,12 @@
                     </p>
                     <ul class="text-sm space-y-2 list-disc list-inside">
                         <li><strong>An item shows out of stock but you can see it on the shelf.</strong> The ingredient count on file is lower than reality. Tell the owner. Do not try to fix it yourself.</li>
-                        <li><strong>A customer paid by GCash but no notification arrived.</strong> Do not confirm the order yet. Wait a moment, then open the GCash app and check the transaction history directly. Push notifications sometimes fail. Only proceed once you can see the payment in the app.</li>
+                        <li><strong>A customer paid by GCash but no notification arrived.</strong> Do not confirm the order yet. Wait a moment, then open the GCash app and check the transaction history directly. Notifications sometimes fail. Only proceed once you can see the payment in the app.</li>
                         <li><strong>The GCash reference number does not fit.</strong> The field only accepts 13 digits. If the number the customer shows is a different length, they may be looking at the wrong number. Ask them to check the confirmation screen, or look up the transaction in the stall's GCash app instead.</li>
                         <li><strong>The customer paid but the receipt will not print.</strong> Take the order anyway. The sale is recorded. Print the receipt later from the Receipts list.</li>
-                        <li><strong>You rang up the wrong item and the customer already paid.</strong> Tell the owner. They can void the order. Do not try to balance it out by ringing up a second order.</li>
+                        <li><strong>You rang up the wrong item and the customer already paid.</strong> Tell the owner. They can void the order. Do not try to fix it by ringing up a second order.</li>
                         <li><strong>You forgot your password.</strong> Ask the owner. Only they can reset it.</li>
-                        <li><strong>The screen looks wrong or is unresponsive.</strong> Refresh the browser once. If it is still broken, tell the owner and use pen and paper for the rest of the shift.</li>
+                        <li><strong>The screen looks wrong or is not responding.</strong> Refresh the browser once. If it is still broken, tell the owner and use pen and paper for the rest of the shift.</li>
                     </ul>
                 </div>
             </div>
@@ -276,9 +276,9 @@
                 </div>
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
-                        When you log in, the <strong>Dashboard</strong> opens. It shows today's revenue,
-                        order count, items sold, low-stock items, and a chart of the last 7 or 30 days.
-                        The sidebar links to every other part of the system.
+                        When you log in, the <strong>Dashboard</strong> opens. It shows today's
+                        revenue, order count, items sold, low-stock items, and a chart of the last
+                        7 or 30 days. The sidebar links to every other part of the system.
                     </p>
                     <p class="text-sm">
                         The sidebar has seven sections, in this order:
@@ -310,12 +310,12 @@
                     </p>
                     <ul class="text-sm space-y-2 list-disc list-inside">
                         <li>The order is recorded under <strong>your</strong> name, not a cashier's. It shows up in your shift figures and in the per-cashier summary on the Audit page. If you are covering a cashier's break, that is usually what you want. If the sale really belongs to the cashier, ring it up under their account instead.</li>
-                        <li>Everything else behaves the same. Stock is reduced automatically, the receipt prints the same way, and the void rules apply the same way.</li>
+                        <li>Everything else works the same. Stock is reduced automatically, the receipt prints the same way, and the void rules apply the same way.</li>
                         <li>To void an order you just took, do it from <strong>Audit, then Orders</strong>. You do not need to re-enter your credentials, but the void is still recorded.</li>
                     </ul>
                     <p class="text-sm text-woku-muted">
-                        The POS is not a test screen. Every sale is real. If you are just exploring,
-                        do not confirm the order.
+                        The POS is not a test screen. Every sale is real. If you are only looking
+                        around, do not confirm the order.
                     </p>
                 </div>
             </div>
@@ -327,7 +327,7 @@
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
                         Ingredients need to exist before you can build products that use them. Go to
-                        <strong>Inventory</strong> and add every ingredient your menu touches.
+                        <strong>Inventory</strong> and add every ingredient your menu uses.
                     </p>
                     <p class="text-sm">
                         Every ingredient has two units to think about:
@@ -338,7 +338,7 @@
                     </ul>
                     <p class="text-sm">
                         When those two differ, set a factor that links them. For cabbage, one head
-                        gives about 128 tablespoons, so the count unit is pc and the factor is 128.
+                        gives about 128 tablespoons. So the count unit is pc and the factor is 128.
                         The cashier counts heads and the system stores tablespoons. Recipes do not
                         need to change.
                     </p>
@@ -401,13 +401,13 @@
                         <li>Pick the ingredient you are restocking.</li>
                         <li>Enter the quantity received. The field is in the ingredient's count unit (pieces, bundles, kilos, grams), which is easier than converting to the recipe unit yourself.</li>
                         <li>Enter the unit cost if you know it. This feeds the Inventory Cost report.</li>
-                        <li>Enter the date purchased and, optionally, the receipt number.</li>
+                        <li>Enter the date purchased and, if you have it, the receipt number.</li>
                         <li>For raw ingredients, you can also add an expiry date so future batches are tracked.</li>
                         <li>Submit. Stock goes up immediately, and the entry shows in the recent restocks list.</li>
                     </ol>
                     <p class="text-sm text-woku-muted">
-                        If you do not know the cost, leave it blank. The restock still records; it just
-                        shows as zero pesos in the Inventory Cost report.
+                        If you do not know the cost, leave it blank. The restock still records. It
+                        just shows as zero pesos in the Inventory Cost report.
                     </p>
                 </div>
             </div>
@@ -427,7 +427,7 @@
                         <li><strong>Lead admin:</strong> a regular admin, plus the ability to manage other admin accounts. Usually the owner.</li>
                     </ul>
                     <p class="text-sm">
-                        To add someone, tap <strong>Add User</strong>, fill in their name, username,
+                        To add someone, tap <strong>Add User</strong>. Fill in their name, username,
                         role, and a starting password. Tell them the password in person.
                     </p>
                     <p class="text-sm">
@@ -484,7 +484,7 @@
                     <ol class="text-sm space-y-2 list-decimal list-inside">
                         <li>Open <strong>Audit, then Orders</strong> and find the order.</li>
                         <li>Tap <strong>Void</strong>. A small window opens.</li>
-                        <li>Pick a reason from the dropdown (wrong item, customer changed mind, and so on). Add a note if the reason needs context.</li>
+                        <li>Pick a reason from the dropdown (wrong item, customer changed mind, and so on). Add a note if the reason needs more detail.</li>
                         <li>Enter your admin username and password. This is required for every void.</li>
                         <li>Confirm. The order is marked as voided and disappears from report totals.</li>
                     </ol>
@@ -509,7 +509,7 @@
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
                         Cashiers count the shelf at the end of their shifts. Their counts are
-                        observations, not corrections, so the stock number in the system does not
+                        observations, not corrections. The stock number in the system does not
                         change when they submit. What changes is that you now have a comparison.
                     </p>
                     <p class="text-sm">
@@ -518,8 +518,8 @@
                         cashier found on the right.
                     </p>
                     <p class="text-sm">
-                        For a fuller picture, run <strong>Reports, then Stock Variance</strong> over a
-                        date range. It shows:
+                        For a fuller picture, run <strong>Reports, then Stock Variance</strong> over
+                        a date range. It shows:
                     </p>
                     <ul class="text-sm space-y-1 list-disc list-inside">
                         <li>Which ingredients had the biggest differences.</li>
@@ -552,7 +552,7 @@
                     </ul>
                     <p class="text-sm">
                         Pick a report, a period, and a date. The report renders on screen right away.
-                        To save a copy, tap <strong>Export PDF</strong> for a printout or
+                        To save a copy, tap <strong>Export PDF</strong> for a printout, or
                         <strong>Export Excel</strong> for data you can analyze.
                     </p>
                     <p class="text-sm">
@@ -569,8 +569,8 @@
                 <div class="{{ $stepBody }}">
                     <p class="text-sm">
                         Tap the logout icon at the bottom of the sidebar and confirm. Always log out
-                        when you leave the terminal, even for a short break, so nobody else uses your
-                        account.
+                        when you leave the terminal, even for a short break, so nobody else uses
+                        your account.
                     </p>
                 </div>
             </div>
@@ -588,7 +588,7 @@
                         <li><strong>A cashier reports a printing problem.</strong> Receipts open in a new tab and print through the browser. Check that the printer is connected and set as the default.</li>
                         <li><strong>A GCash payment came in but the reference number does not fit.</strong> The POS expects exactly 13 digits. If the transaction in the GCash app shows a different length, they may be looking at the wrong number. Open the transaction details and check the field labeled "Ref No." or similar.</li>
                         <li><strong>You need to void something but cannot remember your password.</strong> You can reset any staff password from Users, including your own, using the Reset Password button. Then sign out and back in.</li>
-                        <li><strong>An ingredient's count is consistently off.</strong> Run a Stock Variance report and look for the pattern. If it is always off in the same direction and by roughly the same amount, the recipe's portion is probably wrong and needs adjusting.</li>
+                        <li><strong>An ingredient's count is always off.</strong> Run a Stock Variance report and look for the pattern. If it is always off in the same direction and by roughly the same amount, the recipe's portion is probably wrong and needs adjusting.</li>
                         <li><strong>Something in the reports does not match what you expect.</strong> Check the date range first. The default is the last 7 days, not today.</li>
                         <li><strong>An expiry badge is stuck on an ingredient you know is fresh.</strong> Open Inventory, edit the ingredient, and correct its stock to zero with a reason. Then restock the new batch with its correct expiry. The old badge clears.</li>
                     </ul>
