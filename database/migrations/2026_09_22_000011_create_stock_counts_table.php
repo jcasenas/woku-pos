@@ -28,6 +28,10 @@ return new class extends Migration
             $table->decimal('counted_quantity', 10, 2);
             $table->decimal('variance', 10, 2);
             $table->string('remarks', 255)->nullable();
+
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
+            $table->timestamp('synced_at')->nullable();
         });
     }
 

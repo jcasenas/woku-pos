@@ -85,6 +85,7 @@ Route::middleware(['auth', 'role:cashier,admin'])->group(function () {
     // Stock count — both roles do the physical count
     Route::get('/stock-count', [StockCountController::class, 'create'])->name('stock-count.create');
     Route::post('/stock-count', [StockCountController::class, 'store'])->name('stock-count.store');
+    Route::post('/stock-count/dispose', [StockCountController::class, 'dispose'])->name('stock-count.dispose');
 
     Route::get('/receipts/{order}', [ReceiptController::class, 'show'])
         ->whereNumber('order')

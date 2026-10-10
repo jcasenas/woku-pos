@@ -167,7 +167,7 @@
                 <button type="submit" class="{{ $primary }} shrink-0">Apply</button>
             </form>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="rounded-xl bg-woku-band dark:bg-woku-band-dark px-4 py-3">
                     <div class="flex items-baseline justify-between gap-3">
                         <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Voids</p>
@@ -178,14 +178,6 @@
                     <div class="flex items-baseline justify-between gap-3">
                         <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Voided Amount</p>
                         <p class="text-lg font-semibold tabular-nums text-right">₱{{ number_format($voids->sum('total'), 2) }}</p>
-                    </div>
-                </div>
-                <div class="rounded-xl bg-woku-band dark:bg-woku-band-dark px-4 py-3">
-                    <div class="flex items-baseline justify-between gap-3">
-                        <p class="text-xs text-woku-ink/70 dark:text-white/60 uppercase tracking-wide">Cups Voided</p>
-                        <p class="text-lg font-semibold tabular-nums text-right">
-                            {{ number_format($voids->sum(fn ($o) => $o->items->sum('quantity'))) }}
-                        </p>
                     </div>
                 </div>
             </div>

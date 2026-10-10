@@ -13,7 +13,10 @@
     .receipt .rule { border-top: 1px dashed #111; margin: 5px 0; }
     .receipt .void { text-align: center; font-weight: bold; border: 1px solid #111; margin: 4px 0; padding: 2px 0; }
     .receipt .provisional { font-size: 0.95em; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 3px; padding: 2px 0; }
+    .receipt .disclaimer { font-size: 0.72em; letter-spacing: 0.04em; text-transform: uppercase; color: #555; }
     .receipt-sheet { margin-bottom: 16px; }
+
+    .disclaimer-gap { height: 8px; }
 
     @media print {
         @page { size: {{ $width }}mm auto; margin: 0; }

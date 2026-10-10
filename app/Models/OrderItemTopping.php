@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class OrderItemTopping extends Model
 {
@@ -15,13 +16,25 @@ class OrderItemTopping extends Model
         'order_item_id',
         'topping_id',
         'price',
+        'sync_uuid',
+        'synced_at',
     ];
 
     protected function casts(): array
     {
         return [
             'price' => 'decimal:2',
+            'synced_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $row) {
+            if (empty($row->sync_uuid)) {
+                $row->sync_uuid = (string) Str::ulid();
+            }
+        });
     }
 
     // Relationships
@@ -33,5 +46,11 @@ class OrderItemTopping extends Model
     public function topping()
     {
         return $this->belongsTo(Topping::class, 'topping_id', 'topping_id');
+    }
+
+    // Scopes
+    public function scopeUnsynced($query)
+    {
+        return $query->whereNull('synced_at');
     }
 }

@@ -13,6 +13,8 @@ return new class extends Migration
      * time of the order, same idea as order_items.unit_price.
      *
      * No timestamps: pivot table, per the final ERD.
+     *
+     * Cloud sync columns still added — the cloud needs topping choices too.
      */
     public function up(): void
     {
@@ -21,6 +23,10 @@ return new class extends Migration
             $table->foreignId('order_item_id')->constrained('order_items', 'order_item_id')->cascadeOnDelete();
             $table->foreignId('topping_id')->constrained('toppings', 'topping_id')->restrictOnDelete();
             $table->decimal('price', 8, 2);
+
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
+            $table->timestamp('synced_at')->nullable();
 
             $table->unique(['order_item_id', 'topping_id']);
         });

@@ -14,6 +14,8 @@ return new class extends Migration
      *
      * No timestamps: this is a pivot table, per the final ERD and the PM's
      * confirmation ("they are pivot tables, no need for timestamps").
+     *
+     * Cloud sync columns still added — the cloud needs recipe data too.
      */
     public function up(): void
     {
@@ -22,6 +24,10 @@ return new class extends Migration
             $table->foreignId('menu_item_id')->constrained('menu_items', 'menu_item_id')->cascadeOnDelete();
             $table->foreignId('ingredient_id')->constrained('ingredients', 'ingredient_id')->cascadeOnDelete();
             $table->decimal('estimate_portion', 8, 2);
+
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
+            $table->timestamp('synced_at')->nullable();
 
             $table->unique(['menu_item_id', 'ingredient_id']);
         });

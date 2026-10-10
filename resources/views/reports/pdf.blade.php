@@ -14,42 +14,43 @@
            out square, swap the file for a pre-cropped circle and
            change the img src, then delete the wrapper's border-radius.
            ---------------------------------------------------------- */
-        .brand { text-align: center; margin-bottom: 18px; }
+        .brand { text-align: center; margin-bottom: 14px; }
         .brand-logo-wrap {
             display: inline-block;
-            width: 90px;
-            height: 90px;
+            width: 64px;
+            height: 64px;
             border-radius: 50%;
             overflow: hidden;
             border: 2px solid #1F1F1F;
         }
         .brand-logo { width: 100%; height: 100%; }
         .brand-name {
-            font-size: 20px;
+            font-size: 18px;
             font-weight: bold;
             letter-spacing: 0.12em;
             color: #1F1F1F;
-            margin-top: 10px;
+            margin-top: 8px;
         }
         .brand-rule {
             border: 0;
             border-top: 2px solid #E1382D;
             width: 40px;
-            margin: 10px auto 0;
+            margin: 8px auto 0;
         }
 
         /* ----------------------------------------------------------
-           Report title block.
+           Report title block — centered.
            ---------------------------------------------------------- */
         .report-band {
             background: #1F1F1F;
             color: #FFFFFF;
-            padding: 10px 12px;
+            padding: 12px 16px;
             margin: 14px 0;
             border-bottom: 2px solid #E1382D;
+            text-align: center;
         }
         .report-band .title { font-size: 14px; font-weight: bold; letter-spacing: 0.02em; }
-        .report-band .subtitle { font-size: 9px; color: #C8C8C8; margin-top: 3px; }
+        .report-band .subtitle { font-size: 9px; color: #C8C8C8; margin-top: 4px; }
 
         /* ----------------------------------------------------------
            Section / table headings.
@@ -150,7 +151,7 @@
     </div>
 
     {{-- ==========================================================
-         REPORT TITLE BAND
+         REPORT TITLE BAND — centered
          ========================================================== --}}
     <div class="report-band">
         <div class="title">{{ $report['title'] }}</div>

@@ -15,8 +15,14 @@
                . 'w-full max-w-lg p-4 sm:p-5 max-h-[90vh] overflow-y-auto';
         $pillOn = 'bg-woku-red text-white';
         $pillOff = 'bg-white dark:bg-woku-surface-dark text-woku-muted border border-black/5 dark:border-white/5';
+
+        // Primary button — solid red, for the main create action.
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                  . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
+
+        // Secondary button — outline, for supporting actions like Add Topping.
+        $secondary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
+                   . 'border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red transition';
 
         $categoryLabels = ['woku_fan' => 'Woku Fans', 'fruit_soda' => 'Fruit Sodas', 'canned_drink' => 'Drinks'];
         $tabs = ['' => 'All', 'woku_fan' => 'Woku Fans', 'fruit_soda' => 'Fruit Sodas', 'canned_drink' => 'Drinks', 'toppings' => 'Toppings'];
@@ -115,8 +121,7 @@
 
             <div class="flex flex-wrap items-center gap-2">
                 @if ($filter === 'toppings' || $filter === null)
-                    <button type="button" @click="openAddTopping()"
-                            class="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-3 sm:px-4 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red transition">
+                    <button type="button" @click="openAddTopping()" class="{{ $secondary }}">
                         + Add Topping
                     </button>
                 @endif
@@ -138,8 +143,8 @@
                         <tr class="text-left text-xs uppercase tracking-wide text-woku-muted bg-woku-band dark:bg-white/[0.06] border-b border-black/[0.08] dark:border-white/5">
                             <th class="px-3 sm:px-4 py-3 font-medium">Product</th>
                             <th class="px-3 sm:px-4 py-3 font-medium text-right">Price</th>
-                            <th class="px-3 sm:px-4 py-3 font-medium">Can Make</th>
-                            <th class="px-3 sm:px-4 py-3 font-medium">On the POS</th>
+                            <th class="px-3 sm:px-4 py-3 font-medium">Servings</th>
+                            <th class="px-3 sm:px-4 py-3 font-medium">POS Status</th>
                             <th class="px-3 sm:px-4 py-3"></th>
                         </tr>
                     </thead>
@@ -161,7 +166,7 @@
                                         <span class="text-woku-muted">Not tracked</span>
                                     @else
                                         <span class="font-medium {{ $cups === 0 ? 'text-woku-red' : ($cups <= 5 ? 'text-amber-600' : '') }}">
-                                            {{ number_format($cups) }} {{ $cups === 1 ? 'cup' : 'cups' }}
+                                            {{ number_format($cups) }} {{ $cups === 1 ? 'serving' : 'servings' }}
                                         </span>
                                         @if ($limiting)
                                             <span class="text-xs text-woku-muted">&middot; limited by {{ $ingredientNames[$limiting] ?? 'an ingredient' }}</span>
@@ -203,8 +208,8 @@
                             <th class="px-3 sm:px-4 py-3 font-medium">Topping</th>
                             <th class="px-3 sm:px-4 py-3 font-medium">Type</th>
                             <th class="px-3 sm:px-4 py-3 font-medium text-right">Price</th>
-                            <th class="px-3 sm:px-4 py-3 font-medium">Can Serve</th>
-                            <th class="px-3 sm:px-4 py-3 font-medium">On the POS</th>
+                            <th class="px-3 sm:px-4 py-3 font-medium">Servings</th>
+                            <th class="px-3 sm:px-4 py-3 font-medium">POS Status</th>
                             <th class="px-3 sm:px-4 py-3"></th>
                         </tr>
                     </thead>
@@ -286,7 +291,7 @@
                         <p class="text-lg font-semibold tabular-nums">₱<span x-text="view.base_price.toFixed(2)"></span></p>
                     </div>
                     <div class="rounded-xl bg-woku-bg dark:bg-white/5 px-4 py-3">
-                        <p class="{{ $label }} mb-0">Can Make</p>
+                        <p class="{{ $label }} mb-0">Servings</p>
                         <template x-if="view.unavailable">
                             <p class="text-lg font-semibold text-woku-red">Unavailable</p>
                         </template>
@@ -296,7 +301,7 @@
                         <template x-if="! view.unavailable && view.can_make !== null">
                             <p class="text-lg font-semibold tabular-nums">
                                 <span x-text="view.can_make"></span>
-                                <span class="text-sm font-normal text-woku-muted" x-text="view.can_make === 1 ? ' cup' : ' cups'"></span>
+                                <span class="text-sm font-normal text-woku-muted" x-text="view.can_make === 1 ? ' serving' : ' servings'"></span>
                             </p>
                         </template>
                     </div>

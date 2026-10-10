@@ -21,6 +21,11 @@
         $pillOn = 'bg-woku-red text-white';
         $pillOff = 'bg-white dark:bg-woku-surface-dark text-woku-muted border border-black/5 dark:border-white/5';
 
+        // Shared footprint for the two toolbar action buttons so they read
+        // as a matched pair and match the primary button sizing used on
+        // the Products page (h-10, px-4, rounded-lg).
+        $actionBtn = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium transition';
+
         $tabs = ['' => 'All', 'condiments' => 'Condiments', 'raw' => 'Raw', 'beverages' => 'Beverages', 'disposables' => 'Disposables'];
         $units = ['g', 'kg', 'ml', 'l', 'pc', 'tbsp', 'tsp', 'pack', 'bundle'];
 
@@ -187,11 +192,11 @@
 
             <div class="inv-actions flex-wrap">
                 <button type="button" @click="openAdd()"
-                        class="px-3 sm:px-4 py-2 rounded-lg text-sm font-medium border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red">
+                        class="{{ $actionBtn }} border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red">
                     + Add Ingredient
                 </button>
                 <a href="{{ route('inventory.restock') }}"
-                   class="px-3 sm:px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
+                   class="{{ $actionBtn }} bg-woku-red hover:bg-woku-red-dark text-white">
                     Restock
                 </a>
             </div>

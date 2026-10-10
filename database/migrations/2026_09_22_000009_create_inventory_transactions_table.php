@@ -14,9 +14,18 @@ return new class extends Migration
      *   stock_in    — a purchase. Child row lives in `stock_ins`.
      *   stock_count — a physical count. Child row lives in `stock_counts`.
      *                 Observation only; does NOT change current_stock.
-     *   stock_out   — consumption from a sale, or a downward admin
-     *                 correction. No child row. `order_id` links it back
-     *                 to the sale that caused it, when there was one.
+     *   stock_out   — consumption from a sale, a disposal (waste / spill /
+     *                 expired), or an admin correction. No child row.
+     *
+     * `stock_out_reason` distinguishes what kind of stock_out this is:
+     *   sale       — consumed by a customer order
+     *   waste      — discarded, dropped, contaminated
+     *   spill      — spilled during prep or service
+     *   expired    — passed its expiry date
+     *   other      — anything else, with notes
+     *   correction — admin fixed a wrong stock number (usually a restock
+     *                that was entered incorrectly)
+     * Null for stock_in and stock_count rows.
      *
      * `quantity` is stored in the ingredient's own unit, and `unit`
      * records which unit that was.
@@ -49,7 +58,23 @@ return new class extends Migration
             $table->decimal('quantity', 10, 2);
             $table->enum('unit', ['g', 'kg', 'ml', 'l', 'pc', 'tbsp', 'tsp', 'pack', 'bundle']);
             $table->enum('transaction_type', ['stock_in', 'stock_count', 'stock_out']);
+
+            // Distinguishes sale-driven stock_outs from disposals and
+            // admin corrections. Null on stock_in and stock_count rows.
+            // Placed here, after transaction_type, because column order
+            // in a fresh CREATE TABLE is determined by call order — the
+            // ->after() modifier only works in ALTER TABLE, not CREATE.
+            $table->enum('stock_out_reason', ['sale', 'waste', 'spill', 'expired', 'other', 'correction'])
+                ->nullable();
+
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
+            $table->timestamp('synced_at')->nullable();
+
             $table->timestamp('created_at')->useCurrent();
+
+            // Report/audit queries hit this pair often
+            $table->index(['transaction_type', 'stock_out_reason']);
         });
     }
 

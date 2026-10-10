@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class MenuItem extends Model
 {
@@ -17,6 +18,8 @@ class MenuItem extends Model
         'base_price',
         'has_toppings',
         'is_active',
+        'sync_uuid',
+        'synced_at',
     ];
 
     protected function casts(): array
@@ -25,7 +28,17 @@ class MenuItem extends Model
             'base_price'   => 'decimal:2',
             'has_toppings' => 'boolean',
             'is_active'    => 'boolean',
+            'synced_at'    => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $item) {
+            if (empty($item->sync_uuid)) {
+                $item->sync_uuid = (string) Str::ulid();
+            }
+        });
     }
 
     public function getRouteKeyName(): string
@@ -37,10 +50,6 @@ class MenuItem extends Model
     // Relationships
     // ----------------------------------------------------------------
 
-    /**
-     * Ingredients this menu item consumes per cup (base recipe).
-     * Access portion via $menuItem->ingredients->pivot->estimate_portion.
-     */
     public function ingredients()
     {
         return $this->belongsToMany(
@@ -68,6 +77,11 @@ class MenuItem extends Model
     public function scopeCategory($query, string $category)
     {
         return $query->where('category', $category);
+    }
+
+    public function scopeUnsynced($query)
+    {
+        return $query->whereNull('synced_at');
     }
 
     // ----------------------------------------------------------------

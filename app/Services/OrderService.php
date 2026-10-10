@@ -277,6 +277,7 @@ class OrderService
                 'quantity'         => $qty,
                 'unit'             => $ingredient->unit,
                 'transaction_type' => 'stock_out',
+                'stock_out_reason' => 'sale',
             ]);
         }
     }

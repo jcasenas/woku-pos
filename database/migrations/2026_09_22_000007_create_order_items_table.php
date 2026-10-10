@@ -20,6 +20,11 @@ return new class extends Migration
             $table->unsignedInteger('quantity');
             $table->decimal('unit_price', 8, 2);
             $table->decimal('line_total', 8, 2);
+
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
+            $table->timestamp('synced_at')->nullable();
+
             $table->timestamps();
         });
     }

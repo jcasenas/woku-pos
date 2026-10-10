@@ -93,6 +93,11 @@ class StockCountService
      * can see where the number moved. The stock_count row remains the
      * audit record of the observation itself.
      *
+     * Downward corrections are labeled 'correction' on the ledger row so
+     * the Inventory Report can give them their own column, separate from
+     * sale-driven stock_outs and physical disposals. Upward corrections
+     * stay plain stock_ins.
+     *
      * The value the admin entered is in the recipe unit, matching the
      * "On hand" column in Inventory. No unit conversion happens here.
      *
@@ -156,6 +161,11 @@ class StockCountService
                         'quantity'         => $movementQty,
                         'unit'             => $ingredient->unit,
                         'transaction_type' => $movementType,
+                        // Downward corrections are their own category on
+                        // the ledger so the Inventory Report can separate
+                        // them from sales and disposals. Upward corrections
+                        // stay plain stock_ins with no reason.
+                        'stock_out_reason' => $variance < 0 ? 'correction' : null,
                     ]);
                 }
 

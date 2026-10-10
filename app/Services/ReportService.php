@@ -366,13 +366,8 @@ class ReportService
             ];
         });
 
+        // Every Count, sorted largest variance first.
         $sorted = $withMeta->sortByDesc(fn ($row) => $row['variance'])->values();
-
-        $withVariance = $withMeta->filter(fn ($row) => $row['variance'] != 0);
-
-        $ingredientsWithVariance = $withVariance->pluck('ingredient.ingredient_name')->unique()->count();
-
-        $totalAbsVariance = (float) $withVariance->sum(fn ($row) => $row['variance']);
 
         $countRows = $sorted->map(fn ($row) => [
             $row['when']->format('M j, g:i A'),
@@ -385,24 +380,9 @@ class ReportService
             $row['remarks'] ?? '',
         ])->all();
 
-        $perIngredient = $withMeta->groupBy('ingredient.ingredient_name')
-            ->map(fn ($group) => [
-                'name' => $group->first()['ingredient']->ingredient_name,
-                'unit' => $group->first()['unit'],
-                'counts' => $group->count(),
-                'with_variance' => $group->filter(fn ($r) => $r['variance'] != 0)->count(),
-                'total_abs_variance' => (float) $group->sum(fn ($r) => $r['variance']),
-            ])
-            ->sortByDesc('total_abs_variance')
-            ->values();
-
-        $ingredientRows = $perIngredient->map(fn ($r) => [
-            $r['name'],
-            $r['counts'],
-            $r['with_variance'],
-            $r['total_abs_variance'],
-            $r['unit'],
-        ])->all();
+        $withVariance = $withMeta->filter(fn ($row) => $row['variance'] != 0);
+        $ingredientsWithVariance = $withVariance->pluck('ingredient.ingredient_name')->unique()->count();
+        $totalAbsVariance = (float) $withVariance->sum(fn ($row) => $row['variance']);
 
         return [
             'title' => 'Stock Variance',
@@ -411,21 +391,8 @@ class ReportService
                 ['Total Counts', $withMeta->count(), 'int'],
                 ['Counts With Variance', $withVariance->count(), 'int'],
                 ['Ingredients Affected', $ingredientsWithVariance, 'int'],
-                ['Total Absolute Variance', $totalAbsVariance, 'qty'],
             ],
             'tables' => [
-                [
-                    'title' => 'Counts by Ingredient',
-                    'columns' => [
-                        ['Ingredient', 'text'],
-                        ['Counts', 'int'],
-                        ['With Variance', 'int'],
-                        ['Abs Variance', 'qty'],
-                        ['Unit', 'text'],
-                    ],
-                    'rows' => $ingredientRows,
-                    'footer' => null,
-                ],
                 [
                     'title' => 'Every Count (largest variance first)',
                     'columns' => [
@@ -454,21 +421,36 @@ class ReportService
         $fromDate = $from->copy()->startOfDay();
         $toDate = $to->copy()->endOfDay();
 
-        $movements = InventoryTransaction::with('ingredient')
+        $movements = InventoryTransaction::with(['ingredient', 'stockIn'])
             ->whereIn('transaction_type', ['stock_in', 'stock_out'])
             ->whereBetween('created_at', [$fromDate, $toDate])
             ->orderBy('created_at')
             ->get();
 
-        $purchaseRows = $movements->filter(fn ($t) => $t->transaction_type === 'stock_in' && $t->stockIn()->exists());
+        $purchaseRows = $movements->filter(fn ($t) => $t->transaction_type === 'stock_in' && $t->stockIn !== null);
 
         $voidedOrderIds = Order::voided()->pluck('order_id')->all();
+
+        // Filter out voided orders' sale-driven stock_out rows. Keep
+        // disposals and corrections — they have no order_id and should
+        // always count.
         $movementRows = $movements->filter(function ($t) use ($voidedOrderIds) {
-            if ($t->transaction_type === 'stock_out' && in_array($t->order_id, $voidedOrderIds, true)) {
+            if ($t->transaction_type === 'stock_out'
+                && $t->stock_out_reason === 'sale'
+                && in_array($t->order_id, $voidedOrderIds, true)) {
                 return false;
             }
             return true;
         });
+
+        $isDisposal = fn ($t) => $t->transaction_type === 'stock_out'
+            && in_array($t->stock_out_reason, ['waste', 'spill', 'expired', 'other'], true);
+
+        $isCorrection = fn ($t) => $t->transaction_type === 'stock_out'
+            && $t->stock_out_reason === 'correction';
+
+        $isSaleOut = fn ($t) => $t->transaction_type === 'stock_out'
+            && $t->stock_out_reason === 'sale';
 
         $ingredientIds = $movementRows->pluck('ingredient_id')->unique()->values();
 
@@ -503,9 +485,7 @@ class ReportService
             $beginningByIngredient[$id] = round($current - $ins + $outs, 2);
         }
 
-        // ------------------------------------------------------------------
         // Build one table per day.
-        // ------------------------------------------------------------------
         $tables = [];
 
         for ($day = $fromDate->copy(); $day->lte($toDate); $day->addDay()) {
@@ -537,20 +517,33 @@ class ReportService
                             'unit' => $row->ingredient->unit,
                             'in' => 0.0,
                             'out' => 0.0,
+                            'disposed' => 0.0,
+                            'corrected' => 0.0,
                         ];
                     }
 
                     if ($row->transaction_type === 'stock_in') {
                         $perIngredient[$id]['in'] += (float) $row->quantity;
+                    } elseif ($isCorrection($row)) {
+                        $perIngredient[$id]['corrected'] += (float) $row->quantity;
+                    } elseif ($isDisposal($row)) {
+                        $perIngredient[$id]['disposed'] += (float) $row->quantity;
                     } else {
+                        // Sale-driven stock_out.
                         $perIngredient[$id]['out'] += (float) $row->quantity;
                     }
                 }
 
                 uasort($perIngredient, fn ($a, $b) => strcmp($a['name'], $b['name']));
 
+                // 8 cells: sentinel + 7 empty placeholders for the columns
+                // (Item, Unit, Beginning, Stock In, Stock Out, Disposed,
+                // Correction, Remaining).
                 $tableRows[] = [
                     '__heading__'.$categoryLabel,
+                    '',
+                    '',
+                    '',
                     '',
                     '',
                     '',
@@ -568,13 +561,21 @@ class ReportService
                     $priorOut = (float) $priorMovements->where('transaction_type', 'stock_out')->sum('quantity');
 
                     $dayBeginning = round($beginning + $priorIn - $priorOut, 2);
-                    $remaining = round($dayBeginning + $data['in'] - $data['out'], 2);
+
+                    // Remaining subtracts all three movement columns.
+                    $remaining = round(
+                        $dayBeginning + $data['in'] - $data['out'] - $data['disposed'] - $data['corrected'],
+                        2
+                    );
 
                     $tableRows[] = [
-                        $data['name'].' ('.$data['unit'].')',
+                        $data['name'],
+                        $data['unit'],
                         $dayBeginning,
                         $data['in'],
                         $data['out'],
+                        $data['disposed'],
+                        $data['corrected'],
                         $remaining,
                     ];
                 }
@@ -590,9 +591,12 @@ class ReportService
                 'title' => $day->format('l, M j, Y'),
                 'columns' => [
                     ['Item', 'text'],
+                    ['Unit', 'text'],
                     ['Beginning', 'qty'],
                     ['Stock In', 'qty'],
                     ['Stock Out', 'qty'],
+                    ['Disposed', 'qty'],
+                    ['Correction', 'qty'],
                     ['Remaining', 'qty'],
                 ],
                 'rows' => $tableRows,
@@ -602,16 +606,15 @@ class ReportService
 
         $costTables = $this->buildInventoryCostTables($purchaseRows, $from, $to);
 
+        $totalDisposed = (float) $movementRows->filter($isDisposal)->sum('quantity');
+
         return [
             'title' => 'Inventory Report',
             'subtitle' => ($period === 'month' ? 'Monthly' : 'Weekly').' · '.$this->rangeLabel($from, $to),
-            'summary' => array_merge(
-                [
-                    ['Total Purchases', (float) $purchaseRows->sum(fn ($t) => (float) ($t->stockIn->cost ?? 0)), 'money'],
-                ],
-                $this->summarizeByUnit($movementRows, 'stock_in', 'Stock In'),
-                $this->summarizeByUnit($movementRows, 'stock_out', 'Stock Out'),
-            ),
+            'summary' => [
+                ['Total Purchases', (float) $purchaseRows->sum(fn ($t) => (float) ($t->stockIn->cost ?? 0)), 'money'],
+                ['Total Disposed', $totalDisposed, 'qty'],
+            ],
             'tables' => array_merge($tables, $costTables),
         ];
     }
@@ -715,12 +718,6 @@ class ReportService
     // End-of-shift
     // ------------------------------------------------------------------
 
-    /**
-     * @param  bool  $isCashierViewer  True when a cashier generated this
-     *                                 report — the summary is trimmed to
-     *                                 the four numbers they actually need.
-     *                                 Admins keep the full summary.
-     */
     public function shift(Carbon $date, ?int $cashierId): array
     {
         $from = $date->copy()->startOfDay();
@@ -778,23 +775,23 @@ class ReportService
                 $label .= ' + ' . implode(' + ', $toppingNames);
             }
 
+            $quantity = (int) $group->sum('quantity');
+            $revenue = (float) $group->sum('line_total');
+
             return [
                 'name' => $label,
-                'quantity' => (int) $group->sum('quantity'),
-                'revenue' => (float) $group->sum('line_total'),
+                'quantity' => $quantity,
+                'revenue' => $revenue,
+                'unit_price' => $quantity > 0 ? round($revenue / $quantity, 2) : 0.0,
             ];
         })
         ->sortBy([['quantity', 'desc'], ['name', 'asc']])
-        ->map(fn ($row) => [$row['name'], $row['quantity'], $row['revenue']])
+        ->map(fn ($row) => [$row['name'], $row['quantity'], $row['unit_price'], $row['revenue']])
         ->values()
         ->all();
 
         $net = (float) $orders->sum('total');
 
-        // Summary is deliberately trimmed to the four figures that matter
-        // for the shift report. Payment mix, first/last order times, and
-        // the voided count all live in the two tables below — no need to
-        // duplicate them as tiles up top.
         return [
             'title' => 'End-of-Shift Report',
             'subtitle' => $date->format('l, F j, Y').' · '.$cashierName,
@@ -807,7 +804,7 @@ class ReportService
             'tables' => [
                 [
                     'title' => 'Items Sold',
-                    'columns' => [['Item', 'text'], ['Items', 'int'], ['Revenue', 'money']],
+                    'columns' => [['Item', 'text'], ['Qty', 'int'], ['Unit Price', 'money'], ['Revenue', 'money']],
                     'rows' => $itemRows,
                     'footer' => null,
                 ],
@@ -823,6 +820,9 @@ class ReportService
 
     private function rangeLabel(Carbon $from, Carbon $to): string
     {
-        return $from->format('M j').' – '.$to->format('M j, Y');
+        if ($from->month === $to->month && $from->year === $to->year) {
+            return $from->format('F j').' – '.$to->format('j, Y');
+        }
+        return $from->format('F j').' – '.$to->format('F j, Y');
     }
 }

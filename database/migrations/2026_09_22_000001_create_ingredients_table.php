@@ -35,6 +35,11 @@ return new class extends Migration
             $table->decimal('stock_threshold', 10, 2)->default(0);
             $table->decimal('current_stock', 10, 2)->default(0);
             $table->boolean('is_active')->default(true);
+
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
+            $table->timestamp('synced_at')->nullable();
+
             $table->timestamps();
         });
     }

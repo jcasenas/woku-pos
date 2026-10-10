@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class OrderItem extends Model
 {
@@ -14,6 +15,8 @@ class OrderItem extends Model
         'quantity',
         'unit_price',
         'line_total',
+        'sync_uuid',
+        'synced_at',
     ];
 
     protected function casts(): array
@@ -22,7 +25,17 @@ class OrderItem extends Model
             'quantity' => 'integer',
             'unit_price' => 'decimal:2',
             'line_total' => 'decimal:2',
+            'synced_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $item) {
+            if (empty($item->sync_uuid)) {
+                $item->sync_uuid = (string) Str::ulid();
+            }
+        });
     }
 
     // Relationships
@@ -52,5 +65,11 @@ class OrderItem extends Model
             'order_item_id',
             'topping_id',
         )->withPivot('price');
+    }
+
+    // Scopes
+    public function scopeUnsynced($query)
+    {
+        return $query->whereNull('synced_at');
     }
 }

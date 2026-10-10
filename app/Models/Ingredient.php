@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Ingredient extends Model
 {
@@ -20,6 +21,8 @@ class Ingredient extends Model
         'stock_threshold',
         'current_stock',
         'is_active',
+        'sync_uuid',
+        'synced_at',
     ];
 
     protected function casts(): array
@@ -32,7 +35,17 @@ class Ingredient extends Model
             // 0.14 / 0.06 on read and throw off every restock.
             'stock_unit_factor' => 'decimal:6',
             'is_active'         => 'boolean',
+            'synced_at'         => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $ingredient) {
+            if (empty($ingredient->sync_uuid)) {
+                $ingredient->sync_uuid = (string) Str::ulid();
+            }
+        });
     }
 
     public function getRouteKeyName(): string
@@ -68,34 +81,12 @@ class Ingredient extends Model
     // Expiry helpers
     // ----------------------------------------------------------------
 
-    /**
-     * The stock_in batch whose expiry date drives the badge on Inventory.
-     *
-     * Only batches created since the ingredient was last zeroed are
-     * considered — RestockService clears the expiry_date on every earlier
-     * batch when a new stock-in lands, so in practice this returns the
-     * *most recent* restock's batch.
-     *
-     * Returns null when:
-     *   - the ingredient has no stock on hand (nothing on the shelf means
-     *     nothing to expire), or
-     *   - no stock-in row for this ingredient has an expiry date.
-     */
     public function nextExpiringBatch(): ?InventoryTransaction
     {
-        // Empty shelf: no expiry to warn about. Without this guard, a
-        // historical batch's expiry keeps showing long after the stock
-        // was zeroed out by a correction or a full depletion.
         if ((float) $this->current_stock <= 0) {
             return null;
         }
 
-        // Most recent stock-in with an expiry date, not the earliest.
-        // Earlier batches are expected to have been consumed or
-        // consolidated into the current stock when a new batch landed —
-        // RestockService nulls their expiry_date at that point. What
-        // remains is the current batch's expiry, which is what the
-        // badge on Inventory should reflect.
         return $this->inventoryTransactions()
             ->stockIns()
             ->whereHas('stockIn', fn ($q) => $q->whereNotNull('expiry_date'))
@@ -104,12 +95,6 @@ class Ingredient extends Model
             ->first();
     }
 
-    /**
-     * Days until this ingredient's current batch expires.
-     *
-     * Null when the ingredient has no stock on hand, or when no batch
-     * carries an expiry date. Negative when the expiry is already past.
-     */
     public function daysUntilExpiry(): ?int
     {
         $batch = $this->nextExpiringBatch();
@@ -148,5 +133,11 @@ class Ingredient extends Model
     public function inventoryTransactions()
     {
         return $this->hasMany(InventoryTransaction::class, 'ingredient_id', 'ingredient_id');
+    }
+
+    // Scopes
+    public function scopeUnsynced($query)
+    {
+        return $query->whereNull('synced_at');
     }
 }

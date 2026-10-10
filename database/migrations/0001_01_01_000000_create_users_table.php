@@ -16,12 +16,17 @@ return new class extends Migration
 
             // super_admin is a HIDDEN developer-only role. It must never
             // appear in any admin-facing listing, dropdown, or report.
-            // The User model applies a global scope to enforce this.
+            // The User model applies a named scope to enforce this.
             $table->enum('role', ['super_admin', 'admin', 'cashier']);
             $table->string('position', 50)->nullable();
             $table->boolean('is_lead_admin')->default(false);
             $table->boolean('is_active')->default(true);
             $table->rememberToken();
+
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
+            $table->timestamp('synced_at')->nullable();
+
             $table->timestamps();
         });
 

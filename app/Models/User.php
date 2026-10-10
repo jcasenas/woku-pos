@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable
 {
@@ -21,6 +22,8 @@ class User extends Authenticatable
         'position',
         'is_lead_admin',
         'is_active',
+        'sync_uuid',
+        'synced_at',
     ];
 
     protected $hidden = [
@@ -36,7 +39,17 @@ class User extends Authenticatable
             'password'  => 'hashed',
             'is_active' => 'boolean',
             'is_lead_admin' => 'boolean',
+            'synced_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $user) {
+            if (empty($user->sync_uuid)) {
+                $user->sync_uuid = (string) Str::ulid();
+            }
+        });
     }
 
     // ----------------------------------------------------------------
@@ -70,7 +83,7 @@ class User extends Authenticatable
     public function canManage(User $target): bool
     {
         if ($this === $target) {
-            return false;    
+            return false;
         }
 
         if ($this->isSuperAdmin()) {
@@ -159,6 +172,11 @@ class User extends Authenticatable
         }
 
         return $query->where('role', '!=', 'super_admin');
+    }
+
+    public function scopeUnsynced($query)
+    {
+        return $query->whereNull('synced_at');
     }
 
     public function getRouteKeyName(): string

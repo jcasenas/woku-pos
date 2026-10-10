@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class InventoryTransaction extends Model
 {
@@ -19,6 +20,9 @@ class InventoryTransaction extends Model
         'quantity',
         'unit',
         'transaction_type',
+        'stock_out_reason',
+        'sync_uuid',
+        'synced_at',
     ];
 
     protected function casts(): array
@@ -26,16 +30,40 @@ class InventoryTransaction extends Model
         return [
             'transaction_date' => 'date',
             'quantity' => 'decimal:2',
+            'synced_at' => 'datetime',
         ];
     }
 
     protected static function booted(): void
     {
         static::creating(function (self $transaction) {
+            // Always set created_at from PHP so it respects APP_TIMEZONE.
+            // SQLite's CURRENT_TIMESTAMP is always UTC and can't be changed
+            // via the connection config, so the migration's ->useCurrent()
+            // default would store the wrong time.
             if (empty($transaction->created_at)) {
                 $transaction->created_at = now();
             }
+
+            if (empty($transaction->sync_uuid)) {
+                $transaction->sync_uuid = (string) Str::ulid();
+            }
         });
+    }
+
+    /** Human label for a stock_out_reason value */
+    public const STOCK_OUT_REASON_LABELS = [
+        'sale'       => 'Sale',
+        'waste'      => 'Waste',
+        'spill'      => 'Spill',
+        'expired'    => 'Expired',
+        'other'      => 'Other',
+        'correction' => 'Correction',
+    ];
+
+    public function stockOutReasonLabel(): string
+    {
+        return self::STOCK_OUT_REASON_LABELS[$this->stock_out_reason] ?? '—';
     }
 
     public function relativeTime(): string
@@ -71,8 +99,8 @@ class InventoryTransaction extends Model
 
     /**
      * The order that caused this movement, if any. Null for manual
-     * corrections and for stock_in rows that came from a restock rather
-     * than a void reversal. Stock-out rows always point at their sale.
+     * corrections, disposals, and for stock_in rows that came from a
+     * restock rather than a void reversal.
      */
     public function order()
     {
@@ -104,5 +132,39 @@ class InventoryTransaction extends Model
     public function scopeStockOuts($query)
     {
         return $query->where('transaction_type', 'stock_out');
+    }
+
+    /**
+     * Sale-driven stock_outs only.
+     */
+    public function scopeSales($query)
+    {
+        return $query->where('transaction_type', 'stock_out')
+            ->where('stock_out_reason', 'sale');
+    }
+
+    /**
+     * Disposal stock_outs only (waste, spill, expired, other).
+     * Excludes admin corrections — those have their own scope.
+     */
+    public function scopeDisposals($query)
+    {
+        return $query->where('transaction_type', 'stock_out')
+            ->whereIn('stock_out_reason', ['waste', 'spill', 'expired', 'other']);
+    }
+
+    /**
+     * Admin downward corrections only — a fix to a wrong stock number,
+     * not a physical disposal.
+     */
+    public function scopeCorrections($query)
+    {
+        return $query->where('transaction_type', 'stock_out')
+            ->where('stock_out_reason', 'correction');
+    }
+
+    public function scopeUnsynced($query)
+    {
+        return $query->whereNull('synced_at');
     }
 }

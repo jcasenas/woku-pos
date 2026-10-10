@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class Order extends Model
 {
@@ -27,6 +28,7 @@ class Order extends Model
         'amount_tendered',
         'change_due',
         'order_status',
+        'sync_uuid',
         'synced_at',
     ];
 
@@ -40,6 +42,15 @@ class Order extends Model
             'change_due'      => 'decimal:2',
             'synced_at'       => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $order) {
+            if (empty($order->sync_uuid)) {
+                $order->sync_uuid = (string) Str::ulid();
+            }
+        });
     }
 
     // ----------------------------------------------------------------
@@ -116,6 +127,11 @@ class Order extends Model
     public function scopeForDate($query, $date)
     {
         return $query->whereDate('created_at', $date);
+    }
+
+    public function scopeUnsynced($query)
+    {
+        return $query->whereNull('synced_at');
     }
 
     // ----------------------------------------------------------------

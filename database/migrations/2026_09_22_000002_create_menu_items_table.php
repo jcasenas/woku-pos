@@ -25,6 +25,11 @@ return new class extends Migration
             $table->decimal('base_price', 8, 2);
             $table->boolean('has_toppings')->default(false);
             $table->boolean('is_active')->default(true);
+
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
+            $table->timestamp('synced_at')->nullable();
+
             $table->timestamps();
         });
     }

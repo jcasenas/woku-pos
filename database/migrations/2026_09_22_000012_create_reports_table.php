@@ -32,6 +32,11 @@ return new class extends Migration
             $table->date('period_end');
             $table->string('file_path', 255);
             $table->timestamp('generated_at');
+
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
+            $table->timestamp('synced_at')->nullable();
+
             $table->timestamps();
         });
     }

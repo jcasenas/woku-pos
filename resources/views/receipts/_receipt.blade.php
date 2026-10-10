@@ -68,4 +68,8 @@
     <div class="footer-gap"></div>
 
     <div class="center">{{ $receipt['footer'] }}</div>
+
+    <div class="disclaimer-gap"></div>
+    
+    <div class="center disclaimer">THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX</div>
 </div>

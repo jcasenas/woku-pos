@@ -22,6 +22,10 @@ return new class extends Migration
             $table->decimal('cost', 10, 2)->default(0);
             $table->date('expiry_date')->nullable();
             $table->string('receipt_no', 50)->nullable();
+
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
+            $table->timestamp('synced_at')->nullable();
         });
     }
 

@@ -22,6 +22,9 @@ use Illuminate\Support\Facades\DB;
  * from the current recipes, and writes stock_out rows dated to each
  * order's timestamp.
  *
+ * Every backfilled row is labeled stock_out_reason = 'sale' — they are
+ * sales-driven movements, same as anything OrderService writes live.
+ *
  * Idempotent: skips any order that already has a stock_out row with that
  * order_id. Safe to re-run.
  *
@@ -106,7 +109,7 @@ class BackfillStockOut extends Command
 
                 foreach ($item->toppings as $topping) {
                     foreach ($topping->ingredients as $ingredient) {
-                        $portion = (float) $ingredient->pivot->estimate_portion;
+                        $portion = (float) $topping->pivot->estimate_portion;
                         $usage[$ingredient->ingredient_id] = ($usage[$ingredient->ingredient_id] ?? 0) + $portion * $item->quantity;
                     }
                 }
@@ -127,6 +130,10 @@ class BackfillStockOut extends Command
                         'quantity'         => $qty,
                         'unit'             => $ingredient->unit,
                         'transaction_type' => 'stock_out',
+                        // Sales-driven movement — same label OrderService
+                        // writes live, so backfilled days look identical
+                        // to days that were never backfilled.
+                        'stock_out_reason' => 'sale',
                         // Explicit, so the backfilled row lands on the
                         // order's actual timestamp instead of now(). The
                         // model's creating hook respects an explicit value.

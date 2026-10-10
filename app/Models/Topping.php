@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Topping extends Model
 {
@@ -16,6 +17,8 @@ class Topping extends Model
         'price',
         'topping_type',
         'is_active',
+        'sync_uuid',
+        'synced_at',
     ];
 
     protected function casts(): array
@@ -23,7 +26,17 @@ class Topping extends Model
         return [
             'price'     => 'decimal:2',
             'is_active' => 'boolean',
+            'synced_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $topping) {
+            if (empty($topping->sync_uuid)) {
+                $topping->sync_uuid = (string) Str::ulid();
+            }
+        });
     }
 
     public function getRouteKeyName(): string
@@ -35,10 +48,6 @@ class Topping extends Model
     // Relationships
     // ----------------------------------------------------------------
 
-    /**
-     * Ingredients this topping consumes per order.
-     * Access portion via $topping->ingredients->pivot->estimate_portion.
-     */
     public function ingredients()
     {
         return $this->belongsToMany(
@@ -71,6 +80,11 @@ class Topping extends Model
     public function scopeExtra($query)
     {
         return $query->where('topping_type', 'extra');
+    }
+
+    public function scopeUnsynced($query)
+    {
+        return $query->whereNull('synced_at');
     }
 
     // ----------------------------------------------------------------

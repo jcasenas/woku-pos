@@ -41,8 +41,10 @@ return new class extends Migration
 
             $table->enum('order_status', ['completed', 'voided'])->default('completed');
 
-            // Set when a locally-created order finishes syncing to the cloud DB
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
             $table->timestamp('synced_at')->nullable();
+
             $table->timestamps();
         });
     }

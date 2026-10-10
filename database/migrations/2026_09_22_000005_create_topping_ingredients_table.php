@@ -14,6 +14,10 @@ return new class extends Migration
             $table->foreignId('ingredient_id')->constrained('ingredients', 'ingredient_id')->cascadeOnDelete();
             $table->decimal('estimate_portion', 8, 2);
 
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
+            $table->timestamp('synced_at')->nullable();
+
             $table->unique(['topping_id', 'ingredient_id']);
         });
     }

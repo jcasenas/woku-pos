@@ -88,7 +88,7 @@
         </div>
 
         <div class="{{ $card }} overflow-x-auto">
-            <table class="w-full text-sm">
+            <table class="w-full text-sm min-w-[720px]">
                 <thead>
                     <tr class="text-left text-xs uppercase tracking-wide text-woku-muted border-b border-black/5 dark:border-white/5">
                         <th class="px-4 py-3 font-medium">Name</th>
@@ -104,13 +104,10 @@
                         <tr class="border-b border-black/5 dark:border-white/5 last:border-0"
                             :class="person.is_active ? '' : 'opacity-60'">
                             <td class="px-4 py-3 font-medium">
-                                <span x-text="person.name"></span>
-                                <template x-if="person.id === {{ auth()->id() }}">
-                                    <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">You</span>
-                                </template>
-                                <template x-if="person.is_lead_admin">
-                                    <span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-red/10 text-woku-red">Owner</span>
-                                </template>
+                                {{-- Same glued-last-word technique as Inventory. The name
+                                     is split in JS so the badges wrap with the last word
+                                     instead of starting a new line at the cell edge. --}}
+                                <span x-html="renderNameWithBadges(person)"></span>
                             </td>
                             <td class="px-4 py-3 text-woku-muted" x-text="person.username"></td>
                             <td class="px-4 py-3" x-text="person.role_label"></td>
@@ -288,6 +285,44 @@
                 },
                 get resetAction() {
                     return this.passwordUrl.replace('__ID__', this.reset.id);
+                },
+
+                /**
+                 * Build the name cell as HTML: leading words, then a nowrap
+                 * span holding the last word + any badges. Mirrors the
+                 * Inventory table's glued-last-word behavior so a wrapped
+                 * name keeps its badge right after the last word instead
+                 * of at the cell's left edge.
+                 */
+                renderNameWithBadges(person) {
+                    const name = String(person.name ?? '').trim();
+                    const words = name.split(/\s+/);
+                    const lastWord = words.pop() ?? '';
+                    const leadingWords = words.length ? words.join(' ') + ' ' : '';
+
+                    let badges = '';
+
+                    if (person.id === {{ auth()->id() }}) {
+                        badges += '<span class="ml-1.5 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-woku-bg dark:bg-white/10 text-woku-muted">You</span>';
+                    }
+
+                    const escapedLeading = this.escapeHtml(leadingWords);
+                    const escapedLast = this.escapeHtml(lastWord);
+
+                    return escapedLeading
+                        + '<span class="whitespace-nowrap">'
+                        + escapedLast
+                        + badges
+                        + '</span>';
+                },
+
+                escapeHtml(str) {
+                    return String(str)
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&#39;');
                 },
 
                 toggleStatus(person) {

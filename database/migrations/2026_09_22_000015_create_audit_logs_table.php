@@ -21,6 +21,11 @@ return new class extends Migration
             $table->string('action', 50);
             $table->string('description', 255)->nullable();
             $table->string('ip_address', 45)->nullable();
+
+            // Cloud sync
+            $table->ulid('sync_uuid')->nullable()->unique();
+            $table->timestamp('synced_at')->nullable();
+
             $table->timestamp('created_at')->useCurrent();
 
             $table->index(['action', 'created_at']);
