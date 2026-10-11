@@ -63,12 +63,6 @@
                                 <span class="text-[10px] uppercase tracking-wide text-woku-red">+ toppings</span>
                             </template>
 
-                            {{-- Serving count. Green when there's plenty on hand,
-                                 amber when it's getting low, red when it's gone —
-                                 same semantic ladder as the Inventory badges.
-                                 The green makes the "how many can be made" line
-                                 read as its own piece of information, distinct
-                                 from the price line above it. --}}
                             <template x-if="leftLabel(item) !== null">
                                 <span class="text-[10px] uppercase tracking-wide"
                                       :class="{
@@ -89,9 +83,13 @@
         </div>
 
         <div>
+            {{-- Form sizing: `100dvh` (dynamic viewport height) handles
+                 mobile browser chrome — `vh` on tablets includes the
+                 address bar's max height even when it's collapsed, so
+                 the form would end up taller than the visible area. --}}
             <form method="POST" action="{{ route('pos.store') }}"
                   class="bg-white dark:bg-woku-surface-dark rounded-2xl border-2 border-black/20 dark:border-white/25 shadow-sm p-5
-                         lg:h-[calc(100vh-6rem)] flex flex-col overflow-hidden">
+                         lg:h-[calc(100dvh-6rem)] flex flex-col overflow-hidden">
                 @csrf
 
                 <div class="flex items-center justify-between pb-3 mb-3 border-b border-black/10 dark:border-white/15 shrink-0">
@@ -168,84 +166,102 @@
                     </template>
                 </div>
 
-                <div class="pt-3 border-t border-black/10 dark:border-white/15 shrink-0">
-                    <p class="text-xs font-medium text-woku-muted uppercase tracking-wide mb-1.5">Discount</p>
-                    <div class="grid grid-cols-3 gap-1.5">
-                        <template x-for="opt in [['none','None'],['senior','Senior'],['pwd','PWD']]" :key="opt[0]">
-                            <button type="button" @click="discountType = opt[0]"
-                                    class="py-1.5 rounded-lg text-xs font-medium border"
-                                    :class="discountType === opt[0] ? 'bg-woku-red text-white border-woku-red' : 'border-black/25 dark:border-white/30 text-woku-muted'"
-                                    x-text="opt[1]"></button>
+                {{-- Discount: collapsed by default. Click the header to
+                     expand into the None/Senior/PWD options. If Senior
+                     or PWD is selected, the cardholder fields appear
+                     below. Clicking "None" collapses the whole thing
+                     back to the compact single-line header. --}}
+                <div class="pt-3 border-t border-black/10 dark:border-white/15 shrink-0"
+                     x-data="{ open: false }">
+                    <button type="button" @click="open = !open"
+                            class="w-full flex items-center justify-between text-left">
+                        <span class="text-xs font-medium text-woku-muted uppercase tracking-wide">Discount</span>
+                        <span class="flex items-center gap-2">
+                            <span class="text-xs font-semibold"
+                                  :class="discountType === 'none' ? 'text-woku-muted' : 'text-woku-red'"
+                                  x-text="discountType === 'none' ? 'None' : (discountType === 'senior' ? 'Senior' : 'PWD')"></span>
+                            <svg viewBox="0 0 24 24" class="w-4 h-4 text-woku-muted transition-transform"
+                                 :class="open ? 'rotate-180' : ''"
+                                 fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M6 9l6 6 6-6"/>
+                            </svg>
+                        </span>
+                    </button>
+
+                    <div x-show="open" x-collapse x-cloak class="mt-2 space-y-2">
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <template x-for="opt in [['none','None'],['senior','Senior'],['pwd','PWD']]" :key="opt[0]">
+                                <button type="button" @click="discountType = opt[0]; if (opt[0] === 'none') open = false"
+                                        class="py-1.5 rounded-lg text-xs font-medium border"
+                                        :class="discountType === opt[0] ? 'bg-woku-red text-white border-woku-red' : 'border-black/25 dark:border-white/30 text-woku-muted'"
+                                        x-text="opt[1]"></button>
+                            </template>
+                        </div>
+
+                        <template x-if="discountType !== 'none'">
+                            <div class="space-y-1.5">
+                                <div>
+                                    <input type="text" name="dc_name" x-model="dcName" maxlength="100" placeholder="Cardholder name"
+                                        autocomplete="new-password" autocorrect="off" autocapitalize="words" spellcheck="false"
+                                        data-lpignore="true" data-form-type="other" readonly
+                                        @focus="$el.removeAttribute('readonly')"
+                                        class="w-full rounded-lg border text-xs
+                                                bg-white dark:bg-white/5
+                                                text-woku-ink dark:text-white placeholder:text-woku-muted
+                                                focus:ring-woku-red"
+                                        :class="{
+                                            'border-woku-red focus:border-woku-red': dcName.trim().length > 0 && dcName.trim().length < 3,
+                                            'border-black/25 dark:border-white/30 focus:border-woku-red': ! (dcName.trim().length > 0 && dcName.trim().length < 3),
+                                        }"
+                                        @input="dcName = titleCase($event.target.value)">
+                                    <p x-show="! dcName.trim()"
+                                       class="text-xs text-amber-600 mt-1">Required for this discount.</p>
+                                    <p x-show="dcName.trim().length > 0 && dcName.trim().length < 3"
+                                       class="text-xs text-amber-600 mt-1">Name looks too short — enter the full name.</p>
+                                </div>
+
+                                <div>
+                                    <input type="text" name="dc_id_number" x-model="dcIdNumber"
+                                        :maxlength="discountType === 'pwd' ? 19 : 50"
+                                        :placeholder="discountType === 'pwd' ? '01-0203-000-0000001' : 'Senior Citizen ID number'"
+                                        :inputmode="discountType === 'pwd' ? 'numeric' : 'text'"
+                                        autocomplete="new-password" autocorrect="off" autocapitalize="characters" spellcheck="false"
+                                        data-lpignore="true" data-form-type="other" readonly
+                                        @focus="$el.removeAttribute('readonly')"
+                                        class="w-full rounded-lg border text-xs
+                                                bg-white dark:bg-white/5
+                                                text-woku-ink dark:text-white placeholder:text-woku-muted
+                                                focus:ring-woku-red"
+                                        :class="{
+                                            'font-mono tracking-wider': discountType === 'pwd',
+                                            'border-woku-red focus:border-woku-red': ! dcIdValid,
+                                            'border-black/25 dark:border-white/30 focus:border-woku-red': dcIdValid,
+                                        }"
+                                        @keydown="discountType === 'pwd' ? blockIdKeys($event) : null"
+                                        @paste="discountType === 'pwd' ? pasteId($event) : null"
+                                        @input="discountType === 'pwd' ? formatId() : forceUpperId()">
+                                    <p x-show="! dcIdNumber.trim()"
+                                       class="text-xs text-amber-600 mt-1">Required for this discount.</p>
+
+                                    <template x-if="dcIdNumber.trim() && dcIdNumber.trim().length < 4">
+                                        <p class="text-xs text-amber-600 mt-1">ID number looks too short — enter the full ID from the card.</p>
+                                    </template>
+
+                                    <template x-if="discountType === 'pwd' && dcIdNumber.trim().length >= 4 && ! dcIdValid">
+                                        <p class="text-xs text-amber-600 mt-1">
+                                            Format should be <span class="font-mono">RR-PPMM-BBB-NNNNNNN</span>
+                                            (e.g. 01-0203-000-0000001).
+                                        </p>
+                                    </template>
+                                    <template x-if="discountType === 'pwd' && dcIdValid">
+                                        <p class="text-xs text-emerald-600 mt-1">PWD ID format valid.</p>
+                                    </template>
+                                </div>
+                            </div>
                         </template>
                     </div>
+
                     <input type="hidden" name="discount_type" x-model="discountType">
-
-                    {{-- The discount detail fields are capped at max-h so they
-                         can't push the cart out of view on shorter screens.
-                         Without a cap, opening Senior/PWD expands the fields,
-                         and since the cart is the only flex-1 child of the
-                         form, it gets squeezed to zero height. --}}
-                    <template x-if="discountType !== 'none'">
-                        <div class="mt-2 space-y-1.5 max-h-[180px] overflow-y-auto">
-                            <div>
-                                <input type="text" name="dc_name" x-model="dcName" maxlength="100" placeholder="Cardholder name"
-                                    autocomplete="new-password" autocorrect="off" autocapitalize="words" spellcheck="false"
-                                    data-lpignore="true" data-form-type="other" readonly
-                                    @focus="$el.removeAttribute('readonly')"
-                                    class="w-full rounded-lg border text-xs
-                                            bg-white dark:bg-white/5
-                                            text-woku-ink dark:text-white placeholder:text-woku-muted
-                                            focus:ring-woku-red"
-                                    :class="{
-                                        'border-woku-red focus:border-woku-red': dcName.trim().length > 0 && dcName.trim().length < 3,
-                                        'border-black/25 dark:border-white/30 focus:border-woku-red': ! (dcName.trim().length > 0 && dcName.trim().length < 3),
-                                    }"
-                                    @input="dcName = titleCase($event.target.value)">
-                                <p x-show="! dcName.trim()"
-                                   class="text-xs text-amber-600 mt-1">Required for this discount.</p>
-                                <p x-show="dcName.trim().length > 0 && dcName.trim().length < 3"
-                                   class="text-xs text-amber-600 mt-1">Name looks too short — enter the full name.</p>
-                            </div>
-
-                            <div>
-                                <input type="text" name="dc_id_number" x-model="dcIdNumber"
-                                    :maxlength="discountType === 'pwd' ? 19 : 50"
-                                    :placeholder="discountType === 'pwd' ? '01-0203-000-0000001' : 'Senior Citizen ID number'"
-                                    :inputmode="discountType === 'pwd' ? 'numeric' : 'text'"
-                                    autocomplete="new-password" autocorrect="off" autocapitalize="characters" spellcheck="false"
-                                    data-lpignore="true" data-form-type="other" readonly
-                                    @focus="$el.removeAttribute('readonly')"
-                                    class="w-full rounded-lg border text-xs
-                                            bg-white dark:bg-white/5
-                                            text-woku-ink dark:text-white placeholder:text-woku-muted
-                                            focus:ring-woku-red"
-                                    :class="{
-                                        'font-mono tracking-wider': discountType === 'pwd',
-                                        'border-woku-red focus:border-woku-red': ! dcIdValid,
-                                        'border-black/25 dark:border-white/30 focus:border-woku-red': dcIdValid,
-                                    }"
-                                    @keydown="discountType === 'pwd' ? blockIdKeys($event) : null"
-                                    @paste="discountType === 'pwd' ? pasteId($event) : null"
-                                    @input="discountType === 'pwd' ? formatId() : forceUpperId()">
-                                <p x-show="! dcIdNumber.trim()"
-                                   class="text-xs text-amber-600 mt-1">Required for this discount.</p>
-
-                                <template x-if="dcIdNumber.trim() && dcIdNumber.trim().length < 4">
-                                    <p class="text-xs text-amber-600 mt-1">ID number looks too short — enter the full ID from the card.</p>
-                                </template>
-
-                                <template x-if="discountType === 'pwd' && dcIdNumber.trim().length >= 4 && ! dcIdValid">
-                                    <p class="text-xs text-amber-600 mt-1">
-                                        Format should be <span class="font-mono">RR-PPMM-BBB-NNNNNNN</span>
-                                        (e.g. 01-0203-000-0000001).
-                                    </p>
-                                </template>
-                                <template x-if="discountType === 'pwd' && dcIdValid">
-                                    <p class="text-xs text-emerald-600 mt-1">PWD ID format valid.</p>
-                                </template>
-                            </div>
-                        </div>
-                    </template>
                 </div>
 
                 <div class="py-3 space-y-1 text-sm border-t border-black/10 dark:border-white/15 shrink-0">
@@ -380,9 +396,6 @@
                         </div>
                     </div>
 
-                    {{-- Two-button footer: Print Receipt on the left (solid red,
-                         primary action), Close on the right (red outline, the
-                         dismiss path). Both dismiss the modal. --}}
                     <div class="px-5 pb-4 flex items-center gap-2">
                         <button type="button" @click="printReceipt('{{ $receiptUrl }}')"
                                 class="flex-1 inline-flex items-center justify-center py-2.5 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">
