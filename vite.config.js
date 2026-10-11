@@ -17,6 +17,13 @@ try {
 }
 
 export default defineConfig({
+    // Relative asset paths. NativePHP Mobile serves the app over HTTPS
+    // but builds asset URLs as http://127.0.0.1/_assets/..., which
+    // Chromium blocks as mixed content/CORS. Relative paths resolve
+    // against the page's own origin, so https://127.0.0.1/_assets/...
+    // is used instead and the block disappears.
+    base: './',
+
     plugins: [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.js'],

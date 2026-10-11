@@ -21,6 +21,38 @@ input[type="number"] {
     appearance: textfield;
 }
 
+/* ------------------------------------------------------------------
+   Hide the WebView's native password-reveal eye icon.
+
+   Chromium's built-in reveal toggle lives inside a shadow-DOM wrapper
+   (::-webkit-textfield-decoration-container) that renders on the right
+   edge of any <input type="password">. Hiding just the button pseudo-
+   elements (::‑webkit-credentials-auto-fill-button, etc.) isn't enough
+   on Chrome 124 — the wrapper has to be hidden too, or it overlaps the
+   custom eye toggle our Blade draws on the login form.
+
+   The ::-ms-* selectors cover legacy Edge/IE; harmless elsewhere.
+   ------------------------------------------------------------------ */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+    display: none;
+}
+
+input[type="password"]::-webkit-textfield-decoration-container {
+    display: none !important;
+    visibility: hidden !important;
+}
+
+input[type="password"]::-webkit-credentials-auto-fill-button,
+input[type="password"]::-webkit-strong-password-auto-fill-button,
+input[type="password"]::-webkit-password-toggle-button {
+    visibility: hidden;
+    display: none !important;
+    pointer-events: none;
+    position: absolute;
+    right: 0;
+}
+
 /* Thin scrollbars everywhere. Windows Chrome/Edge draw fat arrow buttons
    at the ends of the scrollbar by default; defining the track and thumb
    removes the arrows entirely and replaces them with a thin bar that

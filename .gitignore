@@ -31,3 +31,8 @@ Thumbs.db
 
 # Local test debris
 /payload.json
+
+# Local debug artifacts — pulled device DBs, scratch copies
+/db/
+/device-db.sqlite
+/nativephp.sqlite
