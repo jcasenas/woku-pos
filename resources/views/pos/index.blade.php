@@ -180,8 +180,13 @@
                     </div>
                     <input type="hidden" name="discount_type" x-model="discountType">
 
+                    {{-- The discount detail fields are capped at max-h so they
+                         can't push the cart out of view on shorter screens.
+                         Without a cap, opening Senior/PWD expands the fields,
+                         and since the cart is the only flex-1 child of the
+                         form, it gets squeezed to zero height. --}}
                     <template x-if="discountType !== 'none'">
-                        <div class="mt-2 space-y-1.5">
+                        <div class="mt-2 space-y-1.5 max-h-[180px] overflow-y-auto">
                             <div>
                                 <input type="text" name="dc_name" x-model="dcName" maxlength="100" placeholder="Cardholder name"
                                     autocomplete="new-password" autocorrect="off" autocapitalize="words" spellcheck="false"
