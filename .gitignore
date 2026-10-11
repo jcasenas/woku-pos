@@ -19,6 +19,9 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/framework/views/*
+/storage/framework/cache/*
+/storage/framework/sessions/*
 /vendor
 Homestead.json
 Homestead.yaml
@@ -36,3 +39,4 @@ Thumbs.db
 /db/
 /device-db.sqlite
 /nativephp.sqlite
+
