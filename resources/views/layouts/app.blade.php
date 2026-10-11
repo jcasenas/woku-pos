@@ -82,6 +82,7 @@
                     ['route' => 'receipts.index',     'label' => 'Receipts',    'roles' => ['cashier']],
                     ['route' => 'reports.index',      'label' => 'Reports',     'roles' => ['cashier', 'admin']],
                     ['route' => 'audit.index',        'label' => 'Audit',       'roles' => ['admin']],
+                    ['route' => 'backups.index',      'label' => 'Backups',     'roles' => ['admin']],
                     ['route' => 'users.index',        'label' => 'Users',       'roles' => ['admin']],
                 ];
             @endphp
@@ -120,6 +121,8 @@
                                 <path d="M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1z"/>
                                 <path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/>
                                 <path d="M8.5 12.5l2 2 4.5-4.5"/>
+                            @elseif ($item['route'] === 'backups.index')
+                                <path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.5-2.3 2.5-5.3 2.5-9S13.5 5.3 12 3m0 18c-1.5-2.3-2.5-5.3-2.5-9S10.5 5.3 12 3m-9 9a9 9 0 0 1 9-9"/>
                             @else
                                 <path d="M6 3h12l1 5H5l1-5z"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12a2 2 0 0 0 4 0"/>
                             @endif
@@ -130,17 +133,6 @@
             </nav>
 
             <div class="mt-auto flex flex-col items-center gap-2 w-full px-2 sm:px-0 pt-2 sm:pt-0 border-t border-white/10 sm:border-0">
-                <button @click="dark = !dark"
-                        class="w-10 h-10 sm:w-10 sm:h-10 rounded-full flex items-center justify-center
-                               text-white/80 hover:text-white hover:bg-white/10
-                               max-sm:w-full max-sm:h-auto max-sm:flex-row max-sm:items-center max-sm:justify-start
-                               max-sm:gap-3 max-sm:py-3 max-sm:px-4 max-sm:rounded-xl"
-                        title="Toggle theme">
-                    <svg x-show="!dark" viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>
-                    <svg x-show="dark" viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
-                    <span class="hidden max-sm:inline text-sm">Toggle theme</span>
-                </button>
-
                 <a href="{{ route('help.index') }}"
                    @click="navOpen = false"
                    class="w-10 h-10 sm:w-10 sm:h-10 rounded-full flex items-center justify-center
@@ -195,7 +187,17 @@
                         <p class="text-sm text-woku-muted truncate">{{ now()->format('l, F j, Y') }}</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-3 shrink-0">
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <button type="button" @click="dark = !dark"
+                            class="w-9 h-9 rounded-lg flex items-center justify-center
+                                   text-woku-muted dark:text-white/70
+                                   border border-black/15 dark:border-white/20
+                                   hover:border-woku-red/40 hover:text-woku-red transition"
+                            :title="dark ? 'Switch to light mode' : 'Switch to dark mode'">
+                        <svg x-show="!dark" viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>
+                        <svg x-show="dark" viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
+                    </button>
+
                     @include('partials._notification-bell')
 
                     <a href="{{ route('profile.edit') }}"
