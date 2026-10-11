@@ -135,4 +135,25 @@ Route::middleware('auth')->group(function () {
     Route::get('/help', [HelpController::class, 'index'])->name('help.index');
 });
 
+// ----------------------------------------------------------------
+// Internal: tablet-only sync trigger. The WebView hits this on a
+// 60-second JS interval so sync doesn't depend on the Android queue
+// worker, which was piling up jobs and never draining them.
+// No-ops on the cloud (base_path doesn't contain 'app_storage').
+// ----------------------------------------------------------------
+Route::middleware('auth')->post('/internal/sync-now', function () {
+    if (! str_contains(base_path(), 'app_storage')) {
+        return response()->noContent();
+    }
+
+    try {
+        app(\App\Services\SyncPushService::class)->run();
+        app(\App\Services\SyncPullService::class)->run();
+    } catch (\Throwable $e) {
+        return response()->json(['error' => $e->getMessage()], 500);
+    }
+
+    return response()->noContent();
+})->name('internal.sync-now');
+
 require __DIR__.'/auth.php';

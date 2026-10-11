@@ -2,20 +2,20 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// The scheduled sync loop is desktop/server-only. On the tablet, the
-// sync loop is driven by App\Jobs\SyncJob, which re-dispatches itself
-// every minute and is started by NativeAppServiceProvider::boot().
+// The sync loop is not driven by the scheduler anymore. On the tablet,
+// it's triggered by two things:
 //
-// Keep this schedule active for local development and for the cloud
-// (where it's a no-op anyway — sync is a tablet concern), so that
-// `php artisan schedule:work` still simulates the tablet's behaviour
-// during development.
-if (! app()->runningUnitTests()) {
-    Schedule::command('sync')->everyMinute();
-}
+//   1. NativeAppServiceProvider::boot() runs a full sync cycle on
+//      every app launch.
+//   2. A 60-second JS interval in resources/js/app.js POSTs to
+//      /internal/sync-now while the WebView is open.
+//
+// Both call SyncPushService + SyncPullService directly, bypassing the
+// queue worker entirely. The Android queue worker was piling jobs into
+// the `jobs` table faster than it could drain them, which is why this
+// approach was abandoned.
