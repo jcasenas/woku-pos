@@ -99,6 +99,29 @@ class ProductController extends Controller
             ->with('status', "{$item->menu_name} was added.");
     }
 
+    /**
+     * Full product edit — name, category, price, has_toppings flag, and
+     * recipe. Replaces the old single-field price-only edit.
+     *
+     * The category lock and canned-drink recipe constraint are enforced
+     * by StoreProductRequest, so any invalid submit comes back with a
+     * 422 and the form reopens with the admin's typed values intact.
+     */
+    public function updateProduct(
+        StoreProductRequest $request,
+        MenuItem $menuItem,
+        ProductService $products,
+    ): RedirectResponse {
+        $products->update($menuItem, $request->validated(), $request->user());
+
+        return back()->with('status', "{$menuItem->menu_name} updated.");
+    }
+
+    /**
+     * @deprecated Use updateProduct() instead. Kept for safety in case an
+     *             old form, bookmark, or cached page still posts to
+     *             /inventory/products/{id}/price.
+     */
     public function updatePrice(Request $request, MenuItem $menuItem, ProductService $products): RedirectResponse
     {
         $data = $request->validate([

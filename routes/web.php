@@ -1,8 +1,11 @@
 <?php
 
 use App\Http\Controllers\AuditController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HelpController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
@@ -10,11 +13,9 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RestockController;
+use App\Http\Controllers\StockCountController;
 use App\Http\Controllers\SystemController;
 use App\Http\Controllers\UserController;
-use App\Http\Controllers\StockCountController;
-use App\Http\Controllers\HelpController;
-use App\Http\Controllers\NotificationController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -22,8 +23,8 @@ Route::get('/', function () {
 });
 
 // ----------------------------------------------------------------
-// Owners only. Super Admin is IT/vendor-level and does NOT use
-// these panels — it lands on /system instead (see group below).
+// Admin-only business panels. Super admin does NOT reach these —
+// it has its own space (see below) with System, Users, and Backups.
 // ----------------------------------------------------------------
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -46,26 +47,13 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/inventory/products', [ProductController::class, 'index'])->name('products.index');
     Route::post('/inventory/products', [ProductController::class, 'store'])->name('products.store');
     Route::patch('/inventory/products/{menuItem}/toggle', [ProductController::class, 'toggleMenuItem'])->name('products.toggle');
-    Route::put('/inventory/products/{menuItem}/price', [ProductController::class, 'updatePrice'])->name('products.price');
+    Route::put('/inventory/products/{menuItem}', [ProductController::class, 'updateProduct'])->name('products.update');
     Route::put('/inventory/products/{menuItem}/stock', [ProductController::class, 'updateStock'])->name('products.stock');
     Route::patch('/inventory/products/toppings/{topping}/toggle', [ProductController::class, 'toggleTopping'])->name('products.toppings.toggle');
 
     // Toppings — create and edit
     Route::post('/inventory/products/toppings', [ProductController::class, 'storeTopping'])->name('products.toppings.store');
     Route::put('/inventory/products/toppings/{topping}', [ProductController::class, 'updateTopping'])->name('products.toppings.update');
-
-    // Staff accounts
-    Route::get('/users', [UserController::class, 'index'])->name('users.index');
-    Route::post('/users', [UserController::class, 'store'])->name('users.store');
-    Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
-    Route::patch('/users/{user}/status', [UserController::class, 'toggleStatus'])->name('users.status');
-    Route::put('/users/{user}/password', [UserController::class, 'resetPassword'])->name('users.password');
-
-    // Database backups — admin-only.
-    Route::get('/backups', [\App\Http\Controllers\BackupController::class, 'index'])->name('backups.index');
-    Route::post('/backups', [\App\Http\Controllers\BackupController::class, 'store'])->name('backups.store');
-    Route::get('/backups/{backup}/download', [\App\Http\Controllers\BackupController::class, 'download'])->name('backups.download');
-    Route::delete('/backups/{backup}', [\App\Http\Controllers\BackupController::class, 'destroy'])->name('backups.destroy');
 });
 
 // ----------------------------------------------------------------
@@ -123,11 +111,39 @@ Route::middleware(['auth', 'role:cashier,admin'])->group(function () {
 });
 
 // ----------------------------------------------------------------
-// Super Admin: IT/vendor-level only. Dedicated space, no business
-// panels. Extend this group as tools are actually needed.
+// Staff accounts and backups — reachable by admins AND super admins.
+// Super admin uses this to create admin accounts for the business;
+// admins use it to manage cashiers. The user list never shows
+// super_admin accounts to either role — see UserController::index().
+// ----------------------------------------------------------------
+Route::middleware(['auth', 'role:admin,super_admin'])->group(function () {
+    // Staff accounts
+    Route::get('/users', [UserController::class, 'index'])->name('users.index');
+    Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+    Route::patch('/users/{user}/status', [UserController::class, 'toggleStatus'])->name('users.status');
+    Route::put('/users/{user}/password', [UserController::class, 'resetPassword'])->name('users.password');
+
+    // Database backups
+    Route::get('/backups', [BackupController::class, 'index'])->name('backups.index');
+    Route::post('/backups', [BackupController::class, 'store'])->name('backups.store');
+    Route::get('/backups/{backup}/download', [BackupController::class, 'download'])->name('backups.download');
+    Route::delete('/backups/{backup}', [BackupController::class, 'destroy'])->name('backups.destroy');
+});
+
+// ----------------------------------------------------------------
+// Super admin only: backend maintenance tools. No business panels,
+// no POS, no inventory. Used for health checks, artisan commands,
+// and audit inspection.
 // ----------------------------------------------------------------
 Route::middleware(['auth', 'role:super_admin'])->group(function () {
     Route::get('/system', [SystemController::class, 'index'])->name('system.index');
+    Route::post('/system/run/{command}', [SystemController::class, 'run'])
+        ->whereIn('command', [
+            'cache:clear', 'config:clear', 'config:cache',
+            'route:clear', 'route:cache', 'view:clear', 'view:cache',
+        ])
+        ->name('system.run');
 });
 
 // ----------------------------------------------------------------

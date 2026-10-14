@@ -77,10 +77,21 @@ class User extends Authenticatable
 
     /**
      * True when $this can manage $target's account.
-     * - super_admin can manage anyone (vendor access)
-     * - a lead admin (CEO) can manage other admins and cashiers
-     * - a regular admin can only manage cashiers
-     * - cashiers cannot manage anyone
+     *
+     *   - No one can manage themselves through this page (profile
+     *     handles that separately).
+     *   - No one — not even a super admin — can manage another super
+     *     admin. Super-admin accounts are provisioned by the seeder
+     *     only; the vendor edits them by editing the seeder and
+     *     redeploying. This keeps the vendor tier out-of-band.
+     *   - A super admin can manage admins and cashiers.
+     *   - A lead admin (CEO) can manage other admins and cashiers.
+     *   - A regular admin can only manage cashiers.
+     *   - Cashiers cannot manage anyone.
+     *
+     * The $target->isSuperAdmin() check MUST come before the
+     * $this->isSuperAdmin() check — otherwise a super admin could
+     * manage other super admins.
      */
     public function canManage(User $target): bool
     {
@@ -88,12 +99,12 @@ class User extends Authenticatable
             return false;
         }
 
-        if ($this->isSuperAdmin()) {
-            return true;
-        }
-
         if ($target->isSuperAdmin()) {
             return false;
+        }
+
+        if ($this->isSuperAdmin()) {
+            return true;
         }
 
         if ($target->isAdmin()) {
@@ -158,12 +169,17 @@ class User extends Authenticatable
     }
 
     /**
-     * Exclude super_admins unless the given viewer is themselves a
-     * super_admin. Call this explicitly when listing users in the UI.
+     * Exclude super_admins from a listing query unless the viewer is
+     * themselves a super_admin. Call this explicitly when listing
+     * users in the UI.
      *
      * NOT a global scope — global scopes that call auth()->user() cause
      * recursion during login and app boot because they trigger a User
      * query while the User query is running.
+     *
+     * NOTE: UserController::index() uses an explicit `where('role', '!=',
+     * 'super_admin')` rather than this scope, so the listing never shows
+     * super_admins to anyone — including super_admins themselves.
      */
     public function scopeVisibleTo($query, ?User $viewer = null)
     {

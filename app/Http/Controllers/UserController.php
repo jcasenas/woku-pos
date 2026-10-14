@@ -12,16 +12,18 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 /**
- * Admin-only staff accounts. Accounts are deactivated, never deleted,
- * because orders/restocks/reports point back to the person who made them.
+ * Staff accounts. Reachable by admins and super admins.
+ *
+ * The listing NEVER shows super_admin accounts — not to admins, not
+ * to super admins. super_admin is a vendor-only tier that exists
+ * outside the business's staff model; the vendor manages its own
+ * account through the Profile page.
  *
  * Permission rule (see User::canManage()):
  *   - Lead admin (CEO) can manage admins and cashiers
  *   - Regular admin can only manage cashiers
+ *   - super_admin can manage anyone except other super_admins
  *   - No one can manage themselves through this page (profile handles that)
- *   - super_admin is never manageable here
- *
- * super_admin never appears in the listing — User::visibleTo() hides it.
  */
 class UserController extends Controller
 {
@@ -34,7 +36,14 @@ class UserController extends Controller
         $role = in_array($request->query('role'), ['admin', 'cashier'], true) ? $request->query('role') : null;
         $search = trim((string) $request->query('q'));
 
-        $staff = User::visibleTo($request->user())
+        // Deliberately excludes super_admin from the listing, regardless
+        // of who is viewing. The vendor account is not a staff account;
+        // it exists for backend maintenance and is managed through the
+        // Profile page (its own credentials) plus the seeder (its
+        // provisioning). Admins and super admins both see the same
+        // list: admins + cashiers.
+        $staff = User::query()
+            ->where('role', '!=', 'super_admin')
             ->when($role, fn ($query) => $query->where('role', $role))
             ->when($search !== '', fn ($query) => $query->where(
                 fn ($match) => $match->where('name', 'like', "%{$search}%")->orWhere('username', 'like', "%{$search}%")
@@ -46,7 +55,7 @@ class UserController extends Controller
             'staff' => $staff,
             'role' => $role,
             'search' => $search,
-            'canManageAdmins' => $request->user()->isLeadAdmin(),
+            'canManageAdmins' => $request->user()->isLeadAdmin() || $request->user()->isSuperAdmin(),
         ]);
     }
 

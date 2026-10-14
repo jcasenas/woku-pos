@@ -74,22 +74,36 @@
             </div>
 
             @php
-                $navItems = [
-                    ['route' => 'dashboard',          'label' => 'Home',        'roles' => ['admin']],
-                    ['route' => 'pos.index',          'label' => 'POS',         'roles' => ['cashier', 'admin']],
-                    ['route' => 'inventory.index',    'label' => 'Inventory',   'roles' => ['admin'], 'match' => ['inventory.*', 'products.*']],
-                    ['route' => 'stock-count.create', 'label' => 'Stock Count', 'roles' => ['cashier', 'admin'], 'match' => ['stock-count.*']],
-                    ['route' => 'receipts.index',     'label' => 'Receipts',    'roles' => ['cashier']],
-                    ['route' => 'reports.index',      'label' => 'Reports',     'roles' => ['cashier', 'admin']],
-                    ['route' => 'audit.index',        'label' => 'Audit',       'roles' => ['admin']],
-                    ['route' => 'backups.index',      'label' => 'Backups',     'roles' => ['admin']],
-                    ['route' => 'users.index',        'label' => 'Users',       'roles' => ['admin']],
-                ];
+                $role = auth()->user()->role;
+
+                // Super admin gets its own dedicated nav — System, Users,
+                // Backups. It never reaches business panels (POS, inventory,
+                // reports). The vendor uses this account for maintenance and
+                // for creating the business's own admin accounts.
+                if ($role === 'super_admin') {
+                    $navItems = [
+                        ['route' => 'system.index',  'label' => 'System',  'roles' => ['super_admin']],
+                        ['route' => 'users.index',   'label' => 'Users',   'roles' => ['super_admin']],
+                        ['route' => 'backups.index', 'label' => 'Backups', 'roles' => ['super_admin']],
+                    ];
+                } else {
+                    $navItems = [
+                        ['route' => 'dashboard',          'label' => 'Home',        'roles' => ['admin']],
+                        ['route' => 'pos.index',          'label' => 'POS',         'roles' => ['cashier', 'admin']],
+                        ['route' => 'inventory.index',    'label' => 'Inventory',   'roles' => ['admin'], 'match' => ['inventory.*', 'products.*']],
+                        ['route' => 'stock-count.create', 'label' => 'Stock Count', 'roles' => ['cashier', 'admin'], 'match' => ['stock-count.*']],
+                        ['route' => 'receipts.index',     'label' => 'Receipts',    'roles' => ['cashier']],
+                        ['route' => 'reports.index',      'label' => 'Reports',     'roles' => ['cashier', 'admin']],
+                        ['route' => 'audit.index',        'label' => 'Audit',       'roles' => ['admin']],
+                        ['route' => 'backups.index',      'label' => 'Backups',     'roles' => ['admin']],
+                        ['route' => 'users.index',        'label' => 'Users',       'roles' => ['admin']],
+                    ];
+                }
             @endphp
 
             <nav class="w-full flex-1 flex flex-col items-center gap-1 overflow-y-auto px-2 sm:px-0">
                 @foreach ($navItems as $item)
-                    @continue(! in_array(auth()->user()->role, $item['roles'], true))
+                    @continue(! in_array($role, $item['roles'], true))
                     @php
                         $patterns = $item['match'] ?? [$item['route']];
                         $patterns = is_array($patterns) ? $patterns : [$patterns];
@@ -123,6 +137,12 @@
                                 <path d="M8.5 12.5l2 2 4.5-4.5"/>
                             @elseif ($item['route'] === 'backups.index')
                                 <path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.5-2.3 2.5-5.3 2.5-9S13.5 5.3 12 3m0 18c-1.5-2.3-2.5-5.3-2.5-9S10.5 5.3 12 3m-9 9a9 9 0 0 1 9-9"/>
+                            @elseif ($item['route'] === 'system.index')
+                                {{-- Server / cog icon for the super-admin System page. --}}
+                                <rect x="3" y="4" width="18" height="6" rx="1.5"/>
+                                <rect x="3" y="14" width="18" height="6" rx="1.5"/>
+                                <circle cx="7" cy="7" r="0.75" fill="currentColor" stroke="none"/>
+                                <circle cx="7" cy="17" r="0.75" fill="currentColor" stroke="none"/>
                             @else
                                 <path d="M6 3h12l1 5H5l1-5z"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12a2 2 0 0 0 4 0"/>
                             @endif

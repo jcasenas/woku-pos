@@ -15,7 +15,6 @@ class DatabaseSeeder extends Seeder
             ToppingSeeder::class,
             MenuItemIngredientSeeder::class,
             ToppingIngredientSeeder::class,
-            TestStockSeeder::class,
         ]);
 
         // CloudDeviceSeeder creates the sync-device row that the CLOUD

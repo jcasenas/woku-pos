@@ -16,13 +16,21 @@
         $pillOn = 'bg-woku-red text-white';
         $pillOff = 'bg-white dark:bg-woku-surface-dark text-woku-muted border border-black/5 dark:border-white/5';
 
-        // Primary button — solid red, for the main create action.
         $primary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                  . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
 
-        // Secondary button — outline, for supporting actions like Add Topping.
         $secondary = 'inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap px-4 rounded-lg text-sm font-medium '
                    . 'border border-black/25 dark:border-white/30 text-woku-muted dark:text-white/70 hover:text-woku-red transition';
+
+        // Recipe-line select and qty. Deliberately NOT using $input/$select
+        // here because those carry `w-full`, which fights `flex-1` on the
+        // select and pushes the qty to full width in the flex row.
+        $recipeSelect = 'h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-woku-surface-dark '
+                      . 'text-woku-ink dark:text-white text-sm focus:border-woku-red focus:ring-woku-red '
+                      . 'dark:[color-scheme:dark] min-w-0 flex-1';
+        $recipeQty = 'h-10 rounded-lg border border-black/25 dark:border-white/30 bg-white dark:bg-white/5 '
+                   . 'text-woku-ink dark:text-white placeholder:text-woku-muted text-sm '
+                   . 'focus:border-woku-red focus:ring-woku-red w-16 shrink-0 text-center';
 
         $categoryLabels = ['woku_fan' => 'Woku Fans', 'fruit_soda' => 'Fruit Sodas', 'canned_drink' => 'Drinks'];
         $tabs = ['' => 'All', 'woku_fan' => 'Woku Fans', 'fruit_soda' => 'Fruit Sodas', 'canned_drink' => 'Drinks', 'toppings' => 'Toppings'];
@@ -30,14 +38,20 @@
         $allIngredientsForJs = \App\Models\Ingredient::where('is_active', true)
             ->orderBy('ingredient_name')
             ->get(['ingredient_id', 'ingredient_name', 'unit', 'category'])
-            ->map(fn ($i) => ['id' => $i->ingredient_id, 'name' => $i->ingredient_name, 'unit' => $i->unit]);
+            ->map(fn ($i) => ['id' => (string) $i->ingredient_id, 'name' => $i->ingredient_name, 'unit' => $i->unit]);
+
+        $toppingRecipeIngredients = \App\Models\Ingredient::where('is_active', true)
+            ->where('category', 'raw')
+            ->orderBy('ingredient_name')
+            ->get(['ingredient_id', 'ingredient_name', 'unit']);
 
         $ingredientNames = \App\Models\Ingredient::pluck('ingredient_name', 'ingredient_id');
 
-        $itemsForJs = $menuItems->mapWithKeys(function ($i) use ($menuCapacity) {
+        $itemsForJs = $menuItems->mapWithKeys(function ($i) use ($menuCapacity, $categoryLabels) {
             $cap = $menuCapacity[$i->menu_item_id] ?? ['cups' => null, 'limiting' => null, 'unavailable' => false];
 
             $recipe = $i->ingredients->map(fn ($ing) => [
+                'ingredient_id' => (string) $ing->ingredient_id,
                 'name' => $ing->ingredient_name,
                 'unit' => $ing->unit,
                 'quantity' => (float) $ing->pivot->estimate_portion,
@@ -60,7 +74,7 @@
 
         $toppingsForJs = $toppings->mapWithKeys(function ($t) {
             $recipe = $t->ingredients->map(fn ($ing) => [
-                'ingredient_id' => $ing->ingredient_id,
+                'ingredient_id' => (string) $ing->ingredient_id,
                 'name' => $ing->ingredient_name,
                 'unit' => $ing->unit,
                 'quantity' => (float) $ing->pivot->estimate_portion,
@@ -76,21 +90,50 @@
         });
 
         $modalAgain = old('_modal');
-        $priceState = [
-            'id' => $modalAgain === 'price' ? (old('price_id') ?: null) : null,
-            'name' => $itemsForJs[old('price_id')]['name'] ?? '',
-            'base_price' => old('base_price', ''),
-        ];
+
         $addState = [
             'name' => old('menu_name', ''),
             'category' => old('category', 'woku_fan'),
             'base_price' => old('base_price', ''),
             'has_toppings' => (bool) old('has_toppings', false),
-            'recipe' => array_values(old('recipe', [['ingredient_id' => '', 'quantity' => '']])),
+            'recipe' => array_values(array_map(fn ($r) => [
+                'ingredient_id' => isset($r['ingredient_id']) ? (string) $r['ingredient_id'] : '',
+                'quantity' => $r['quantity'] ?? '',
+            ], old('recipe', [['ingredient_id' => '', 'quantity' => '']]))),
+        ];
+
+        $editId = old('edit_id');
+        $editProduct = $editId ? \App\Models\MenuItem::with('ingredients')->find($editId) : null;
+
+        $editState = $editProduct ? [
+            'id' => $editProduct->menu_item_id,
+            'name' => old('menu_name', $editProduct->menu_name),
+            'category' => old('category', $editProduct->category),
+            'categoryLocked' => $editProduct->category === 'canned_drink',
+            'base_price' => old('base_price', (float) $editProduct->base_price),
+            'has_toppings' => (bool) old('has_toppings', $editProduct->has_toppings),
+            'recipe' => array_values(array_map(
+                fn ($r) => [
+                    'ingredient_id' => isset($r['ingredient_id']) ? (string) $r['ingredient_id'] : '',
+                    'quantity' => $r['quantity'] ?? '',
+                ],
+                old('recipe', $editProduct->ingredients->map(fn ($i) => [
+                    'ingredient_id' => (string) $i->ingredient_id,
+                    'quantity' => (float) $i->pivot->estimate_portion,
+                ])->all() ?: [['ingredient_id' => '', 'quantity' => '']]),
+            )),
+        ] : [
+            'id' => null,
+            'name' => '',
+            'category' => 'woku_fan',
+            'categoryLocked' => false,
+            'base_price' => '',
+            'has_toppings' => false,
+            'recipe' => [['ingredient_id' => '', 'quantity' => '']],
         ];
 
         $storeUrl = route('products.store');
-        $priceUrl = route('products.price', ['menuItem' => '__ID__']);
+        $updateUrl = route('products.update', ['menuItem' => '__ID__']);
         $storeToppingUrl = route('products.toppings.store');
         $updateToppingUrl = route('products.toppings.update', ['topping' => '__ID__']);
     @endphp
@@ -107,8 +150,6 @@
 
     <div x-data="productsApp()">
 
-        {{-- Top bar: tab pills scroll horizontally on phones; action
-             buttons stack below or to the right depending on width. --}}
         <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 mb-6">
             <div class="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
                 @foreach ($tabs as $key => $tabLabel)
@@ -132,7 +173,6 @@
         </div>
 
         @foreach ($menuItems->groupBy('category') as $category => $items)
-            {{-- Category header band --}}
             <div class="bg-woku-bg dark:bg-white/[0.04] border-y border-black/[0.06] dark:border-white/5 px-3 sm:px-4 py-2 rounded-lg mb-2">
                 <p class="text-xs font-semibold text-woku-muted uppercase tracking-wide">{{ $categoryLabels[$category] ?? $category }}</p>
             </div>
@@ -182,7 +222,7 @@
                                 </td>
                                 <td class="px-3 sm:px-4 py-3 text-right whitespace-nowrap">
                                     <button type="button" @click="openView({{ $item->menu_item_id }})" class="woku-btn-neutral mr-1.5">View</button>
-                                    <button type="button" @click="openPrice({{ $item->menu_item_id }})" class="woku-btn-neutral mr-1.5">Edit Price</button>
+                                    <button type="button" @click="openEdit({{ $item->menu_item_id }})" class="woku-btn-neutral mr-1.5">Edit</button>
                                     <form method="POST" action="{{ route('products.toggle', $item) }}" class="inline">
                                         @csrf
                                         @method('PATCH')
@@ -345,29 +385,97 @@
             </div>
         </div>
 
-        {{-- Edit price modal --}}
-        <div x-show="priceOpen" x-cloak style="display: none;"
+        {{-- Edit product modal --}}
+        <div x-show="editOpen" x-cloak style="display: none;"
              class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4"
-             @click.self="priceOpen = false" @keydown.escape.window="priceOpen = false">
-            <form method="POST" :action="priceAction" class="{{ $modal }}">
+             @click.self="editOpen = false" @keydown.escape.window="editOpen = false">
+            <form method="POST" :action="editAction" class="{{ $modal }}" style="max-width: 36rem;">
                 @csrf
                 @method('PUT')
-                <input type="hidden" name="_modal" value="price">
-                <input type="hidden" name="price_id" :value="price.id ?? ''">
+                <input type="hidden" name="_modal" value="edit">
+                <input type="hidden" name="edit_id" :value="edit.id ?? ''">
 
-                <h3 class="font-semibold mb-1" x-text="price.name"></h3>
-                <p class="text-sm text-woku-muted mb-4">New prices apply to orders from now on. Past receipts keep the price they were sold at.</p>
+                <h3 class="font-semibold mb-4" x-text="'Edit ' + (edit.name || 'product')"></h3>
 
-                <div>
-                    <label class="{{ $label }}">Price (₱)</label>
-                    <input type="number" step="any" min="0" name="base_price" x-model="price.base_price" required class="{{ $input }}">
+                <div class="space-y-3">
+                    <div>
+                        <label class="{{ $label }}">Name</label>
+                        <input type="text" name="menu_name" x-model="edit.name" required maxlength="100" class="{{ $input }}">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="{{ $label }}">Category</label>
+
+                            <template x-if="edit.categoryLocked">
+                                <div>
+                                    <select disabled class="{{ $select }} opacity-60 cursor-not-allowed">
+                                        <option value="canned_drink" class="{{ $option }}">Canned Drink</option>
+                                    </select>
+                                    <input type="hidden" name="category" value="canned_drink">
+                                    <p class="text-xs text-woku-muted mt-1">A canned drink's category can't be changed.</p>
+                                </div>
+                            </template>
+
+                            <template x-if="! edit.categoryLocked">
+                                <select name="category" x-model="edit.category" class="{{ $select }}">
+                                    <option value="woku_fan" class="{{ $option }}">Woku Fan</option>
+                                    <option value="fruit_soda" class="{{ $option }}">Fruit Soda</option>
+                                    <option value="canned_drink" class="{{ $option }}">Canned Drink</option>
+                                </select>
+                            </template>
+                        </div>
+                        <div>
+                            <label class="{{ $label }}">Price (₱)</label>
+                            <input type="number" step="any" min="0" name="base_price" x-model="edit.base_price" required class="{{ $input }}">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="inline-flex items-center gap-2 text-sm">
+                            <input type="checkbox" name="has_toppings" value="1" x-model="edit.has_toppings"
+                                   class="rounded border-black/20 text-woku-red focus:ring-woku-red">
+                            Offers toppings
+                        </label>
+                    </div>
+
+                    <div>
+                        <p class="{{ $label }}">Recipe (per cup)</p>
+                        <div class="space-y-2">
+                            <template x-for="(line, index) in edit.recipe" :key="index">
+                                <div class="flex items-center gap-2">
+                                    <select :name="'recipe[' + index + '][ingredient_id]'"
+                                            x-model="line.ingredient_id"
+                                            class="{{ $recipeSelect }}">
+                                        <option value="" class="{{ $option }}">Ingredient&hellip;</option>
+                                        @foreach ($allIngredientsForJs as $ing)
+                                            <option value="{{ $ing['id'] }}" class="{{ $option }}">{{ $ing['name'] }} ({{ $ing['unit'] }})</option>
+                                        @endforeach
+                                    </select>
+                                    <input type="number" step="any" min="0" placeholder="Qty"
+                                           :name="'recipe[' + index + '][quantity]'"
+                                           x-model="line.quantity"
+                                           class="{{ $recipeQty }}">
+                                    <button type="button" @click="edit.recipe.splice(index, 1)" aria-label="Remove ingredient"
+                                            class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-woku-red hover:bg-red-50">
+                                        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                                    </button>
+                                </div>
+                            </template>
+                        </div>
+                        <button type="button" @click="edit.recipe.push({ ingredient_id: '', quantity: '' })"
+                                class="mt-2 text-xs text-woku-muted dark:text-white/70 hover:text-woku-red">+ Add Ingredient</button>
+                        <p class="text-xs text-woku-muted mt-2">
+                            How much of each ingredient one cup uses. Canned drinks are 1:1 with their can — pick the can ingredient and quantity 1.
+                        </p>
+                    </div>
                 </div>
 
-                <div class="flex justify-end gap-2 mt-5">
-                    <button type="button" @click="priceOpen = false"
-                            class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 mt-5">
+                    <button type="button" @click="editOpen = false"
+                            class="w-full sm:w-auto px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
                     <button type="submit"
-                            class="px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">Save</button>
+                            class="w-full sm:w-auto px-4 py-2 rounded-lg text-sm font-medium bg-woku-red hover:bg-woku-red-dark text-white transition">Save</button>
                 </div>
             </form>
         </div>
@@ -416,14 +524,18 @@
                         <div class="space-y-2">
                             <template x-for="(line, index) in add.recipe" :key="index">
                                 <div class="flex items-center gap-2">
-                                    <select :name="'recipe[' + index + '][ingredient_id]'" x-model="line.ingredient_id" class="{{ $select }} min-w-0 flex-1">
+                                    <select :name="'recipe[' + index + '][ingredient_id]'"
+                                            x-model="line.ingredient_id"
+                                            class="{{ $recipeSelect }}">
                                         <option value="" class="{{ $option }}">Ingredient&hellip;</option>
-                                        <template x-for="ing in ingredients" :key="ing.id">
-                                            <option :value="ing.id" x-text="ing.name + ' (' + ing.unit + ')'" class="{{ $option }}"></option>
-                                        </template>
+                                        @foreach ($allIngredientsForJs as $ing)
+                                            <option value="{{ $ing['id'] }}" class="{{ $option }}">{{ $ing['name'] }} ({{ $ing['unit'] }})</option>
+                                        @endforeach
                                     </select>
-                                    <input type="number" step="any" min="0" placeholder="Qty" :name="'recipe[' + index + '][quantity]'"
-                                           x-model="line.quantity" class="{{ $input }} w-20 shrink-0">
+                                    <input type="number" step="any" min="0" placeholder="Qty"
+                                           :name="'recipe[' + index + '][quantity]'"
+                                           x-model="line.quantity"
+                                           class="{{ $recipeQty }}">
                                     <button type="button" @click="add.recipe.splice(index, 1)" aria-label="Remove ingredient"
                                             class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-woku-red hover:bg-red-50">
                                         <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -485,14 +597,18 @@
                         <div class="space-y-2">
                             <template x-for="(line, index) in topping.recipe" :key="index">
                                 <div class="flex items-center gap-2">
-                                    <select :name="'recipe[' + index + '][ingredient_id]'" x-model="line.ingredient_id" class="{{ $select }} min-w-0 flex-1">
+                                    <select :name="'recipe[' + index + '][ingredient_id]'"
+                                            x-model="line.ingredient_id"
+                                            class="{{ $recipeSelect }}">
                                         <option value="" class="{{ $option }}">Ingredient&hellip;</option>
-                                        <template x-for="ing in toppingIngredients" :key="ing.id">
-                                            <option :value="ing.id" x-text="ing.name + ' (' + ing.unit + ')'" class="{{ $option }}"></option>
-                                        </template>
+                                        @foreach ($toppingRecipeIngredients as $ing)
+                                            <option value="{{ $ing->ingredient_id }}" class="{{ $option }}">{{ $ing->ingredient_name }} ({{ $ing->unit }})</option>
+                                        @endforeach
                                     </select>
-                                    <input type="number" step="any" min="0" placeholder="Qty" :name="'recipe[' + index + '][quantity]'"
-                                           x-model="line.quantity" class="{{ $input }} w-20 shrink-0">
+                                    <input type="number" step="any" min="0" placeholder="Qty"
+                                           :name="'recipe[' + index + '][quantity]'"
+                                           x-model="line.quantity"
+                                           class="{{ $recipeQty }}">
                                     <button type="button" @click="topping.recipe.splice(index, 1)" aria-label="Remove ingredient"
                                             class="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-woku-red hover:bg-red-50">
                                         <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -520,25 +636,23 @@
             Alpine.data('productsApp', () => ({
                 items: @json($itemsForJs),
                 toppings: @json($toppingsForJs),
-                ingredients: @json($allIngredientsForJs),
-                toppingIngredients: @json($toppingIngredients->map(fn ($i) => ['id' => $i->ingredient_id, 'name' => $i->ingredient_name, 'unit' => $i->unit])),
 
                 viewOpen: false,
-                priceOpen: @json($modalAgain === 'price'),
+                editOpen: @json($modalAgain === 'edit'),
                 addOpen: @json($modalAgain === 'add'),
                 toppingOpen: @json($modalAgain === 'topping'),
 
                 view: { id: null, name: '', category_label: '', base_price: 0, has_toppings: false, is_active: true, recipe: [], can_make: null, can_make_limiting: null, unavailable: false },
-                price: @json($priceState),
+                edit: @json($editState),
                 add: @json($addState),
                 topping: { id: null, name: '', type: 'base', price: '', recipe: [{ ingredient_id: '', quantity: '' }] },
 
-                priceUrl: @json($priceUrl),
+                updateUrl: @json($updateUrl),
                 storeToppingUrl: @json($storeToppingUrl),
                 updateToppingUrl: @json($updateToppingUrl),
 
-                get priceAction() {
-                    return this.priceUrl.replace('__ID__', this.price.id);
+                get editAction() {
+                    return this.updateUrl.replace('__ID__', this.edit.id);
                 },
 
                 get toppingAction() {
@@ -552,11 +666,28 @@
                     this.view = { ...p };
                     this.viewOpen = true;
                 },
-                openPrice(id) {
+
+                openEdit(id) {
                     const p = this.items[id];
-                    this.price = { id: p.id, name: p.name, base_price: p.base_price };
-                    this.priceOpen = true;
+                    if (! p) return;
+
+                    this.edit = {
+                        id: p.id,
+                        name: p.name,
+                        category: p.category,
+                        categoryLocked: p.category === 'canned_drink',
+                        base_price: p.base_price,
+                        has_toppings: p.has_toppings,
+                        recipe: p.recipe.length
+                            ? p.recipe.map(r => ({
+                                ingredient_id: String(r.ingredient_id),
+                                quantity: r.quantity,
+                            }))
+                            : [{ ingredient_id: '', quantity: '' }],
+                    };
+                    this.editOpen = true;
                 },
+
                 openAdd() {
                     this.add = {
                         name: '', category: 'woku_fan', base_price: '', has_toppings: false,
@@ -586,7 +717,7 @@
                         type: t.type,
                         price: t.price,
                         recipe: t.recipe.length
-                            ? t.recipe.map(r => ({ ingredient_id: r.ingredient_id, quantity: r.quantity }))
+                            ? t.recipe.map(r => ({ ingredient_id: String(r.ingredient_id), quantity: r.quantity }))
                             : [{ ingredient_id: '', quantity: '' }],
                     };
                     this.toppingOpen = true;
