@@ -8,6 +8,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -34,6 +36,12 @@ class AuthenticatedSessionController extends Controller
      * internal POS on a trusted LAN, the improved UX is worth it. If this
      * ever becomes public-facing, collapse these back into a single
      * generic message.
+     *
+     * Throttling: 3 failures per (username + IP) → 1-minute lockout. The
+     * counter resets on success and decays after 5 minutes of no attempts.
+     * Deactivated accounts are not counted as failures — the credentials
+     * were right, the account just isn't allowed in, and we don't want a
+     * deactivated user hammering the form to lock out the real owner.
      */
     public function store(Request $request): RedirectResponse
     {
@@ -42,10 +50,20 @@ class AuthenticatedSessionController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $key  = Str::lower($credentials['username']).'|'.$request->ip();
+        $lock = 'login-lock:'.$key;
+
+        if (RateLimiter::tooManyAttempts($lock, 1)) {
+            throw ValidationException::withMessages([
+                'username' => 'Too many failed attempts. Try again in '.RateLimiter::availableIn($lock).' seconds.',
+            ]);
+        }
+
         $user = User::where('username', $credentials['username'])->first();
 
         // Username doesn't exist
         if (! $user) {
+            $this->failed($key, $lock);
             throw ValidationException::withMessages([
                 'username' => 'Username is incorrect.',
             ]);
@@ -53,6 +71,7 @@ class AuthenticatedSessionController extends Controller
 
         // Account deactivated — checked before password so a deactivated
         // user with the right password still sees the right message.
+        // Deliberately not counted as a failure.
         if (! $user->is_active) {
             throw ValidationException::withMessages([
                 'username' => 'This account has been deactivated. Contact an owner.',
@@ -61,16 +80,35 @@ class AuthenticatedSessionController extends Controller
 
         // Wrong password
         if (! Hash::check($credentials['password'], $user->password)) {
+            $this->failed($key, $lock);
             throw ValidationException::withMessages([
                 'password' => 'Password is incorrect.',
             ]);
         }
+
+        // Successful login clears the failure counter.
+        RateLimiter::clear($key);
 
         Auth::login($user, $request->boolean('remember'));
 
         $request->session()->regenerate();
 
         return redirect()->intended($this->redirectTo($request));
+    }
+
+    /**
+     * Counts a failure. On the 3rd, starts a fresh 60s lock from that
+     * moment (a plain hit() decay would run from the 1st failure) and
+     * resets the failure counter so the next burst starts clean.
+     */
+    private function failed(string $key, string $lock): void
+    {
+        RateLimiter::hit($key, 300);
+
+        if (RateLimiter::attempts($key) >= 3) {
+            RateLimiter::clear($key);
+            RateLimiter::hit($lock, 60);
+        }
     }
 
     /**
