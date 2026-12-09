@@ -53,6 +53,12 @@
             @endforeach
         </div>
 
+        @if (session('status'))
+            <div class="mb-4 text-sm text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-300 rounded-lg px-4 py-2.5 border border-emerald-200 dark:border-emerald-500/20">
+                {{ session('status') }}
+            </div>
+        @endif
+
         @if ($dateRangeError)
             <div class="flex items-start gap-3 text-sm text-woku-red bg-red-50 dark:bg-red-500/10 rounded-lg px-4 py-3 border border-red-200 dark:border-red-500/20">
                 <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

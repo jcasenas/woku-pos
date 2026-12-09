@@ -12,6 +12,12 @@
                  . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
     @endphp
 
+    @if (session('status'))
+        <div class="mb-4 text-sm text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-300 rounded-lg px-4 py-2.5 border border-emerald-200 dark:border-emerald-500/20">
+            {{ session('status') }}
+        </div>
+    @endif
+
     <div x-data="receiptsApp({
             initialSearch: @js($search ?? ''),
             initialDate: @js($date),
@@ -22,36 +28,36 @@
 
         {{-- Filters --}}
         <div class="{{ $card }} p-4 mb-5 flex flex-wrap items-end gap-3">
-    <div>
-        <label class="{{ $label }}">Date</label>
-        <input type="date" x-model="date" class="{{ $input }}"
-               @change="fetchRows()">
-    </div>
+            <div>
+                <label class="{{ $label }}">Date</label>
+                <input type="date" x-model="date" class="{{ $input }}"
+                       @change="fetchRows()">
+            </div>
 
-    <div>
-        <label class="{{ $label }}">Order No.</label>
-        <div class="relative">
-            <svg viewBox="0 0 24 24"
-                 class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-woku-muted pointer-events-none"
-                 fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
-            </svg>
-            <input type="text" x-model="search"
-                   placeholder="Search within this date"
-                   autocomplete="off" spellcheck="false"
-                   class="{{ $input }} pl-9"
-                   @input.debounce.400ms="fetchRows()">
+            <div>
+                <label class="{{ $label }}">Order No.</label>
+                <div class="relative">
+                    <svg viewBox="0 0 24 24"
+                         class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-woku-muted pointer-events-none"
+                         fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+                    </svg>
+                    <input type="text" x-model="search"
+                           placeholder="Search within this date"
+                           autocomplete="off" spellcheck="false"
+                           class="{{ $input }} pl-9"
+                           @input.debounce.400ms="fetchRows()">
+                </div>
+            </div>
+
+            <a :href="printUrlForCurrentFilters()" class="{{ $primary }}">
+                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                    <path d="M6 14h12v8H6z"/>
+                </svg>
+                Print Receipts
+            </a>
         </div>
-    </div>
-
-        <a :href="printUrlForCurrentFilters()" class="{{ $primary }}">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                <path d="M6 14h12v8H6z"/>
-            </svg>
-            Print Receipts
-        </a>
-    </div>
 
         <div class="{{ $card }} overflow-x-auto">
             <table class="w-full text-sm">
