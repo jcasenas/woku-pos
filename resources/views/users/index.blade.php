@@ -17,11 +17,17 @@
                  . 'bg-woku-red hover:bg-woku-red-dark text-white transition';
 
         $roleLabels = ['super_admin' => 'Super Admin', 'admin' => 'Admin', 'cashier' => 'Cashier'];
-        $tabs = ['' => 'All', 'admin' => 'Admins', 'cashier' => 'Cashiers'];
+        
+        // Tabs logic
+        $tabs = [
+            '' => 'Active Users', 
+            'admin' => 'Admins', 
+            'cashier' => 'Cashiers',
+            'archived' => 'Archived'
+        ];
+        $activeTab = $archived ? 'archived' : ($role ?? '');
 
-        $assignableRoles = auth()->user()->isLeadAdmin()
-            ? ['admin', 'cashier']
-            : ['cashier'];
+        $assignableRoles = auth()->user()->isLeadAdmin() ? ['admin', 'cashier'] : ['cashier'];
 
         $staffForJs = $staff->mapWithKeys(fn ($person) => [$person->user_id => [
             'id' => $person->user_id,
@@ -31,7 +37,6 @@
             'role_label' => $roleLabels[$person->role] ?? $person->role,
             'position' => $person->position ?? '',
             'is_active' => (bool) $person->is_active,
-            'is_lead_admin' => $person->isLeadAdmin(),
             'can_manage' => auth()->user()->canManage($person),
         ]]);
 
@@ -64,10 +69,18 @@
 
     <div x-data="usersApp()">
 
-        <div class="flex gap-6 border-b border-black/10 dark:border-white/10 mb-5">
+        <div class="flex gap-6 border-b border-black/10 dark:border-white/10 mb-5 overflow-x-auto">
             @foreach ($tabs as $key => $tabLabel)
-                <a href="{{ route('users.index', array_filter(['role' => $key, 'q' => $search])) }}"
-                   class="pb-2 -mb-px text-sm font-medium border-b-2 {{ ($role ?? '') === $key ? 'border-woku-red text-woku-red' : 'border-transparent text-woku-muted hover:text-woku-ink dark:hover:text-white' }}">
+                @php
+                    $params = ['q' => $search];
+                    if ($key === 'archived') {
+                        $params['archived'] = 1;
+                    } elseif ($key !== '') {
+                        $params['role'] = $key;
+                    }
+                @endphp
+                <a href="{{ route('users.index', array_filter($params)) }}"
+                   class="pb-2 -mb-px text-sm font-medium border-b-2 whitespace-nowrap {{ $activeTab === $key ? 'border-woku-red text-woku-red' : 'border-transparent text-woku-muted hover:text-woku-ink dark:hover:text-white' }}">
                     {{ $tabLabel }}
                 </a>
             @endforeach
@@ -84,7 +97,9 @@
                        class="{{ $input }} pl-9" style="width: 18rem;">
             </div>
 
-            <button type="button" @click="openAdd()" class="{{ $primary }}">+ Add User</button>
+            @if (!$archived)
+                <button type="button" @click="openAdd()" class="{{ $primary }}">+ Add User</button>
+            @endif
         </div>
 
         <div class="{{ $card }} overflow-x-auto">
@@ -102,11 +117,8 @@
                 <tbody>
                     <template x-for="person in filteredUsers" :key="person.id">
                         <tr class="border-b border-black/5 dark:border-white/5 last:border-0"
-                            :class="person.is_active ? '' : 'opacity-60'">
+                            :class="person.is_active ? '' : 'opacity-60 bg-black/5 dark:bg-white/5'">
                             <td class="px-4 py-3 font-medium">
-                                {{-- Same glued-last-word technique as Inventory. The name
-                                     is split in JS so the badges wrap with the last word
-                                     instead of starting a new line at the cell edge. --}}
                                 <span x-html="renderNameWithBadges(person)"></span>
                             </td>
                             <td class="px-4 py-3 text-woku-muted" x-text="person.username"></td>
@@ -117,7 +129,7 @@
                                     <span class="woku-badge-ok">Active</span>
                                 </template>
                                 <template x-if="!person.is_active">
-                                    <span class="woku-badge-neutral">Inactive</span>
+                                    <span class="woku-badge-neutral">Archived</span>
                                 </template>
                             </td>
                             <td class="px-4 py-3 text-right whitespace-nowrap">
@@ -125,9 +137,10 @@
                                     <div class="inline-flex items-center gap-1.5">
                                         <button type="button" @click="openEdit(person.id)" class="woku-btn-neutral">Edit</button>
                                         <button type="button" @click="openReset(person.id)" class="woku-btn-neutral">Reset Password</button>
-                                        <button type="button" @click="toggleStatus(person)"
+                                        
+                                        <button type="button" @click="confirmToggle(person)"
                                                 :class="person.is_active ? 'woku-btn-warn' : 'woku-btn-ok'"
-                                                x-text="person.is_active ? 'Deactivate' : 'Activate'"></button>
+                                                x-text="person.is_active ? 'Archive' : 'Restore'"></button>
                                     </div>
                                 </template>
                                 <template x-if="!person.can_manage">
@@ -153,6 +166,26 @@
             @csrf
             @method('PATCH')
         </form>
+
+        {{-- Confirmation Modal --}}
+        <div x-show="confirmModalOpen" x-cloak style="display: none;"
+             class="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+             @click.self="confirmModalOpen = false" @keydown.escape.window="confirmModalOpen = false">
+            <div class="{{ $modal }} max-w-sm">
+                <h3 class="font-semibold mb-2" x-text="confirmMessage.title"></h3>
+                <p class="text-sm text-woku-muted mb-5" x-text="confirmMessage.body"></p>
+
+                <div class="flex justify-end gap-2">
+                    <button type="button" @click="confirmModalOpen = false"
+                            class="px-4 py-2 rounded-lg text-sm text-woku-muted border border-black/25 dark:border-white/30">Cancel</button>
+                    <button type="button" @click="executeToggle()"
+                            class="px-4 py-2 rounded-lg text-sm font-medium text-white transition"
+                            :class="confirmActionType === 'archive' ? 'bg-woku-red hover:bg-woku-red-dark' : 'bg-emerald-600 hover:bg-emerald-700'">
+                        <span x-text="confirmMessage.actionLabel"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
 
         {{-- Add / edit modal --}}
         <div x-show="formOpen" style="display: none;"
@@ -270,6 +303,12 @@
                 statusUrl: @json($statusUrl),
                 defaultRole: @json($defaultRole),
 
+                // Custom confirmation modal state
+                confirmModalOpen: false,
+                confirmMessage: { title: '', body: '', actionLabel: '' },
+                confirmActionType: 'archive',
+                pendingActionId: null,
+
                 get filteredUsers() {
                     const q = this.search.trim().toLowerCase();
                     const list = Object.values(this.users);
@@ -287,13 +326,6 @@
                     return this.passwordUrl.replace('__ID__', this.reset.id);
                 },
 
-                /**
-                 * Build the name cell as HTML: leading words, then a nowrap
-                 * span holding the last word + any badges. Mirrors the
-                 * Inventory table's glued-last-word behavior so a wrapped
-                 * name keeps its badge right after the last word instead
-                 * of at the cell's left edge.
-                 */
                 renderNameWithBadges(person) {
                     const name = String(person.name ?? '').trim();
                     const words = name.split(/\s+/);
@@ -325,14 +357,32 @@
                         .replace(/'/g, '&#39;');
                 },
 
-                toggleStatus(person) {
-                    const message = person.is_active
-                        ? 'Deactivate this account? They will be signed out and can no longer log in.'
-                        : 'Let this person log in again?';
-                    if (!confirm(message)) return;
+                confirmToggle(person) {
+                    this.pendingActionId = person.id;
+                    this.confirmActionType = person.is_active ? 'archive' : 'restore';
+                    
+                    if (person.is_active) {
+                        this.confirmMessage = {
+                            title: 'Archive User?',
+                            body: 'They will be signed out and can no longer log in. You can restore them from the Archived tab.',
+                            actionLabel: 'Archive'
+                        };
+                    } else {
+                        this.confirmMessage = {
+                            title: 'Restore User?',
+                            body: 'This person will be able to log in again.',
+                            actionLabel: 'Restore'
+                        };
+                    }
+                    
+                    this.confirmModalOpen = true;
+                },
 
+                executeToggle() {
+                    if (!this.pendingActionId) return;
+                    
                     const form = this.$refs.statusForm;
-                    form.action = this.statusUrl.replace('__ID__', person.id);
+                    form.action = this.statusUrl.replace('__ID__', this.pendingActionId);
                     form.submit();
                 },
 
