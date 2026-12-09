@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Notification;
 use App\Models\Order;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Creates and resolves approval requests. Both the tablet (create)
@@ -15,6 +16,10 @@ use App\Models\User;
  */
 class NotificationService
 {
+    public function __construct(private OrderVoidService $voids)
+    {
+    }
+
     /**
      * Cashier requests approval to void an order.
      */
@@ -33,7 +38,7 @@ class NotificationService
             'requested_by' => $requester->user_id,
             'type' => 'void_request',
             'title' => "Void request · Order #{$order->order_number}",
-            'message' => $reasonLabels[$reason] ?? $reason
+            'message' => ($reasonLabels[$reason] ?? $reason)
                 .(filled($note) ? ' — '.$note : ''),
             'payload' => [
                 'order_number' => $order->order_number,
@@ -56,6 +61,12 @@ class NotificationService
 
     /**
      * Admin approves or denies a pending notification.
+     *
+     * On approval of a void_request, the order is voided here — in the same
+     * transaction as the notification status change — so a single-environment
+     * deployment (sync off) doesn't leave an approved request with no effect.
+     * The void itself is idempotent, so a later tablet pull can safely
+     * re-apply it without double-restocking.
      */
     public function resolve(Notification $notification, User $resolver, string $decision): Notification
     {
@@ -67,19 +78,36 @@ class NotificationService
             throw new \InvalidArgumentException('Decision must be approved or denied.');
         }
 
-        $notification->update([
-            'status' => $decision,
-            'resolved_by' => $resolver->user_id,
-            'resolved_at' => now(),
-        ]);
+        DB::transaction(function () use ($notification, $resolver, $decision) {
+            $notification->update([
+                'status' => $decision,
+                'resolved_by' => $resolver->user_id,
+                'resolved_at' => now(),
+            ]);
 
-        AuditLog::record(
-            $resolver->user_id,
-            'notification.'.$decision,
-            ucfirst($decision)." void request for order #"
-                .($notification->payload['order_number'] ?? $notification->order_id)
-                ." (requested by {$notification->requestedBy?->name})"
-        );
+            if ($decision === 'approved'
+                && $notification->type === 'void_request'
+                && $notification->order) {
+
+                $payload = $notification->payload ?? [];
+
+                $this->voids->void(
+                    $notification->order,
+                    $resolver,
+                    $payload['reason'] ?? 'other',
+                    $payload['note'] ?? null,
+                    "{$resolver->name} (approved for {$notification->requestedBy?->name})",
+                );
+            }
+
+            AuditLog::record(
+                $resolver->user_id,
+                'notification.'.$decision,
+                ucfirst($decision)." void request for order #"
+                    .($notification->payload['order_number'] ?? $notification->order_id)
+                    ." (requested by {$notification->requestedBy?->name})"
+            );
+        });
 
         return $notification;
     }

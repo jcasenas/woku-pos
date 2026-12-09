@@ -253,104 +253,40 @@ class SyncPullService
         return $cache[$key];
     }
 
-    /**
-     * When a void_request notification arrives approved, perform the
-     * void on the tablet. Cashier already submitted the request with a
-     * reason + note; the admin resolved it on their device; now the
-     * tablet finishes the job.
-     *
-     * Idempotent: if the order is already voided, this is a no-op.
-     * The notification's own row already records who resolved it and
-     * when, so the audit trail is intact regardless.
-     */
+    
     private function applyResolvedNotification(array $data): void
     {
-        if (($data['status'] ?? null) !== 'approved') {
+        if (($data['status'] ?? null) !== 'approved' || ($data['type'] ?? null) !== 'void_request') {
             return;
         }
 
-        if (($data['type'] ?? null) !== 'void_request') {
+        $order = ($data['order_id'] ?? null)
+            ? \App\Models\Order::find($data['order_id'])
+            : null;
+
+        if (! $order) {
             return;
         }
 
-        $orderId = $data['order_id'] ?? null;
-        if (! $orderId) {
+        $payload = $data['payload'] ?? [];
+        if (is_string($payload)) {
+            $payload = json_decode($payload, true) ?: [];
+        }
+
+        $approver = \App\Models\User::find($data['resolved_by'] ?? null)
+            ?? \App\Models\User::find($order->cashier_id);
+
+        if (! $approver) {
             return;
         }
 
-        $order = \App\Models\Order::find($orderId);
-        if (! $order || $order->order_status === 'voided') {
-            return;
-        }
-
-        // The admin who resolved it. Fall back to the order's cashier
-        // if, for some reason, resolved_by is missing — the void still
-        // happens, it's just attributed to the cashier.
-        $adminId = $data['resolved_by'] ?? null;
-
-        // Restock canned drinks. Mirrors OrderController::void().
-        // Food ingredients are left as-is — the next stock count will
-        // surface any discrepancy, same policy as the credential flow.
-        $order->loadMissing('items.menuItem.ingredients');
-        $cans = 0;
-
-        foreach ($order->items as $item) {
-            $menu = $item->menuItem;
-            if (! $menu || ! $menu->isCannedDrink()) {
-                continue;
-            }
-
-            foreach ($menu->ingredients as $ingredient) {
-                $portion = (float) $ingredient->pivot->estimate_portion;
-                $restored = $portion * $item->quantity;
-
-                \App\Models\Ingredient::where('ingredient_id', $ingredient->ingredient_id)
-                    ->increment('current_stock', $restored);
-
-                \App\Models\InventoryTransaction::create([
-                    'ingredient_id'    => $ingredient->ingredient_id,
-                    'user_id'          => $adminId ?? $order->cashier_id,
-                    'order_id'         => $order->order_id,
-                    'transaction_date' => today(),
-                    'quantity'         => $restored,
-                    'unit'             => $ingredient->unit,
-                    'transaction_type' => 'stock_in',
-                ]);
-            }
-
-            $cans += $item->quantity;
-        }
-
-        $order->update(['order_status' => 'voided']);
-
-        // Audit lines, matching the credential-void flow's shape.
-        $reason = $data['payload']['reason'] ?? 'other';
-        $reasonLabels = [
-            'wrong_item'   => 'Wrong item',
-            'changed_mind' => 'Customer changed mind',
-            'walked_away'  => 'Customer walked away',
-            'duplicate'    => 'Rang up twice',
-            'other'        => 'Other',
-        ];
-        $note = $data['payload']['note'] ?? null;
-
-        \App\Models\AuditLog::record(
-            $adminId,
-            'order.voided',
-            "Voided order #{$order->order_number} (₱".number_format((float) $order->total, 2).'): '
-                . ($reasonLabels[$reason] ?? $reason)
-                . (filled($note) ? ' — '.$note : '')
-                . ' · approved remotely'
+        app(\App\Services\OrderVoidService::class)->void(
+            $order,
+            $approver,
+            $payload['reason'] ?? 'other',
+            $payload['note'] ?? null,
+            $approver->name.' · approved remotely',
         );
-
-        if ($cans > 0) {
-            \App\Models\AuditLog::record(
-                $adminId,
-                'stock.restored',
-                "Restored {$cans} canned ".str('drink')->plural($cans)
-                    ." to stock via void of order #{$order->order_number}"
-            );
-        }
     }
 
     private function modelClassFor(string $table): ?string

@@ -21,7 +21,7 @@
         ])->values();
 
         $receiptUrl = $completedReceipt
-            ? route('receipts.show', ['order' => $completedReceipt->order_id, 'print' => 1])
+            ? route('receipts.show', ['order' => $completedReceipt->order_id, 'print' => 1, 'embedded' => 1])
             : null;
     @endphp
 
