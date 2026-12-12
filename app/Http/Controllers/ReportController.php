@@ -9,12 +9,17 @@ use App\Models\User;
 use App\Services\ReportService;
 use App\Services\ReportXlsx;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
+    public function __construct(private ReportService $reports)
+    {
+    }
+
     public function index(ReportRequest $request): View
     {
         $filters = $request->filters();
@@ -26,7 +31,7 @@ class ReportController extends Controller
         return view('reports.index', [
             'filters' => $filters,
             // Cache the heavy calculation for 5 minutes
-            'report' => \Illuminate\Support\Facades\Cache::remember($cacheKey, 300, function () use ($filters) {
+            'report' => Cache::remember($cacheKey, 300, function () use ($filters) {
                 return $this->reports->make($filters);
             }),
             'staff' => $user->isCashier() ? collect() : User::visibleTo($user)->where('role', 'cashier')->orderBy('name')->get(),
