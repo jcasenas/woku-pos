@@ -19,8 +19,18 @@
                         border border-white/10
                         flex flex-col md:flex-row">
 
-                <div class="md:w-2/5 flex items-center justify-center p-8 md:p-10 bg-woku-black">
-                    <p class="text-white font-semibold text-2xl md:text-3xl text-center leading-tight">
+                <div class="md:w-2/5 flex flex-col items-center justify-center p-8 md:p-10 bg-woku-black">
+                    {{-- Hot pot SVG --}}
+                    <div class="w-24 h-24 sm:w-32 sm:h-32 flex items-center justify-center text-white mb-4">
+                        <svg viewBox="0 0 48 48" class="w-full h-full" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Woku Asian Food">
+                            <path d="M18 14c-2-2 2-4 0-7M24 14c-2-2 2-4 0-7M30 14c-2-2 2-4 0-7" stroke="#E1382D"/>
+                            <path d="M9 20h30"/>
+                            <path d="M12 20v9a10 10 0 0 0 10 10h4a10 10 0 0 0 10-10v-9"/>
+                            <path d="M12 25H6M36 25h6"/>
+                            <path d="M18 43h12"/>
+                        </svg>
+                    </div>
+                    <p class="text-white font-semibold text-xl md:text-2xl text-center leading-tight">
                         Woku<br>Asian Food
                     </p>
                 </div>
