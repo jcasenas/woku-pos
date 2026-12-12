@@ -15,18 +15,20 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
-    public function __construct(private ReportService $reports)
-    {
-    }
-
     public function index(ReportRequest $request): View
     {
         $filters = $request->filters();
         $user = $request->user();
 
+        // Create a unique cache key based on the filters
+        $cacheKey = 'report.' . md5(json_encode($filters));
+
         return view('reports.index', [
             'filters' => $filters,
-            'report' => $this->reports->make($filters),
+            // Cache the heavy calculation for 5 minutes
+            'report' => \Illuminate\Support\Facades\Cache::remember($cacheKey, 300, function () use ($filters) {
+                return $this->reports->make($filters);
+            }),
             'staff' => $user->isCashier() ? collect() : User::visibleTo($user)->where('role', 'cashier')->orderBy('name')->get(),
             'history' => Report::with('generatedBy')
                 ->when($user->isCashier(), fn ($query) => $query->where('generated_by', $user->user_id))

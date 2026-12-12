@@ -16,48 +16,46 @@ use Illuminate\Validation\ValidationException;
 class PosController extends Controller
 {
     public function index(StockAvailability $availability): View
-    {
-        // Menu items whose recipe references an archived ingredient are
-        // treated as unavailable — they don't appear on the POS at all.
-        // The rule is "an archived ingredient blocks every product that
-        // uses it," matching what the Products page and OrderService
-        // enforce. whereHas('ingredients', is_active = true for all) is
-        // expressed as: no ingredient in the recipe is inactive.
-        $menuItems = MenuItem::with('ingredients')
-            ->active()
-            ->whereDoesntHave('ingredients', fn ($q) => $q->where('is_active', false))
-            ->orderBy('category')
-            ->orderBy('menu_name')
-            ->get();
+        {
+            // Cache the menu setup for 10 minutes
+            $data = \Illuminate\Support\Facades\Cache::remember('pos.menu_data', 60, function () use ($availability) {
+                $menuItems = MenuItem::with('ingredients')
+                    ->active()
+                    ->whereDoesntHave('ingredients', fn ($q) => $q->where('is_active', false))
+                    ->orderBy('category')
+                    ->orderBy('menu_name')
+                    ->get();
 
-        $toppings = Topping::with('ingredients')
-            ->active()
-            ->whereDoesntHave('ingredients', fn ($q) => $q->where('is_active', false))
-            ->get();
+                $toppings = Topping::with('ingredients')
+                    ->active()
+                    ->whereDoesntHave('ingredients', fn ($q) => $q->where('is_active', false))
+                    ->get();
 
-        $stock = $availability->stockLevels();
-        $menuRecipes = $availability->menuRecipes($menuItems);
-        $toppingRecipes = $availability->toppingRecipes($toppings);
+                $stock = $availability->stockLevels();
+                $menuRecipes = $availability->menuRecipes($menuItems);
+                $toppingRecipes = $availability->toppingRecipes($toppings);
 
-        // Precompute "how many can be made" per item / topping for JS
-        $maxByMenu = $menuItems->mapWithKeys(
-            fn ($item) => [$item->menu_item_id => $availability->maxCups($menuRecipes[$item->menu_item_id], $stock)]
-        )->all();
+                $maxByMenu = $menuItems->mapWithKeys(
+                    fn ($item) => [$item->menu_item_id => $availability->maxCups($menuRecipes[$item->menu_item_id], $stock)]
+                )->all();
 
-        $maxByTopping = $toppings->mapWithKeys(
-            fn ($topping) => [$topping->topping_id => $availability->maxCups($toppingRecipes[$topping->topping_id], $stock)]
-        )->all();
+                $maxByTopping = $toppings->mapWithKeys(
+                    fn ($topping) => [$topping->topping_id => $availability->maxCups($toppingRecipes[$topping->topping_id], $stock)]
+                )->all();
 
-        return view('pos.index', [
-            'menuItemsByCategory' => $menuItems->groupBy('category'),
-            'toppings' => $toppings,
-            'nextOrderNumber' => Order::nextOrderNumber(),
-            'completedReceipt' => $this->justCompleted(),
-            'maxCupsByMenuItem' => $maxByMenu,
-            'maxCupsByTopping' => $maxByTopping,
-            'cartRestore' => $this->restoreCart($menuItems, $toppings, $maxByMenu, $maxByTopping),
-        ]);
-    }
+                return compact('menuItems', 'toppings', 'maxByMenu', 'maxByTopping');
+            });
+
+            return view('pos.index', [
+                'menuItemsByCategory' => $data['menuItems']->groupBy('category'),
+                'toppings' => $data['toppings'],
+                'nextOrderNumber' => Order::nextOrderNumber(),
+                'completedReceipt' => $this->justCompleted(),
+                'maxCupsByMenuItem' => $data['maxByMenu'],
+                'maxCupsByTopping' => $data['maxByTopping'],
+                'cartRestore' => $this->restoreCart($data['menuItems'], $data['toppings'], $data['maxByMenu'], $data['maxByTopping']),
+            ]);
+        }
 
     private function justCompleted(): ?Order
     {

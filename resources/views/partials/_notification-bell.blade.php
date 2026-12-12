@@ -100,13 +100,13 @@ document.addEventListener('alpine:init', () => {
         pollTimer: null,
 
         start() {
-            // Delay the initial fetch by 1.5 seconds so the main page
+            // Delay by 4 seconds so the main page
             // (Dashboard, POS, etc.) finishes loading first without
             // competing for the PHP worker/DB connection.
             setTimeout(() => {
                 this.refresh();
                 this.pollTimer = setInterval(() => this.refresh(), 30000);
-            }, 1500);
+            }, 4000);
         },
 
         toggle() {

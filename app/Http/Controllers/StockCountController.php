@@ -30,18 +30,22 @@ class StockCountController extends Controller
 {
     public function create(): View
     {
-        $ingredients = Ingredient::where('is_active', true)
+        // Fetch all active ingredients in a SINGLE query to save network round-trips.
+        $allIngredients = Ingredient::where('is_active', true)
             ->orderBy('category')
             ->orderBy('ingredient_name')
-            ->get(['ingredient_id', 'ingredient_name', 'category', 'unit', 'stock_unit']);
+            ->get();
 
-        // For the disposal dropdown — includes current_stock so the user
-        // can see what's on hand. Separate query so the count section
-        // stays blind to it.
-        $disposalCandidates = Ingredient::where('is_active', true)
-            ->orderBy('category')
-            ->orderBy('ingredient_name')
-            ->get(['ingredient_id', 'ingredient_name', 'category', 'unit', 'stock_unit', 'current_stock']);
+        // 1. For the count section (blind — no current_stock)
+        $ingredients = $allIngredients->map(fn ($i) => $i->only([
+            'ingredient_id', 'ingredient_name', 'category', 'unit', 'stock_unit'
+        ]));
+
+        // 2. For the disposal dropdown — includes current_stock so the user
+        // can see what's on hand.
+        $disposalCandidates = $allIngredients->map(fn ($i) => $i->only([
+            'ingredient_id', 'ingredient_name', 'category', 'unit', 'stock_unit', 'current_stock'
+        ]));
 
         return view('stock-count.create', [
             'ingredients' => $ingredients,
