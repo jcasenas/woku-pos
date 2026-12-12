@@ -12,20 +12,6 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/**
- * Stock Count module — two operations:
- *
- *   1. Physical count  (create/store) — blind observation, does NOT
- *      change stock. Both roles. Feeds the Stock Variance report.
- *
- *   2. Disposal        (dispose)      — records waste / spill / expiry
- *      as a real stock_out. DOES change stock. Both roles, no admin
- *      approval. Feeds the Disposed column in the Inventory Report.
- *
- * The count stays blind (no current_stock in the view). The disposal
- * form does load current_stock so the user can see what's available
- * to dispose.
- */
 class StockCountController extends Controller
 {
     public function create(): View
@@ -36,16 +22,12 @@ class StockCountController extends Controller
             ->orderBy('ingredient_name')
             ->get();
 
-        // 1. For the count section (blind — no current_stock)
-        $ingredients = $allIngredients->map(fn ($i) => $i->only([
-            'ingredient_id', 'ingredient_name', 'category', 'unit', 'stock_unit'
-        ]));
+        // For the count section (blind). We keep the Eloquent models intact
+        // so the view can use ->ingredient_id, etc.
+        $ingredients = $allIngredients;
 
-        // 2. For the disposal dropdown — includes current_stock so the user
-        // can see what's on hand.
-        $disposalCandidates = $allIngredients->map(fn ($i) => $i->only([
-            'ingredient_id', 'ingredient_name', 'category', 'unit', 'stock_unit', 'current_stock'
-        ]));
+        // For the disposal dropdown — same models, the view just uses the current_stock property.
+        $disposalCandidates = $allIngredients;
 
         return view('stock-count.create', [
             'ingredients' => $ingredients,
@@ -70,11 +52,6 @@ class StockCountController extends Controller
 
     /**
      * Record a disposal. Cashiers and admins both allowed, no approval.
-     *
-     * On success, flashes a structured `disposal_receipt` payload (not
-     * just a status string) so the view can render a full receipt card
-     * with the ingredient, the delta, the new on-hand balance, the
-     * reason, the time, and who recorded it.
      */
     public function dispose(Request $request, DisposalService $disposal): RedirectResponse
     {
