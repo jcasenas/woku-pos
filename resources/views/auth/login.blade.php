@@ -8,32 +8,21 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="font-sans antialiased min-h-screen">
+<body class="font-sans antialiased min-h-screen bg-woku-band-dark">
 
-    <img src="{{ asset('images/Login_Bowl.jpg') }}"
-         alt=""
-         class="fixed inset-0 w-full h-full object-cover -z-20">
-
-    {{-- Slightly stronger dim so the frosted card always sits on a
-         consistent dark backdrop regardless of viewport shape. --}}
-    <div class="fixed inset-0 bg-black/30 -z-10"></div>
-
-    <div class="relative min-h-screen flex items-center justify-center px-6 py-12">
+    <div class="min-h-screen flex items-center justify-center px-6 py-12">
 
         <div class="w-full max-w-2xl">
 
-            {{-- Frosted glass card. The subtle white border keeps the card
-                 edge visible even as the backdrop shifts behind it. --}}
             <div class="rounded-3xl shadow-2xl overflow-hidden
-                        bg-white/85 dark:bg-woku-surface-dark/90 backdrop-blur-md
-                        border border-white/20 dark:border-white/10
+                        bg-white dark:bg-woku-surface-dark
+                        border border-white/10
                         flex flex-col md:flex-row">
 
-                <div class="md:w-2/5 flex items-center justify-center p-8 md:p-10"
-                     style="background-color: #111111;">
-                    <img src="{{ asset('images/Woku_Logo.png') }}"
-                         alt="Woku Asian Food"
-                         class="w-full h-full max-w-full max-h-full object-contain">
+                <div class="md:w-2/5 flex items-center justify-center p-8 md:p-10 bg-woku-black">
+                    <p class="text-white font-semibold text-2xl md:text-3xl text-center leading-tight">
+                        Woku<br>Asian Food
+                    </p>
                 </div>
 
                 <div class="md:w-3/5 p-8 md:p-10 flex flex-col justify-center">

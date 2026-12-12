@@ -69,8 +69,15 @@
                       transition-transform duration-200 ease-out
                       sm:static sm:w-20 sm:translate-x-0 sm:transition-none sm:z-auto">
 
-            <div class="mb-4 w-14 h-14 flex items-center justify-center" title="Woku Asian Food">
-                <img src="{{ asset('images/Woku_Logo.png') }}" alt="Woku Asian Food" class="w-full h-full object-contain">
+            {{-- Hot pot icon: inline SVG, no image request. --}}
+            <div class="mb-4 w-14 h-14 flex items-center justify-center text-white" title="Woku Asian Food">
+                <svg viewBox="0 0 48 48" class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Woku Asian Food">
+                    <path d="M18 14c-2-2 2-4 0-7M24 14c-2-2 2-4 0-7M30 14c-2-2 2-4 0-7" stroke="#E1382D"/>
+                    <path d="M9 20h30"/>
+                    <path d="M12 20v9a10 10 0 0 0 10 10h4a10 10 0 0 0 10-10v-9"/>
+                    <path d="M12 25H6M36 25h6"/>
+                    <path d="M18 43h12"/>
+                </svg>
             </div>
 
             @php
@@ -138,7 +145,6 @@
                             @elseif ($item['route'] === 'backups.index')
                                 <path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.5-2.3 2.5-5.3 2.5-9S13.5 5.3 12 3m0 18c-1.5-2.3-2.5-5.3-2.5-9S10.5 5.3 12 3m-9 9a9 9 0 0 1 9-9"/>
                             @elseif ($item['route'] === 'system.index')
-                                {{-- Server / cog icon for the super-admin System page. --}}
                                 <rect x="3" y="4" width="18" height="6" rx="1.5"/>
                                 <rect x="3" y="14" width="18" height="6" rx="1.5"/>
                                 <circle cx="7" cy="7" r="0.75" fill="currentColor" stroke="none"/>
