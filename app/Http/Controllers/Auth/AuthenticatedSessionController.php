@@ -20,7 +20,12 @@ class AuthenticatedSessionController extends Controller
      */
     public function create(): View
     {
-        return view('auth.login');
+        // Calculate remaining lock time from the session (if any)
+        $lockedFor = max(0, (int) session('login_locked_until', 0) - time());
+
+        return view('auth.login', [
+            'lockedFor' => $lockedFor,
+        ]);
     }
 
     /**
@@ -54,8 +59,11 @@ class AuthenticatedSessionController extends Controller
         $lock = 'login-lock:'.$key;
 
         if (RateLimiter::tooManyAttempts($lock, 1)) {
+            $seconds = RateLimiter::availableIn($lock);
+            session()->put('login_locked_until', time() + $seconds);
+
             throw ValidationException::withMessages([
-                'username' => 'Too many failed attempts. Try again in '.RateLimiter::availableIn($lock).' seconds.',
+                'username' => 'Too many failed attempts. Try again in '.$seconds.' seconds.',
             ]);
         }
 
@@ -86,8 +94,9 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
-        // Successful login clears the failure counter.
+        // Successful login clears the failure counter and the session lock.
         RateLimiter::clear($key);
+        session()->forget('login_locked_until');
 
         Auth::login($user, $request->boolean('remember'));
 
@@ -108,6 +117,7 @@ class AuthenticatedSessionController extends Controller
         if (RateLimiter::attempts($key) >= 3) {
             RateLimiter::clear($key);
             RateLimiter::hit($lock, 60);
+            session()->put('login_locked_until', time() + 60);
         }
     }
 

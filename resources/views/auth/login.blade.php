@@ -46,8 +46,24 @@
                         </div>
                     @endif
 
-                    <form method="POST" action="{{ route('login') }}" class="space-y-5" autocomplete="off" x-data="{ showPassword: false }">
+                    <form method="POST" action="{{ route('login') }}" class="space-y-5" autocomplete="off"
+                          x-data="{
+                              showPassword: false,
+                              left: {{ (int) $lockedFor }},
+                              init() {
+                                  if (this.left > 0) {
+                                      const t = setInterval(() => {
+                                          this.left--;
+                                          if (this.left <= 0) clearInterval(t);
+                                      }, 1000);
+                                  }
+                              },
+                          }">
                         @csrf
+
+                        <p x-show="left > 0" x-cloak class="text-sm text-woku-red bg-red-50 dark:bg-red-500/10 rounded-lg px-3 py-2">
+                            Too many failed attempts. Try again in <span x-text="left"></span> seconds.
+                        </p>
 
                         <div>
                             <label for="username" class="block text-sm font-medium text-woku-ink dark:text-white mb-1.5">Username</label>
@@ -95,9 +111,9 @@
                         </div>
 
                         <div class="pt-2">
-                            <button type="submit"
-                                    class="w-full bg-woku-red hover:bg-woku-red-dark text-white font-medium text-sm rounded-lg py-2.5 transition">
-                                Log In
+                            <button type="submit" :disabled="left > 0"
+                                    class="w-full bg-woku-red hover:bg-woku-red-dark text-white font-medium text-sm rounded-lg py-2.5 transition disabled:opacity-40 disabled:cursor-not-allowed">
+                                <span x-text="left > 0 ? 'Locked (' + left + 's)' : 'Log In'"></span>
                             </button>
                         </div>
                     </form>
