@@ -23,12 +23,14 @@ WORKDIR /var/www/html
 COPY . .
 COPY --from=assets /app/public/build public/build
 
-# 3. Install PHP dependencies and set up storage directories
-RUN composer install --no-dev --optimize-autoloader --no-interaction \
- && mkdir -p storage/framework/views storage/framework/cache storage/framework/sessions storage/logs bootstrap/cache \
+# 3. Create storage directories FIRST so Laravel's package discovery doesn't fail
+RUN mkdir -p storage/framework/views storage/framework/cache storage/framework/sessions storage/logs bootstrap/cache \
  && chown -R www-data:www-data storage bootstrap/cache
 
-# 4. Fix line endings on the startup script and make it executable
+# 4. Now run composer install safely
+RUN composer install --no-dev --optimize-autoloader --no-interaction
+
+# 5. Fix line endings on the startup script and make it executable
 RUN dos2unix docker-start.sh \
  && chmod +x docker-start.sh
 
